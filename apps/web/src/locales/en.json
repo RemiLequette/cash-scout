@@ -688,6 +688,7 @@
     "newRate": "New yearly rate (%)"
   },
   "wealth": {
+    "netWorth": "Net worth",
     "holdings": "Holdings",
     "statement": "Statement",
     "loans": "Loans"
@@ -752,5 +753,17 @@
     "percentageYears": "Years with percentages",
     "addYear": "Add a year",
     "unshareConfirm": "Stop sharing this category?"
+  },
+  "netWorth": {
+    "net": "Net worth",
+    "owned": "Total owned",
+    "loans": "Loans",
+    "untyped": "Accounts without a type",
+    "years": "Years",
+    "months": "Months",
+    "chart": "Net worth by holding type, with the debts below zero",
+    "empty": "Nothing owned or owed yet.",
+    "unconverted": "Left out, for want of an exchange rate: {loans}",
+    "line": "Line"
   }
 }

@@ -4,11 +4,12 @@ import { useTranslation } from "react-i18next";
 import { HoldingPage } from "./HoldingPage";
 import { Holdings } from "./Holdings";
 import { Loans } from "./Loans";
+import { NetWorth } from "./NetWorth";
 import { Statement } from "./Statement";
 
-export type WealthTab = "loans" | "holdings" | "statement";
+export type WealthTab = "networth" | "loans" | "holdings" | "statement";
 
-/** What a book owns and owes: its holdings, their statement, and its loans. */
+/** What a book owns and owes: its net worth, its holdings, their statement, and its loans. */
 export function Wealth({
   bookId,
   bookCurrency,
@@ -35,11 +36,13 @@ export function Wealth({
   return (
     <Tabs value={tab} onChange={(value) => value && go({ tab: value as WealthTab })}>
       <Tabs.List>
+        <Tabs.Tab value="networth">{t("wealth.netWorth")}</Tabs.Tab>
         <Tabs.Tab value="holdings">{t("wealth.holdings")}</Tabs.Tab>
         <Tabs.Tab value="statement">{t("wealth.statement")}</Tabs.Tab>
         <Tabs.Tab value="loans">{t("wealth.loans")}</Tabs.Tab>
       </Tabs.List>
       <Stack pt="md">
+        {tab === "networth" && <NetWorth bookId={bookId} bookCurrency={bookCurrency} />}
         {tab === "holdings" &&
           (holding ? (
             <HoldingPage

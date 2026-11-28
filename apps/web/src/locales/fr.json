@@ -688,6 +688,7 @@
     "newRate": "Nouveau taux annuel (%)"
   },
   "wealth": {
+    "netWorth": "Patrimoine net",
     "holdings": "Actifs",
     "statement": "Relevé",
     "loans": "Emprunts"
@@ -752,5 +753,17 @@
     "percentageYears": "Années avec pourcentages",
     "addYear": "Ajouter une année",
     "unshareConfirm": "Ne plus partager cette catégorie ?"
+  },
+  "netWorth": {
+    "net": "Patrimoine net",
+    "owned": "Total détenu",
+    "loans": "Emprunts",
+    "untyped": "Comptes sans type",
+    "years": "Années",
+    "months": "Mois",
+    "chart": "Patrimoine net par type d'actif, les dettes sous zéro",
+    "empty": "Rien de détenu ni de dû pour l'instant.",
+    "unconverted": "Laissés de côté, faute de taux de change : {loans}",
+    "line": "Ligne"
   }
 }

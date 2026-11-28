@@ -1,13 +1,13 @@
 # Actifs
 
-**Patrimoine** dans le menu réunit trois onglets : **Actifs**, **Relevé** et **Emprunts** (voir [Emprunts](09-loans.md)). Un actif est quelque chose que le livre possède et valorise à la main : une assurance-vie, un portefeuille géré, un bien immobilier. Vos comptes restent des comptes bancaires ; un actif sert pour ce qui n'en est pas un.
+**Patrimoine** dans le menu réunit quatre onglets : **Patrimoine net** (voir [Patrimoine net](11-net-worth.md)), **Actifs**, **Relevé** et **Emprunts** (voir [Emprunts](09-loans.md)). Un actif est quelque chose que le livre possède et valorise à la main : une assurance-vie, un portefeuille géré, un bien immobilier. Vos comptes restent des comptes bancaires ; un actif sert pour ce qui n'en est pas un.
 
 ## Types d'actif
 
-Un **type d'actif** (_Placements_, _Retraite_, _Immobilier_…) est une donnée de référence, dans l'onglet **Types d'actif** des données de référence. Il a un nom par langue et un ordre, qui sera celui des types dans le patrimoine net. Sa **fréquence** est le rythme auquel un actif du type doit être valorisé, en mois ; laissez-la vide s'il n'y en a pas.
+Un **type d'actif** (_Placements_, _Retraite_, _Immobilier_…) est une donnée de référence, dans l'onglet **Types d'actif** des données de référence. Il a un nom par langue et un ordre, qui est celui des types dans le patrimoine net. Sa **fréquence** est le rythme auquel un actif du type doit être valorisé, en mois ; laissez-la vide s'il n'y en a pas.
 
 - Les flèches réordonnent. **Archivez** un type que vous n'utilisez plus : il reste sur les actifs qui l'ont. Un type utilisé par un actif ou un compte ne peut pas être supprimé.
-- Un **compte** peut recevoir un type d'actif dans son formulaire. Il reste un compte bancaire, dont le solde est fait de ses écritures ; le type sert au patrimoine net, qui comptera son solde sous ce type, pour un livret par exemple.
+- Un **compte** peut recevoir un type d'actif dans son formulaire. Il reste un compte bancaire, dont le solde est fait de ses écritures ; le type sert au patrimoine net, qui compte son solde sous ce type, pour un livret par exemple.
 
 ## Un actif
 

@@ -334,7 +334,7 @@ const bookRoute = createRoute({
       const tab =
         search.tab === "loans" || search.tab === "holdings" || search.tab === "statement"
           ? search.tab
-          : "holdings";
+          : "networth";
       return {
         view: "wealth",
         tab,

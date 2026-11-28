@@ -48,7 +48,7 @@ interface Loan {
   currency: string;
 }
 
-const eventsOf = (events: readonly EventRow[]): LoanEvent[] =>
+export const eventsOf = (events: readonly EventRow[]): LoanEvent[] =>
   events.map(({ date, kind, amount, keeps, ...insurance }) => ({
     date,
     kind,
@@ -64,7 +64,7 @@ const eventsOf = (events: readonly EventRow[]): LoanEvent[] =>
 
 const scheduleOf = ({ row, events }: Loan): LoanLine[] => loanSchedule(row, eventsOf(events));
 
-async function loadLoans(tx: Tx, bookId: string, id?: string): Promise<Loan[]> {
+export async function loadLoans(tx: Tx, bookId: string, id?: string): Promise<Loan[]> {
   const rows = await tx
     .select({ row: loan, currency: bookAccount.currency })
     .from(loan)

@@ -2,7 +2,7 @@
 
 Design notes from a brainstorm.
 
-**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README), then holdings: holding types, holdings with their categories and loans, allocated categories (their data only), valuations, and the Holdings and Statement pages (API at `/books/:bookId/holdings`, holding types in the reference data, `holding.ts` in `packages/domain`). Net worth, performance and the allocation computation are not built.
+**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README), then holdings: holding types, holdings with their categories and loans, allocated categories (their data only), valuations, and the Holdings and Statement pages (API at `/books/:bookId/holdings`, holding types in the reference data, `holding.ts` in `packages/domain`), then the net worth (API at `/books/:bookId/net-worth`, `net-worth.ts` in `packages/domain`, the Net worth tab). Performance and the allocation computation are not built.
 
 ## Intent
 
@@ -37,7 +37,7 @@ Reference data of the book, like the natures: no type is fixed in the code. A bo
 | Frequency | Optional: how often a holding of the type should be valued, in months; an older value is due |
 | Archived  | Kept for past years                                                                          |
 
-An **account** can be given a holding type, optionally (`book_account.holding_type_id`). It stays a bank account (its balance is its entries), and its balance stacks under that type in the net worth instead of with the other accounts: a _livret_ under _Liquid savings_. The type is only stored for now: the net worth is not built.
+An **account** can be given a holding type, optionally (`book_account.holding_type_id`). It stays a bank account (its balance is its entries), and its balance stacks under that type in the net worth instead of with the other accounts: a _livret_ under _Liquid savings_. See [Net worth](#net-worth-built).
 
 A type in use (by a holding or an account) cannot be deleted, only archived; an archived type cannot be given again.
 
@@ -84,8 +84,9 @@ A value at a date, entered by hand: `(holding, date, value, note)`, in the book 
 
 ### Screens (built)
 
-A **Wealth** entry in the ☰ menu gathers three tabs:
+A **Wealth** entry in the ☰ menu gathers four tabs:
 
+- **Net worth**, the one it opens on: see [Net worth](#net-worth-built).
 - **Holdings**: the list with each holding's last value and date, flagged when due, and below it the shared categories. A page per holding gives its value, acquisition, loans (with their remaining capital) and categories; a small chart of its value (it stays what it was last entered until the next valuation) and of the capital put in (the acquisition and the capital flows up to today; without an acquisition, a first valuation older than every flow counts); its valuations; and the journal entries of its categories as a list, forecasts marked.
 - **Statement**: a date (today), and one line per holding that is not archived: the last value before the date, a new value and a note, each saved as soon as the field is left. Emptying the value removes the day's valuation. A line is flagged when its last value on or before the date is older than its type's frequency, or when there is none and the type has a frequency.
 - **Loans** (built).
@@ -139,9 +140,16 @@ How it is computed:
 - The entries carry `loan_id`. **Plan** can be run again for a year: it adds the payments the journal lacks, replaces the unreconciled forecasts it planned whose amounts changed (keeping their day), and removes those the schedule no longer has. Reconciled entries are never touched. A payment entered by hand, with the same capital within five days, counts as planned. Deleting a loan unlinks its entries; they stay. Copying the previous year in the budget leaves them out.
 - The **remaining capital** at a date comes from the schedule. The capital repaid in the journal is checked against it: the reconciled entries of the capital sub-category, against the schedules of the loans that share it, month by month from the first entry to the last month reconciled on the payment account (a loan may be older than the journal). A gap of more than one unit of the currency is flagged.
 
-### Net worth
+### Net worth (built)
 
 At the end of each month or year: the balances of the accounts, plus the last valuation of each holding, minus the remaining capital of each loan. A chart stacks it by holding type, the accounts without a type in a block of their own, with the debts below zero.
+
+- Everything is in the book currency, computed on demand, never stored.
+- **Accounts**: the balances of the year dashboard's account balances: opening balance, book amounts of the entries by date, and the budget lines of the period's year, so a month or year ahead is the projection.
+- **Holdings**: the last valuation on or before the period's end. Before its first valuation, a holding with an acquisition counts at its cost from the acquisition date; without one it counts as nothing. A sold holding counts 0 from its valuation of 0; archiving alone changes nothing, so past periods stay.
+- **Loans**: the remaining capital of the computed schedule. A loan is owed from its drawdowns; without drawdowns, from a month before its first payment. A loan in another currency is converted at the rate of the last entry of its payment account by the period's end (the first one, before any); with no entry on that account it is left out, and the page says so.
+- **Periods**: the twelve months of a chosen year, or every year, from the first holding an entry or a valuation to the last holding an entry, a budget or a valuation, the current year included. An acquisition or a loan older than that does not add years.
+- **Table**: a block per holding type, in the types' order, with its holdings and accounts; the accounts without a type; the total owned; the loans, negative; the net worth. A line that is zero in every period shown is left out.
 
 ### Performance
 
