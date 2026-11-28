@@ -189,10 +189,12 @@ export const accountInputSchema = z.object({
   currency: currencySchema,
   /** Warn when the projected balance goes below this amount. */
   lowBalanceThreshold: decimalSchema.nullable().optional(),
+  /** The holding type its balance counts under in the net worth; none for the accounts. */
+  holdingTypeId: z.uuid().nullable().optional(),
 });
 /** The currency is fixed at creation. */
 export const accountUpdateSchema = accountInputSchema
-  .pick({ names: true, lowBalanceThreshold: true })
+  .pick({ names: true, lowBalanceThreshold: true, holdingTypeId: true })
   .partial()
   .extend({ archived: archived.optional(), version: versionSchema.optional() });
 

@@ -1,5 +1,13 @@
 /** What part of a book a change touched, as the event carries it. */
-export const bookScopes = ["book", "members", "reference", "journal", "budgets", "loans"] as const;
+export const bookScopes = [
+  "book",
+  "members",
+  "reference",
+  "journal",
+  "budgets",
+  "loans",
+  "holdings",
+] as const;
 export type BookScope = (typeof bookScopes)[number];
 
 /**

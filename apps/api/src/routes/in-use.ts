@@ -3,17 +3,23 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { HTTPException } from "hono/http-exception";
 import type { Tx } from "../db/client.js";
 import {
+  allocation,
+  allocationHolding,
   balanceNature,
   bookAccount,
   budgetSettlement,
   category,
   categoryBudget,
   categoryGroup,
+  holding,
+  holdingCategory,
+  holdingType,
   importBatch,
   journalEntry,
   loan,
   nature,
   subCategory,
+  valuation,
 } from "../db/schema.js";
 
 export type ReferrerType =
@@ -25,7 +31,11 @@ export type ReferrerType =
   | "budgetMonths"
   | "entries"
   | "loans"
-  | "statements";
+  | "statements"
+  | "holdings"
+  | "accounts"
+  | "valuations"
+  | "allocations";
 
 export interface Referrer {
   type: ReferrerType;
@@ -68,6 +78,23 @@ const referring = new Map<PgTable, Referring[]>([
       ["subCategories", subCategory, subCategory.categoryId],
       ["budgets", categoryBudget, categoryBudget.categoryId],
       ["budgetMonths", budgetSettlement, budgetSettlement.categoryId],
+      ["holdings", holdingCategory, holdingCategory.categoryId],
+      ["allocations", allocation, allocation.categoryId],
+    ],
+  ],
+  [
+    holdingType,
+    [
+      ["holdings", holding, holding.typeId],
+      ["accounts", bookAccount, bookAccount.holdingTypeId],
+    ],
+  ],
+  [
+    holding,
+    [
+      ["valuations", valuation, valuation.holdingId],
+      ["loans", loan, loan.holdingId],
+      ["allocations", allocationHolding, allocationHolding.holdingId],
     ],
   ],
   [

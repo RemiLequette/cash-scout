@@ -288,6 +288,20 @@
       "when": 1795879550820,
       "tag": "0040_loans_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795895714249,
+      "tag": "0041_holdings",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795895716250,
+      "tag": "0042_holdings_isolation",
+      "breakpoints": true
     }
   ]
 }

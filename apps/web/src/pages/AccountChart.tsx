@@ -63,7 +63,7 @@ function balanceOn(series: BalancePoint[], date: string): bigint {
 }
 
 /** Round tick values covering [min, max]. */
-function niceTicks(min: number, max: number, count = 5): number[] {
+export function niceTicks(min: number, max: number, count = 5): number[] {
   const span = max - min || 1;
   const rough = span / count;
   const magnitude = 10 ** Math.floor(Math.log10(rough));

@@ -6,16 +6,18 @@ function reload(queryClient: QueryClient, bookId: string, scope: string) {
   const keys: string[][] =
     scope === "reference"
       ? // Merging sub-categories moves entries; names and archiving show in the journal.
-        [["reference"], ["journal"], ["budgets"], ["loans"]]
+        [["reference"], ["journal"], ["budgets"], ["loans"], ["holdings"]]
       : scope === "journal"
-        ? [["journal"], ["budgets"], ["loans"]]
+        ? [["journal"], ["budgets"], ["loans"], ["holdings"]]
         : scope === "members"
           ? [["members"], ["candidates"]]
           : scope === "budgets"
             ? [["budgets"]]
             : scope === "loans"
-              ? [["loans"], ["journal"], ["budgets"]]
-              : [];
+              ? [["loans"], ["journal"], ["budgets"], ["holdings"]]
+              : scope === "holdings"
+                ? [["holdings"], ["loans"]]
+                : [];
   if (keys.length === 0) {
     // The book itself (name, languages, deletion), or something unknown: reload it all.
     void queryClient.invalidateQueries({ queryKey: ["books"] });

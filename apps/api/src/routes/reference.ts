@@ -15,6 +15,9 @@ import {
   groupInputSchema,
   groupOrderSchema,
   groupUpdateSchema,
+  holdingTypeInputSchema,
+  holdingTypeOrderSchema,
+  holdingTypeUpdateSchema,
   lineOrderSchema,
   mergeSchema,
   money,
@@ -38,6 +41,7 @@ import {
   bookAccount,
   category,
   categoryGroup,
+  holdingType,
   importLine,
   journalEntry,
   loan,
@@ -59,7 +63,7 @@ type ReferenceTable = PgTable & {
 };
 
 /** Checks new names against the book's languages; fails with 400. */
-async function validNames(tx: Tx, bookId: string, names: Names): Promise<Names> {
+export async function validNames(tx: Tx, bookId: string, names: Names): Promise<Names> {
   const { languages, defaultLanguage } = await languagesOf(tx, bookId);
   const problem = checkNames(names, languages, defaultLanguage);
   if (problem) {
@@ -114,6 +118,28 @@ async function checkNature(tx: Tx, bookId: string, id: string, current?: string)
   }
 }
 
+/**
+ * Checks the holding type an account or a holding is given: one of the book, and
+ * not archived, though an item may keep the archived one it has.
+ */
+export async function checkHoldingType(
+  tx: Tx,
+  bookId: string,
+  id: string,
+  current?: string | null,
+) {
+  const [found] = await tx
+    .select({ archivedAt: holdingType.archivedAt })
+    .from(holdingType)
+    .where(and(eq(holdingType.id, id), eq(holdingType.bookId, bookId)));
+  if (!found) {
+    throw new HTTPException(400, { message: "Unknown holding type" });
+  }
+  if (found.archivedAt && id !== current) {
+    throw new HTTPException(400, { message: "The holding type is archived" });
+  }
+}
+
 /** The next free place at the end of the list shared by the natures and balances. */
 async function nextLinePosition(tx: Tx, bookId: string) {
   const [[natures], [balances]] = await Promise.all([
@@ -146,7 +172,7 @@ async function checkNatures(tx: Tx, bookId: string, ids: string[]) {
  * Names after an update: the book languages come from the input; names in
  * languages the book no longer uses are kept.
  */
-async function mergedNames(
+export async function mergedNames(
   tx: Tx,
   bookId: string,
   table: ReferenceTable,
@@ -233,6 +259,14 @@ const subCategoryColumns = {
   names: subCategory.names,
   archivedAt: subCategory.archivedAt,
 };
+const holdingTypeColumns = {
+  version: holdingType.version,
+  id: holdingType.id,
+  names: holdingType.names,
+  position: holdingType.position,
+  frequency: holdingType.frequency,
+  archivedAt: holdingType.archivedAt,
+};
 const accountColumns = {
   version: bookAccount.version,
   id: bookAccount.id,
@@ -241,6 +275,7 @@ const accountColumns = {
   lowBalanceThreshold: bookAccount.lowBalanceThreshold,
   openingBalance: bookAccount.openingBalance,
   openingBookAmount: bookAccount.openingBookAmount,
+  holdingTypeId: bookAccount.holdingTypeId,
   archivedAt: bookAccount.archivedAt,
 };
 
@@ -264,6 +299,7 @@ const outAccount = (row: {
   lowBalanceThreshold: bigint | null;
   openingBalance: bigint;
   openingBookAmount: bigint;
+  holdingTypeId: string | null;
   archivedAt: Date | null;
 }) =>
   out({
@@ -295,6 +331,7 @@ export function referenceRoutes(db: Db) {
             categories,
             subCategories,
             accounts,
+            holdingTypes,
           ] = await Promise.all([
             languagesOf(tx, bookId),
             tx
@@ -323,6 +360,11 @@ export function referenceRoutes(db: Db) {
               .orderBy(asc(category.code)),
             tx.select(subCategoryColumns).from(subCategory).where(byBook(subCategory)),
             tx.select(accountColumns).from(bookAccount).where(byBook(bookAccount)),
+            tx
+              .select(holdingTypeColumns)
+              .from(holdingType)
+              .where(byBook(holdingType))
+              .orderBy(asc(holdingType.position)),
           ]);
           return {
             ...languages,
@@ -339,6 +381,7 @@ export function referenceRoutes(db: Db) {
             categories: categories.map(out),
             subCategories: subCategories.map(out),
             accounts: accounts.map(outAccount),
+            holdingTypes: holdingTypes.map(out),
           };
         });
         return c.json(result);
@@ -481,6 +524,82 @@ export function referenceRoutes(db: Db) {
         });
         return c.body(null, 204);
       })
+
+      // Holding types ----------------------------------------------------------
+      .post("/holding-types", zValidator("json", holdingTypeInputSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const input = c.req.valid("json");
+        const row = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          const names = await validNames(tx, bookId, input.names);
+          const [last] = await tx
+            .select({ at: max(holdingType.position) })
+            .from(holdingType)
+            .where(eq(holdingType.bookId, bookId));
+          const [created] = await tx
+            .insert(holdingType)
+            .values({
+              bookId,
+              names,
+              frequency: input.frequency ?? null,
+              position: (last?.at ?? -1) + 1,
+            })
+            .returning(holdingTypeColumns);
+          return created!;
+        });
+        return c.json(out(row), 201);
+      })
+      .patch("/holding-types/:id", zValidator("json", holdingTypeUpdateSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const id = idOf(c.req.param("id"), "Item");
+        const { names, archived, version, ...input } = c.req.valid("json");
+        const row = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          return updatedOne(
+            await tx
+              .update(holdingType)
+              .set({
+                ...input,
+                ...archiveValue(archived),
+                ...(names && { names: await mergedNames(tx, bookId, holdingType, id, names) }),
+              })
+              .where(rowOf(holdingType, bookId, id, version))
+              .returning(holdingTypeColumns),
+            version,
+          );
+        });
+        return c.json(out(row));
+      })
+      .post("/holding-types/reorder", zValidator("json", holdingTypeOrderSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const { ids } = c.req.valid("json");
+        if (new Set(ids).size !== ids.length) {
+          throw new HTTPException(400, { message: "A holding type appears once" });
+        }
+        await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          const found = await tx
+            .select({ id: holdingType.id })
+            .from(holdingType)
+            .where(and(eq(holdingType.bookId, bookId), inArray(holdingType.id, ids)));
+          if (found.length !== ids.length) {
+            throw new HTTPException(400, { message: "Unknown holding type" });
+          }
+          for (const [position, id] of ids.entries()) {
+            await tx
+              .update(holdingType)
+              .set({ position })
+              .where(and(eq(holdingType.id, id), eq(holdingType.bookId, bookId)));
+          }
+        });
+        return c.body(null, 204);
+      })
+      .delete("/holding-types/:id", async (c) =>
+        deleteItem(c, db, holdingType, idOf(c.req.param("id"), "Item")),
+      )
 
       // Groups ---------------------------------------------------------------
       .post("/groups", zValidator("json", groupInputSchema), async (c) => {
@@ -727,6 +846,7 @@ export function referenceRoutes(db: Db) {
         const row = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           const names = await validNames(tx, bookId, input.names);
+          if (input.holdingTypeId) await checkHoldingType(tx, bookId, input.holdingTypeId);
           const [created] = await tx
             .insert(bookAccount)
             .values({
@@ -734,6 +854,7 @@ export function referenceRoutes(db: Db) {
               names,
               currency: input.currency,
               lowBalanceThreshold: threshold(input.lowBalanceThreshold, input.currency),
+              holdingTypeId: input.holdingTypeId ?? null,
             })
             .returning(accountColumns);
           return created!;
@@ -744,15 +865,22 @@ export function referenceRoutes(db: Db) {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
         const id = idOf(c.req.param("id"), "Item");
-        const { names, archived, lowBalanceThreshold, version } = c.req.valid("json");
+        const { names, archived, lowBalanceThreshold, holdingTypeId, version } =
+          c.req.valid("json");
         const row = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           const [current] = await tx
-            .select({ currency: bookAccount.currency })
+            .select({
+              currency: bookAccount.currency,
+              holdingTypeId: bookAccount.holdingTypeId,
+            })
             .from(bookAccount)
             .where(and(eq(bookAccount.id, id), eq(bookAccount.bookId, bookId)));
           if (!current) {
             throw new HTTPException(404, { message: "Item not found" });
+          }
+          if (holdingTypeId) {
+            await checkHoldingType(tx, bookId, holdingTypeId, current.holdingTypeId);
           }
           return updatedOne(
             await tx
@@ -763,6 +891,7 @@ export function referenceRoutes(db: Db) {
                 ...(lowBalanceThreshold !== undefined && {
                   lowBalanceThreshold: threshold(lowBalanceThreshold, current.currency),
                 }),
+                ...(holdingTypeId !== undefined && { holdingTypeId }),
               })
               .where(rowOf(bookAccount, bookId, id, version))
               .returning(accountColumns),

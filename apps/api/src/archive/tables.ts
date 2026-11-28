@@ -1,6 +1,9 @@
 import { getTableColumns, getTableName } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
+  allocation,
+  allocationHolding,
+  allocationShare,
   balance,
   balanceNature,
   bookAccount,
@@ -11,6 +14,9 @@ import {
   categoryBudget,
   categoryGroup,
   compensation,
+  holding,
+  holdingCategory,
+  holdingType,
   importBatch,
   importLine,
   importRule,
@@ -21,6 +27,7 @@ import {
   split,
   subCategory,
   transfer,
+  valuation,
 } from "../db/schema.js";
 
 /** A table of a book, as its export carries it (see docs/book-export.md). */
@@ -39,7 +46,14 @@ export const ARCHIVED: readonly ArchivedTable[] = [
   { table: balanceNature, references: { balanceId: balance, natureId: nature } },
   { table: category, references: { groupId: categoryGroup, natureId: nature } },
   { table: subCategory, references: { categoryId: category } },
-  { table: bookAccount, references: {} },
+  { table: holdingType, references: {} },
+  { table: bookAccount, references: { holdingTypeId: holdingType } },
+  { table: holding, references: { typeId: holdingType } },
+  { table: holdingCategory, references: { holdingId: holding, categoryId: category } },
+  { table: allocation, references: { categoryId: category } },
+  { table: allocationHolding, references: { allocationId: allocation, holdingId: holding } },
+  { table: allocationShare, references: { allocationId: allocation, holdingId: holding } },
+  { table: valuation, references: { holdingId: holding } },
   { table: transfer, references: {} },
   { table: compensation, references: {} },
   { table: split, references: {} },
@@ -53,6 +67,7 @@ export const ARCHIVED: readonly ArchivedTable[] = [
       insuranceSubCategoryId: subCategory,
       penaltySubCategoryId: subCategory,
       insuranceAccountId: bookAccount,
+      holdingId: holding,
     },
   },
   { table: loanEvent, references: { loanId: loan, insuranceAccountId: bookAccount } },

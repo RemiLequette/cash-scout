@@ -24,7 +24,7 @@ import { BudgetPage } from "./Budget";
 import { Dashboard } from "./Dashboard";
 import { Evolution } from "./Evolution";
 import { Journal } from "./Journal";
-import { Loans } from "./Loans";
+import { Wealth, type WealthTab } from "./Wealth";
 import { ReferenceData } from "./Reference";
 import { Statements } from "./Statements";
 
@@ -45,7 +45,7 @@ interface BookData {
 
 /** The parts of a book, chosen in the navigation menu. */
 export type BookView =
-  "journal" | "dashboard" | "evolution" | "budget" | "loans" | "reference" | "import" | "settings";
+  "journal" | "dashboard" | "evolution" | "budget" | "wealth" | "reference" | "import" | "settings";
 
 export function useBook(bookId: string | undefined) {
   return useQuery({
@@ -55,7 +55,17 @@ export function useBook(bookId: string | undefined) {
   });
 }
 
-function BookView({ bookId, view }: { bookId: string; view: BookView }) {
+function BookView({
+  bookId,
+  view,
+  tab,
+  holding,
+}: {
+  bookId: string;
+  view: BookView;
+  tab?: WealthTab;
+  holding?: string;
+}) {
   useBookEvents(bookId);
   const book = useBook(bookId);
   if (book.error) return <ErrorAlert error={book.error} />;
@@ -71,8 +81,16 @@ function BookView({ bookId, view }: { bookId: string; view: BookView }) {
       return <Evolution bookId={bookId} bookCurrency={book.data.currency} />;
     case "budget":
       return <BudgetPage bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
-    case "loans":
-      return <Loans bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
+    case "wealth":
+      return (
+        <Wealth
+          bookId={bookId}
+          bookCurrency={book.data.currency}
+          canEdit={canEdit}
+          tab={tab ?? "holdings"}
+          holding={holding}
+        />
+      );
     case "reference":
       return <ReferenceData bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
     case "import":
@@ -355,6 +373,16 @@ function Members({
   );
 }
 
-export function Book({ bookId, view }: { bookId: string; view: BookView }) {
-  return <BookView bookId={bookId} view={view} />;
+export function Book({
+  bookId,
+  view,
+  tab,
+  holding,
+}: {
+  bookId: string;
+  view: BookView;
+  tab?: WealthTab;
+  holding?: string;
+}) {
+  return <BookView bookId={bookId} view={view} tab={tab} holding={holding} />;
 }

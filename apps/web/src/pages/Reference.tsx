@@ -91,7 +91,7 @@ function ColorPicker({
 }
 
 /** One name field per book language; the default language is required. */
-function NamesFields({
+export function NamesFields({
   languages,
   value,
   onChange,
@@ -120,7 +120,7 @@ function NamesFields({
 }
 
 /** Names without empty values, as the API expects. */
-function cleanNames(names: Names): Names {
+export function cleanNames(names: Names): Names {
   return Object.fromEntries(
     Object.entries(names)
       .map(([language, name]) => [language, name.trim()])
@@ -779,6 +779,7 @@ function AccountsTab({
     fields: {
       currency: item?.currency ?? "EUR",
       lowBalanceThreshold: item?.lowBalanceThreshold ?? "",
+      holdingTypeId: item?.holdingTypeId ?? null,
     },
     extra: (fields, set) => (
       <>
@@ -799,6 +800,15 @@ function AccountsTab({
           value={fields.lowBalanceThreshold as string}
           onChange={(e) => set({ lowBalanceThreshold: e.currentTarget.value })}
         />
+        <Select
+          label={t("reference.holdingType")}
+          clearable
+          data={reference.holdingTypes
+            .filter((type) => !type.archived || type.id === fields.holdingTypeId)
+            .map((type) => ({ value: type.id, label: nameOf(type.names) }))}
+          value={(fields.holdingTypeId as string | null) ?? null}
+          onChange={(value) => set({ holdingTypeId: value })}
+        />
       </>
     ),
     body: (names, fields) => {
@@ -806,9 +816,10 @@ function AccountsTab({
         fields.lowBalanceThreshold !== ""
           ? String(fields.lowBalanceThreshold).replace(",", ".")
           : null;
+      const holdingTypeId = (fields.holdingTypeId as string | null) ?? null;
       return item
-        ? { names, lowBalanceThreshold }
-        : { names, currency: fields.currency, lowBalanceThreshold };
+        ? { names, lowBalanceThreshold, holdingTypeId }
+        : { names, currency: fields.currency, lowBalanceThreshold, holdingTypeId };
     },
   });
 
@@ -828,6 +839,7 @@ function AccountsTab({
               <Table.Th>{t("books.currency")}</Table.Th>
               <Table.Th>{t("reference.threshold")}</Table.Th>
               <Table.Th>{t("reference.openingBalance")}</Table.Th>
+              <Table.Th>{t("reference.holdingType")}</Table.Th>
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -851,6 +863,14 @@ function AccountsTab({
                 </Table.Td>
                 <Table.Td>
                   {formatMoney(parseAmount(item.openingBalance, item.currency), i18n.language)}
+                </Table.Td>
+                <Table.Td>
+                  {item.holdingTypeId
+                    ? nameOf(
+                        reference.holdingTypes.find((type) => type.id === item.holdingTypeId)
+                          ?.names ?? {},
+                      )
+                    : ""}
                 </Table.Td>
                 <Table.Td w={50}>
                   <ItemMenu
@@ -1091,6 +1111,117 @@ function NaturesTab({ bookId, reference, canEdit, showArchived, openEditor }: Ta
 }
 
 // ---------------------------------------------------------------------------
+// Holding types, in the order they stack in the net worth
+// ---------------------------------------------------------------------------
+
+function HoldingTypesTab({ bookId, reference, canEdit, showArchived, openEditor }: TabProps) {
+  const { t } = useTranslation();
+  const nameOf = useNameOf(reference.defaultLanguage);
+  const change = useReferenceChange(bookId);
+  const types = reference.holdingTypes
+    .filter((type) => showArchived || !type.archived)
+    .sort((a, b) => a.position - b.position);
+
+  /** Swaps a type with its neighbour: the whole list is renumbered at once. */
+  const move = (at: number, by: -1 | 1) => {
+    const to = at + by;
+    if (to < 0 || to >= types.length) return;
+    const ids = types.map((type) => type.id);
+    [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+    change.mutate({ kind: "holding-types", id: "reorder", method: "POST", body: { ids } });
+  };
+
+  const editor = (item?: Reference["holdingTypes"][number]): EditorState => ({
+    title: item ? t("reference.editHoldingType") : t("reference.newHoldingType"),
+    kind: "holding-types",
+    id: item?.id,
+    version: item?.version,
+    names: item?.names ?? {},
+    fields: { frequency: item?.frequency === null || !item ? "" : String(item.frequency) },
+    extra: (fields, set) => (
+      <TextInput
+        label={t("reference.frequency")}
+        inputMode="numeric"
+        placeholder={t("reference.frequencyNone")}
+        value={fields.frequency as string}
+        onChange={(e) => set({ frequency: e.currentTarget.value })}
+      />
+    ),
+    body: (names, fields) => {
+      const months = String(fields.frequency).trim();
+      return { names, frequency: months === "" ? null : Number(months) };
+    },
+  });
+
+  return (
+    <Stack>
+      {canEdit && (
+        <Group>
+          <Button onClick={() => openEditor(editor())}>{t("reference.newHoldingType")}</Button>
+        </Group>
+      )}
+      {types.length === 0 && <Text c="dimmed">{t("reference.emptyHoldingTypes")}</Text>}
+      <Table>
+        <Table.Tbody>
+          {types.map((item, at) => (
+            <Table.Tr key={item.id}>
+              {canEdit && (
+                <Table.Td w={70}>
+                  <Group gap={0} wrap="nowrap">
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size="sm"
+                      aria-label={t("reference.moveUp")}
+                      disabled={at === 0 || change.isPending}
+                      onClick={() => move(at, -1)}
+                    >
+                      ↑
+                    </ActionIcon>
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size="sm"
+                      aria-label={t("reference.moveDown")}
+                      disabled={at === types.length - 1 || change.isPending}
+                      onClick={() => move(at, 1)}
+                    >
+                      ↓
+                    </ActionIcon>
+                  </Group>
+                </Table.Td>
+              )}
+              <Table.Td>
+                <Group gap="xs">
+                  <Text fw={500}>{nameOf(item.names)}</Text>
+                  {item.frequency !== null && (
+                    <Badge size="xs" variant="light" color="gray">
+                      {t("reference.frequencyBadge", { count: item.frequency })}
+                    </Badge>
+                  )}
+                  <ArchivedBadge archived={item.archived} />
+                </Group>
+              </Table.Td>
+              <Table.Td w={50}>
+                <ItemMenu
+                  bookId={bookId}
+                  kind="holding-types"
+                  id={item.id}
+                  version={item.version}
+                  archived={item.archived}
+                  canEdit={canEdit}
+                  onEdit={() => openEditor(editor(item))}
+                />
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Stack>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
@@ -1139,6 +1270,7 @@ export function ReferenceData({
             <Tabs.Tab value="categories">{t("reference.categories")}</Tabs.Tab>
             <Tabs.Tab value="natures">{t("reference.natures")}</Tabs.Tab>
             <Tabs.Tab value="accounts">{t("reference.accounts")}</Tabs.Tab>
+            <Tabs.Tab value="holdingTypes">{t("reference.holdingTypes")}</Tabs.Tab>
           </Tabs.List>
           <Switch
             label={t("reference.showArchived")}
@@ -1154,6 +1286,9 @@ export function ReferenceData({
         </Tabs.Panel>
         <Tabs.Panel value="accounts" pt="md">
           <AccountsTab {...props} />
+        </Tabs.Panel>
+        <Tabs.Panel value="holdingTypes" pt="md">
+          <HoldingTypesTab {...props} />
         </Tabs.Panel>
       </Tabs>
       <Modal opened={editor !== null} onClose={() => setEditor(null)} title={editor?.title}>
