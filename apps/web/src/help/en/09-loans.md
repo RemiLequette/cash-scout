@@ -1,6 +1,6 @@
 # Loans
 
-**Loans** in the menu lists the loans of the book. A loan holds its terms and its events; its **schedule** is computed from them, never typed. From it, the loan plans its payments in the journal, so the budget and the cash projection see them.
+**Loans**, a tab of **Wealth** in the menu, lists the loans of the book. A loan holds its terms and its events; its **schedule** is computed from them, never typed. From it, the loan plans its payments in the journal, so the budget and the cash projection see them.
 
 ## Terms
 

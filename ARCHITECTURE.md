@@ -47,7 +47,7 @@ How the database side works:
 - Migrations run as the database owner. The API then runs every query as the role `cashscout_app`, which is not the table owner and cannot bypass row-level security.
 - Each request touching book data runs in a transaction that sets `app.user_id` (`withUser` in `apps/api/src/db/client.ts`). Without it, no book row is visible.
 - Policies call `app_book_ids(min_role)`, the books of the current user with at least a role. Reading needs membership; changing a book or its members needs the owner role.
-- Every other book-owned table gets the same policies, with `editor` for writes (reference data since `0004_reference_isolation.sql`, the journal since `0006_journal_isolation.sql`, budgets since `0008_budgets_isolation.sql`, splits since `0038_splits_isolation.sql`, loans since `0040_loans_isolation.sql`).
+- Every other book-owned table gets the same policies, with `editor` for writes (reference data since `0004_reference_isolation.sql`, the journal since `0006_journal_isolation.sql`, budgets since `0008_budgets_isolation.sql`, splits since `0038_splits_isolation.sql`, loans since `0040_loans_isolation.sql`, holdings since `0042_holdings_isolation.sql`).
 - A child item refers to its parent through a composite foreign key `(parent_id, book_id)`, so it cannot point to another book's item even through a bug.
 - Tests check it directly: unfiltered queries, and writes into another user's book that bypass the API.
 
@@ -66,12 +66,14 @@ How the database side works:
 - **Journal entries** reserve `schedule_id` for schedules; it stays empty until they exist.
 - **Loans** are a `loan` row (terms, in minor units of the payment account's currency, and the sub-categories of the capital, interest and insurance) and its `loan_event` rows (drawdown, early repayment, buy-back). The schedule is never stored: `loanSchedule` in `packages/domain` computes it, so the API gives the remaining capital at any date. `POST /books/:bookId/loans/:id/plan` writes a year's payments as planned splits, whose entries carry `loan_id`; running it again adds what lacks, replaces the unreconciled forecasts whose amounts changed and removes those the schedule no longer has. The capital repaid in the journal is compared with the schedules sharing its sub-category, over the months the journal covers ([Wealth](docs/wealth.md)).
 
+- **Holdings** are a `holding` row (a type, an optional acquisition), its categories with a role (`holding_category`: a category is in one row at most), its `valuation` rows (a value in minor units of the book currency, one a day) and the loans that point to it (`loan.holding_id`). A holding type is reference data (`holding_type`), which an account may point to. A category shared by several holdings is an `allocation` with its holdings and, per year, percentages that add up to 100; the allocation itself is computed, not stored ([Wealth](docs/wealth.md)).
+
 ### Concurrent use
 
 A book can be open in several windows at once, by one member or several.
 
 - **Versions**: books and every row edited by the app (reference items, journal entries, budgets) carry an integer `version`, raised by each update. A client sends back the `version` it read with its change; if the row has moved on or is gone, the API answers 409 and the client reloads. Without a `version` the change wins, which is what scripts and imports use.
-- **Events**: `GET /api/books/:bookId/events` is a stream of server-sent events, open to members. After each successful change under `/books/:bookId`, a middleware publishes its scope (`book`, `members`, `reference`, `journal`, `budgets`, `loans`) and the windows reload the matching queries. Events carry no data, so nothing is read with another user's rights. A window that lost its connection reloads the whole book when the browser reconnects.
+- **Events**: `GET /api/books/:bookId/events` is a stream of server-sent events, open to members. After each successful change under `/books/:bookId`, a middleware publishes its scope (`book`, `members`, `reference`, `journal`, `budgets`, `loans`, `holdings`) and the windows reload the matching queries. Events carry no data, so nothing is read with another user's rights. A window that lost its connection reloads the whole book when the browser reconnects.
 - **Limit**: the event bus is in the memory of the API process. Running several API instances needs a relay between them, for example PostgreSQL `LISTEN` / `NOTIFY`.
 
 ### Reports and projection

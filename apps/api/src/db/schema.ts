@@ -300,6 +300,27 @@ export const subCategory = pgTable(
   ],
 );
 
+/** A kind of holding of the book ("Property", "Retirement"…), see docs/wealth.md. */
+export const holdingType = pgTable(
+  "holding_type",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    names: names(),
+    /** The order of the types, which is the order they stack in the net worth. */
+    position: integer("position").notNull().default(0),
+    /** How often a holding of the type should be valued, in months; none for never due. */
+    frequency: integer("frequency"),
+    archivedAt: archivedAt(),
+    version: version(),
+  },
+  (t) => [
+    unique().on(t.id, t.bookId),
+    index("holding_type_book_idx").on(t.bookId),
+    check("holding_type_frequency_check", sql`${t.frequency} BETWEEN 1 AND 120`),
+  ],
+);
+
 /** A bank account of a book (not the sign-in `account` of better-auth). */
 export const bookAccount = pgTable(
   "book_account",
@@ -322,10 +343,19 @@ export const bookAccount = pgTable(
     openingBookAmount: bigint("opening_book_amount", { mode: "bigint" })
       .notNull()
       .default(sql`0`),
+    /** The holding type its balance counts under in the net worth, if any. */
+    holdingTypeId: uuid("holding_type_id"),
     archivedAt: archivedAt(),
     version: version(),
   },
-  (t) => [unique().on(t.id, t.bookId), index("book_account_book_idx").on(t.bookId)],
+  (t) => [
+    unique().on(t.id, t.bookId),
+    index("book_account_book_idx").on(t.bookId),
+    foreignKey({
+      columns: [t.holdingTypeId, t.bookId],
+      foreignColumns: [holdingType.id, holdingType.bookId],
+    }),
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -392,6 +422,156 @@ export const split = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Holdings (see docs/wealth.md): the items of a book's wealth, the categories of
+// their flows and their values, entered by hand. Amounts are in the book currency.
+// ---------------------------------------------------------------------------
+
+export const holding = pgTable(
+  "holding",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    names: names(),
+    typeId: uuid("type_id").notNull(),
+    /** For a holding older than the journal: when it was acquired and its total cost. */
+    acquisitionDate: date("acquisition_date", { mode: "string" }),
+    acquisitionCost: bigint("acquisition_cost", { mode: "bigint" }),
+    archivedAt: archivedAt(),
+    ...timestamps,
+    version: version(),
+  },
+  (t) => [
+    unique().on(t.id, t.bookId),
+    index("holding_book_idx").on(t.bookId),
+    foreignKey({
+      columns: [t.typeId, t.bookId],
+      foreignColumns: [holdingType.id, holdingType.bookId],
+    }),
+    check(
+      "holding_acquisition_check",
+      sql`(${t.acquisitionDate} IS NULL) = (${t.acquisitionCost} IS NULL) AND (${t.acquisitionCost} IS NULL OR ${t.acquisitionCost} >= 0)`,
+    ),
+  ],
+);
+
+export const holdingRole = pgEnum("holding_role", ["capital", "income"]);
+
+/** A category whose entries are flows of one holding, and of no other. */
+export const holdingCategory = pgTable(
+  "holding_category",
+  {
+    bookId: bookId(),
+    holdingId: uuid("holding_id").notNull(),
+    categoryId: uuid("category_id").notNull(),
+    role: holdingRole("role").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.categoryId] }),
+    index("holding_category_holding_idx").on(t.holdingId),
+    foreignKey({
+      columns: [t.holdingId, t.bookId],
+      foreignColumns: [holding.id, holding.bookId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.categoryId, t.bookId],
+      foreignColumns: [category.id, category.bookId],
+    }),
+  ],
+);
+
+/** A category shared by several holdings, belonging to none: how it is allocated. */
+export const allocation = pgTable(
+  "allocation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    categoryId: uuid("category_id").notNull(),
+    ...timestamps,
+    version: version(),
+  },
+  (t) => [
+    unique().on(t.id, t.bookId),
+    unique("allocation_category_unique").on(t.categoryId),
+    index("allocation_book_idx").on(t.bookId),
+    foreignKey({
+      columns: [t.categoryId, t.bookId],
+      foreignColumns: [category.id, category.bookId],
+    }),
+  ],
+);
+
+export const allocationHolding = pgTable(
+  "allocation_holding",
+  {
+    bookId: bookId(),
+    allocationId: uuid("allocation_id").notNull(),
+    holdingId: uuid("holding_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.allocationId, t.holdingId] }),
+    foreignKey({
+      columns: [t.allocationId, t.bookId],
+      foreignColumns: [allocation.id, allocation.bookId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.holdingId, t.bookId],
+      foreignColumns: [holding.id, holding.bookId],
+    }),
+  ],
+);
+
+/** The percentage of a holding entered for a year, replacing the computed key. */
+export const allocationShare = pgTable(
+  "allocation_share",
+  {
+    bookId: bookId(),
+    allocationId: uuid("allocation_id").notNull(),
+    holdingId: uuid("holding_id").notNull(),
+    year: integer("year").notNull(),
+    percent: numeric("percent").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.allocationId, t.year, t.holdingId] }),
+    foreignKey({
+      columns: [t.allocationId, t.bookId],
+      foreignColumns: [allocation.id, allocation.bookId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.holdingId, t.bookId],
+      foreignColumns: [holding.id, holding.bookId],
+    }),
+    check("allocation_share_percent_check", sql`${t.percent} BETWEEN 0 AND 100`),
+  ],
+);
+
+/** The value of a holding at a date, entered by hand. */
+export const valuation = pgTable(
+  "valuation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    holdingId: uuid("holding_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    /** In minor units of the book currency; 0 once the holding is sold. */
+    value: bigint("value", { mode: "bigint" }).notNull(),
+    /** Where it comes from: a manager's statement, an agent's estimate… */
+    note: text("note").notNull().default(""),
+    ...timestamps,
+    version: version(),
+  },
+  (t) => [
+    unique().on(t.id, t.bookId),
+    unique("valuation_holding_date_unique").on(t.holdingId, t.date),
+    index("valuation_book_idx").on(t.bookId),
+    foreignKey({
+      columns: [t.holdingId, t.bookId],
+      foreignColumns: [holding.id, holding.bookId],
+    }),
+    check("valuation_value_check", sql`${t.value} >= 0`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Loans (see docs/wealth.md). Their schedule is computed from the terms and the
 // events, never stored. Amounts are in the currency of the payment account.
 // ---------------------------------------------------------------------------
@@ -429,6 +609,8 @@ export const loan = pgTable(
     deferralMode: loanDeferral("deferral_mode").notNull().default("interest"),
     /** The account the payments are taken from. */
     accountId: uuid("account_id").notNull(),
+    /** The holding the loan finances, if any. */
+    holdingId: uuid("holding_id"),
     capitalSubCategoryId: uuid("capital_sub_category_id").notNull(),
     interestSubCategoryId: uuid("interest_sub_category_id").notNull(),
     insuranceSubCategoryId: uuid("insurance_sub_category_id"),
@@ -438,6 +620,10 @@ export const loan = pgTable(
   (t) => [
     unique().on(t.id, t.bookId),
     index("loan_book_idx").on(t.bookId),
+    foreignKey({
+      columns: [t.holdingId, t.bookId],
+      foreignColumns: [holding.id, holding.bookId],
+    }),
     foreignKey({
       columns: [t.accountId, t.bookId],
       foreignColumns: [bookAccount.id, bookAccount.bookId],

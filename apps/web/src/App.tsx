@@ -29,6 +29,7 @@ import { authClient, useSession } from "./auth";
 import { languages, type Language } from "./i18n";
 import { Admin } from "./pages/Admin";
 import { Book, useBook, type BookView } from "./pages/Book";
+import type { WealthTab } from "./pages/Wealth";
 import { About } from "./pages/About";
 import { Books } from "./pages/Books";
 import { Help } from "./pages/Help";
@@ -65,8 +66,8 @@ function useViewName(view: BookView): string | undefined {
       ? "book.referenceData"
       : view === "budget"
         ? "book.budget"
-        : view === "loans"
-          ? "book.loans"
+        : view === "wealth"
+          ? "book.wealth"
           : view === "dashboard"
             ? "book.dashboard"
             : view === "evolution"
@@ -159,8 +160,8 @@ function NavMenu({
             <Menu.Item leftSection={mark(view === "budget")} onClick={() => open("budget")}>
               {t("book.budget")}
             </Menu.Item>
-            <Menu.Item leftSection={mark(view === "loans")} onClick={() => open("loans")}>
-              {t("book.loans")}
+            <Menu.Item leftSection={mark(view === "wealth")} onClick={() => open("wealth")}>
+              {t("book.wealth")}
             </Menu.Item>
             <Menu.Item leftSection={mark(view === "reference")} onClick={() => open("reference")}>
               {t("book.referenceData")}
@@ -324,20 +325,39 @@ const booksRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", com
 const bookRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/books/$bookId",
-  validateSearch: (search: Record<string, unknown>): { view?: Exclude<BookView, "journal"> } =>
-    search.view === "dashboard" ||
-    search.view === "evolution" ||
-    search.view === "budget" ||
-    search.view === "loans" ||
-    search.view === "reference" ||
-    search.view === "import" ||
-    search.view === "settings"
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { view?: Exclude<BookView, "journal">; tab?: WealthTab; holding?: string } => {
+    // The loans have been a part of the wealth since it holds more than them.
+    if (search.view === "loans") return { view: "wealth", tab: "loans" };
+    if (search.view === "wealth") {
+      const tab =
+        search.tab === "loans" || search.tab === "holdings" || search.tab === "statement"
+          ? search.tab
+          : "holdings";
+      return {
+        view: "wealth",
+        tab,
+        ...(tab === "holdings" && typeof search.holding === "string"
+          ? { holding: search.holding }
+          : {}),
+      };
+    }
+    return search.view === "dashboard" ||
+      search.view === "evolution" ||
+      search.view === "budget" ||
+      search.view === "reference" ||
+      search.view === "import" ||
+      search.view === "settings"
       ? { view: search.view }
-      : {},
+      : {};
+  },
   component: function BookPage() {
     const { bookId } = bookRoute.useParams();
-    const { view } = bookRoute.useSearch();
-    return <Book key={bookId} bookId={bookId} view={view ?? "journal"} />;
+    const { view, tab, holding } = bookRoute.useSearch();
+    return (
+      <Book key={bookId} bookId={bookId} view={view ?? "journal"} tab={tab} holding={holding} />
+    );
   },
 });
 

@@ -2,7 +2,7 @@
 
 Design notes from a brainstorm.
 
-**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README). Holdings, valuations, net worth and performance are not built.
+**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README), then holdings: holding types, holdings with their categories and loans, allocated categories (their data only), valuations, and the Holdings and Statement pages (API at `/books/:bookId/holdings`, holding types in the reference data, `holding.ts` in `packages/domain`). Net worth, performance and the allocation computation are not built.
 
 ## Intent
 
@@ -26,7 +26,7 @@ Wealth adds what the journal cannot hold: **values at a date**, and **schedules*
 
 Behaviour is attached to **categories**, never to sub-categories: a sub-category says what an entry is, a category how it is treated (see the README's reference data).
 
-### Holding type
+### Holding type (built)
 
 Reference data of the book, like the natures: no type is fixed in the code. A book makes its own, for instance _Investments_, _Retirement_, _Property_, _Liquid savings_.
 
@@ -37,9 +37,11 @@ Reference data of the book, like the natures: no type is fixed in the code. A bo
 | Frequency | Optional: how often a holding of the type should be valued, in months; an older value is due |
 | Archived  | Kept for past years                                                                          |
 
-An **account** can be given a holding type, optionally. It stays a bank account (its balance is its entries), and its balance stacks under that type in the net worth instead of with the other accounts: a _livret_ under _Liquid savings_.
+An **account** can be given a holding type, optionally (`book_account.holding_type_id`). It stays a bank account (its balance is its entries), and its balance stacks under that type in the net worth instead of with the other accounts: a _livret_ under _Liquid savings_. The type is only stored for now: the net worth is not built.
 
-### Holding
+A type in use (by a holding or an account) cannot be deleted, only archived; an archived type cannot be given again.
+
+### Holding (built)
 
 An item of the book's wealth, in the book's reference data:
 
@@ -56,8 +58,11 @@ An item of the book's wealth, in the book's reference data:
 - A category belongs to at most one holding, so a flow is never counted twice; a category shared by several holdings is [allocated](#allocated-categories) among them.
 - A holding can have several loans; a loan finances at most one holding.
 - **Sale**: the price is capital out, in the journal; the holding gets a valuation of 0 on the day of the sale, and is archived.
+- A holding cannot use a category of a transfer nature: a movement between the book's accounts is no flow of a holding.
+- The loans are linked from the holding (`loan.holding_id`); a loan is changed as a whole without losing its link.
+- A holding is deleted only when nothing refers to it (a valuation, a loan, a shared category); otherwise it is archived.
 
-### Allocated categories
+### Allocated categories (built: the data only)
 
 A category that concerns several holdings without belonging to one, such as the income tax on rental income, which is paid as one amount. It lists the holdings it is shared by, and each year is allocated among them:
 
@@ -66,21 +71,26 @@ A category that concerns several holdings without belonging to one, such as the 
 
 The allocation is computed, never stored on entries. It counts in the holding's performance, not in the journal or the budgets.
 
-### Valuation
+What is stored (`allocation`, `allocation_holding`, `allocation_share`): the category, its holdings (two at least), and for the years that have them, a percentage per holding; the percentages of a year name every holding and add up to 100. A category is either a holding's or shared, never both. The computation is for the performance step.
+
+### Valuation (built)
 
 A value at a date, entered by hand: `(holding, date, value, note)`, in the book currency. The note says where it comes from (manager's statement, estimate by an agent…).
 
 - No detail of a portfolio: one value for the whole holding.
 - Between two valuations the holding is worth the last one; no index or market price fills the gap.
 - For a holding older than the journal, the first valuation is its value at that date; with no acquisition, it also counts as its first capital in.
+- A holding has one value a day. A value is zero or more; a sale is a value of 0.
 
-### Screens
+### Screens (built)
 
-A **Wealth** entry in the ☰ menu gathers:
+A **Wealth** entry in the ☰ menu gathers three tabs:
 
+- **Holdings**: the list with each holding's last value and date, flagged when due, and below it the shared categories. A page per holding gives its value, acquisition, loans (with their remaining capital) and categories; a small chart of its value (it stays what it was last entered until the next valuation) and of the capital put in (the acquisition and the capital flows up to today; without an acquisition, a first valuation older than every flow counts); its valuations; and the journal entries of its categories as a list, forecasts marked.
+- **Statement**: a date (today), and one line per holding that is not archived: the last value before the date, a new value and a note, each saved as soon as the field is left. Emptying the value removes the day's valuation. A line is flagged when its last value on or before the date is older than its type's frequency, or when there is none and the type has a frequency.
 - **Loans** (built).
-- **Holdings**: the list, and a page per holding with its valuations and flows, as a list and a small chart.
-- **Statement**: one line per holding with its last value and date, a new value and a note, saved at once. A value older than its type's frequency is flagged.
+
+The old address of the loans (`?view=loans`) still opens the Loans tab.
 
 ### Loan (built)
 
