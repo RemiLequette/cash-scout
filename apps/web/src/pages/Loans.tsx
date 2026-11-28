@@ -413,6 +413,7 @@ interface EventDraft {
   kind: string;
   amount: string;
   keeps: string;
+  rate: string;
   insuranceMode: string;
   insuranceRate: string;
   insuranceSeparate: boolean;
@@ -428,6 +429,7 @@ const draftOfEvent = (event: LoanEventRow): EventDraft => ({
   kind: event.kind,
   amount: event.amount ?? "",
   keeps: event.keeps,
+  rate: event.rate ?? "",
   insuranceMode: event.insuranceMode ?? "remaining",
   insuranceRate: event.insuranceMode === "none" ? "" : (event.insuranceRate ?? ""),
   insuranceSeparate: event.insuranceSeparate,
@@ -441,6 +443,7 @@ const newEvent = (): EventDraft => ({
   kind: "repayment",
   amount: "",
   keeps: "payment",
+  rate: "",
   insuranceMode: "remaining",
   insuranceRate: "",
   insuranceSeparate: false,
@@ -467,6 +470,7 @@ function EventForm({
   const set = (patch: Partial<EventDraft>) => setDraft({ ...draft, ...patch });
   const needsAmount = draft.kind === "drawdown" || draft.kind === "repayment";
   const insurer = draft.kind === "insurance";
+  const costs = ["repayment", "buyback", "renegotiation"].includes(draft.kind);
   const reference = useReference(bookId);
   const nameOf = useNameOf(reference.data?.defaultLanguage);
   const accounts = (reference.data?.accounts ?? [])
@@ -482,6 +486,7 @@ function EventForm({
       kind: draft.kind,
       amount: needsAmount && amount !== "" ? amount : null,
       keeps: draft.keeps,
+      rate: draft.kind === "renegotiation" ? decimalInput(draft.rate) : null,
       insuranceMode: insurer ? draft.insuranceMode : null,
       insuranceRate: decimalInput(draft.insuranceRate) || "0",
       insuranceSeparate: insurer && draft.insuranceMode !== "none" && draft.insuranceSeparate,
@@ -489,10 +494,7 @@ function EventForm({
         insurer && draft.insuranceMode !== "none" && draft.insuranceSeparate
           ? draft.insuranceAccountId
           : null,
-      penalty:
-        draft.kind === "repayment" || draft.kind === "buyback"
-          ? decimalInput(draft.penalty) || null
-          : null,
+      penalty: costs ? decimalInput(draft.penalty) || null : null,
       note: draft.note,
       version: draft.version,
     };
@@ -555,7 +557,17 @@ function EventForm({
             />
           )}
         </Group>
-        {(draft.kind === "repayment" || draft.kind === "buyback") && (
+        {draft.kind === "renegotiation" && (
+          <TextInput
+            label={t("loans.newRate")}
+            required
+            inputMode="decimal"
+            value={draft.rate}
+            error={invalid && !draft.rate ? t("loans.invalid") : undefined}
+            onChange={(e) => set({ rate: e.currentTarget.value })}
+          />
+        )}
+        {costs && (
           <TextInput
             label={`${t("loans.penalty")} (${loan.currency})`}
             inputMode="decimal"
@@ -608,7 +620,7 @@ function EventForm({
             )}
           </>
         )}
-        {draft.kind === "repayment" && (
+        {(draft.kind === "repayment" || draft.kind === "renegotiation") && (
           <Select
             label={t("loans.keeps")}
             allowDeselect={false}
@@ -678,17 +690,20 @@ function Events({ bookId, loan, canEdit }: { bookId: string; loan: Loan; canEdit
                 <Table.Td>{formatDate(event.date, i18n.language)}</Table.Td>
                 <Table.Td>{t(`loans.event.${event.kind}`)}</Table.Td>
                 <Table.Td ta="right">
-                  {event.kind === "insurance"
-                    ? `${t(`loans.insuranceMode.${event.insuranceMode ?? "none"}`)}${event.insuranceMode === "none" ? "" : ` · ${event.insuranceRate} %`}`
-                    : event.kind === "amortization"
-                      ? ""
-                      : event.amount === null
-                        ? t("loans.allRemaining")
-                        : money(event.amount, loan.currency)}
+                  {event.kind === "renegotiation"
+                    ? `${event.rate} %`
+                    : event.kind === "insurance"
+                      ? `${t(`loans.insuranceMode.${event.insuranceMode ?? "none"}`)}${event.insuranceMode === "none" ? "" : ` · ${event.insuranceRate} %`}`
+                      : event.kind === "amortization"
+                        ? ""
+                        : event.amount === null
+                          ? t("loans.allRemaining")
+                          : money(event.amount, loan.currency)}
                 </Table.Td>
                 <Table.Td>
                   {[
-                    event.kind === "repayment" && event.amount !== null
+                    (event.kind === "repayment" && event.amount !== null) ||
+                    event.kind === "renegotiation"
                       ? t(`loans.keepsOption.${event.keeps}`)
                       : event.kind === "insurance" && event.insuranceSeparate
                         ? t("loans.insuranceApart")

@@ -22,6 +22,7 @@ An event changes the schedule from its date. Each can carry a **note**, for what
 - **Drawdown**
 - **Early repayment**: an amount, or all that is left. It can carry a **penalty**, which is a cost, not capital: name the loan's **penalty sub-category** (spending) to enter one. For a part, choose what it **keeps**: the payment (the loan is shorter) or the term (the payment is lower).
 - **Change of insurer**: from its date, the insurance has new terms: none, a rate on the capital borrowed or on the remaining capital, inside or outside the payment, on any account of the loan's currency. It counts for the payments of that day on.
+- **Rate change**: from its date, the loan has a new yearly rate, for a renegotiated loan or an indexed rate that moves. Choose what it **keeps**: the term (the payment changes: lower if the rate falls, higher if it rises) or the payment (the loan gets shorter, or longer). It can carry a **penalty** or fees, as an early repayment does. For a new contract with another lender, use a buy-back and a loan of its own.
 - **Buy-back**: the loan is repaid in full by another one. A **penalty** can be entered, as for an early repayment. Enter the new loan as a loan of its own. The new lender pays the old one, so no payment is planned for the buy-back.
 
 ## Effective rate (TEG)

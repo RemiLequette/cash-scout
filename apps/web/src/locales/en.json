@@ -637,14 +637,15 @@
       "repayment": "Early repayment",
       "buyback": "Buy-back",
       "insurance": "Change of insurer",
-      "amortization": "Start of amortisation"
+      "amortization": "Start of amortisation",
+      "renegotiation": "Rate change"
     },
     "eventAmount": "Amount",
     "allRemaining": "All that is left",
     "keeps": "Keeps",
     "keepsOption": {
-      "payment": "The payment (shorter loan)",
-      "term": "The term (lower payment)"
+      "payment": "The payment (the term changes)",
+      "term": "The term (the payment changes)"
     },
     "deleteEventConfirm": "Delete this event?",
     "deleteConfirm": "Delete the loan {name}? The entries planned from it stay in the journal.",
@@ -670,6 +671,7 @@
     "note": "Note",
     "effectiveRate": "TEG",
     "effectiveRateText": "Effective annual rate (TEG): {withInsurance} % with the insurance, {withoutInsurance} % without.",
-    "effectiveRateSame": "Effective annual rate (TEG): {rate} %."
+    "effectiveRateSame": "Effective annual rate (TEG): {rate} %.",
+    "newRate": "New yearly rate (%)"
   }
 }

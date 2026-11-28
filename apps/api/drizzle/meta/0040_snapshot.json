@@ -1,6 +1,6 @@
 {
-  "id": "41756bf7-87f0-4d91-9f56-8013f661ff20",
-  "prevId": "bda2e94c-016e-416b-826e-66f5ccbe3582",
+  "id": "8d88cdd8-9284-4ed6-9aba-94869f7bdcbd",
+  "prevId": "ec8e3900-658a-455b-b5a8-3d62ed538262",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2668,6 +2668,12 @@
           "notNull": true,
           "default": "'payment'"
         },
+        "rate": {
+          "name": "rate",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
         "insurance_mode": {
           "name": "insurance_mode",
           "type": "loan_insurance",
@@ -2810,11 +2816,11 @@
         },
         "loan_event_penalty_check": {
           "name": "loan_event_penalty_check",
-          "value": "\"loan_event\".\"penalty\" IS NULL OR (\"loan_event\".\"penalty\" > 0 AND \"loan_event\".\"kind\" IN ('repayment', 'buyback'))"
+          "value": "\"loan_event\".\"penalty\" IS NULL OR (\"loan_event\".\"penalty\" > 0 AND \"loan_event\".\"kind\"::text IN ('repayment', 'buyback', 'renegotiation'))"
         },
         "loan_event_kind_check": {
           "name": "loan_event_kind_check",
-          "value": "(\"loan_event\".\"kind\" <> 'drawdown' OR \"loan_event\".\"amount\" IS NOT NULL) AND (\"loan_event\".\"kind\" NOT IN ('buyback', 'insurance', 'amortization') OR \"loan_event\".\"amount\" IS NULL) AND ((\"loan_event\".\"kind\" = 'insurance') = (\"loan_event\".\"insurance_mode\" IS NOT NULL AND \"loan_event\".\"insurance_rate\" IS NOT NULL))"
+          "value": "(\"loan_event\".\"kind\" <> 'drawdown' OR \"loan_event\".\"amount\" IS NOT NULL) AND (\"loan_event\".\"kind\"::text NOT IN ('buyback', 'insurance', 'amortization', 'renegotiation') OR \"loan_event\".\"amount\" IS NULL) AND ((\"loan_event\".\"kind\"::text = 'insurance') = (\"loan_event\".\"insurance_mode\" IS NOT NULL AND \"loan_event\".\"insurance_rate\" IS NOT NULL)) AND ((\"loan_event\".\"kind\"::text = 'renegotiation') = (\"loan_event\".\"rate\" IS NOT NULL))"
         }
       },
       "isRLSEnabled": false
@@ -3495,7 +3501,8 @@
         "repayment",
         "buyback",
         "insurance",
-        "amortization"
+        "amortization",
+        "renegotiation"
       ]
     },
     "public.loan_insurance": {

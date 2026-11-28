@@ -478,6 +478,7 @@ export const loanEventKind = pgEnum("loan_event_kind", [
   "buyback",
   "insurance",
   "amortization",
+  "renegotiation",
 ]);
 export const loanRepaymentKeeps = pgEnum("loan_repayment_keeps", ["payment", "term"]);
 
@@ -495,6 +496,8 @@ export const loanEvent = pgTable(
     /** What a partial repayment leaves as it was: the payment or the term. */
     keeps: loanRepaymentKeeps("keeps").notNull().default("payment"),
     /** For a change of insurer: the insurance from the date on. */
+    /** For a rate change (renegotiation, or an indexed rate): the new yearly rate in percent. */
+    rate: numeric("rate"),
     insuranceMode: loanInsurance("insurance_mode"),
     insuranceRate: numeric("insurance_rate"),
     insuranceSeparate: boolean("insurance_separate").notNull().default(false),
@@ -520,11 +523,11 @@ export const loanEvent = pgTable(
     check("loan_event_amount_check", sql`${t.amount} IS NULL OR ${t.amount} > 0`),
     check(
       "loan_event_penalty_check",
-      sql`${t.penalty} IS NULL OR (${t.penalty} > 0 AND ${t.kind} IN ('repayment', 'buyback'))`,
+      sql`${t.penalty} IS NULL OR (${t.penalty} > 0 AND ${t.kind}::text IN ('repayment', 'buyback', 'renegotiation'))`,
     ),
     check(
       "loan_event_kind_check",
-      sql`(${t.kind} <> 'drawdown' OR ${t.amount} IS NOT NULL) AND (${t.kind} NOT IN ('buyback', 'insurance', 'amortization') OR ${t.amount} IS NULL) AND ((${t.kind} = 'insurance') = (${t.insuranceMode} IS NOT NULL AND ${t.insuranceRate} IS NOT NULL))`,
+      sql`(${t.kind} <> 'drawdown' OR ${t.amount} IS NOT NULL) AND (${t.kind}::text NOT IN ('buyback', 'insurance', 'amortization', 'renegotiation') OR ${t.amount} IS NULL) AND ((${t.kind}::text = 'insurance') = (${t.insuranceMode} IS NOT NULL AND ${t.insuranceRate} IS NOT NULL)) AND ((${t.kind}::text = 'renegotiation') = (${t.rate} IS NOT NULL))`,
     ),
   ],
 );

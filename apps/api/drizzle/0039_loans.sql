@@ -1,5 +1,5 @@
 CREATE TYPE "public"."loan_deferral" AS ENUM('interest', 'total');--> statement-breakpoint
-CREATE TYPE "public"."loan_event_kind" AS ENUM('drawdown', 'repayment', 'buyback', 'insurance', 'amortization');--> statement-breakpoint
+CREATE TYPE "public"."loan_event_kind" AS ENUM('drawdown', 'repayment', 'buyback', 'insurance', 'amortization', 'renegotiation');--> statement-breakpoint
 CREATE TYPE "public"."loan_insurance" AS ENUM('none', 'initial', 'remaining');--> statement-breakpoint
 CREATE TYPE "public"."loan_part" AS ENUM('payment', 'insurance', 'penalty');--> statement-breakpoint
 CREATE TYPE "public"."loan_repayment_keeps" AS ENUM('payment', 'term');--> statement-breakpoint
@@ -41,6 +41,7 @@ CREATE TABLE "loan_event" (
 	"kind" "loan_event_kind" NOT NULL,
 	"amount" bigint,
 	"keeps" "loan_repayment_keeps" DEFAULT 'payment' NOT NULL,
+	"rate" numeric,
 	"insurance_mode" "loan_insurance",
 	"insurance_rate" numeric,
 	"insurance_separate" boolean DEFAULT false NOT NULL,
@@ -52,8 +53,8 @@ CREATE TABLE "loan_event" (
 	"version" integer DEFAULT 1 NOT NULL,
 	CONSTRAINT "loan_event_id_book_id_unique" UNIQUE("id","book_id"),
 	CONSTRAINT "loan_event_amount_check" CHECK ("loan_event"."amount" IS NULL OR "loan_event"."amount" > 0),
-	CONSTRAINT "loan_event_penalty_check" CHECK ("loan_event"."penalty" IS NULL OR ("loan_event"."penalty" > 0 AND "loan_event"."kind" IN ('repayment', 'buyback'))),
-	CONSTRAINT "loan_event_kind_check" CHECK (("loan_event"."kind" <> 'drawdown' OR "loan_event"."amount" IS NOT NULL) AND ("loan_event"."kind" NOT IN ('buyback', 'insurance', 'amortization') OR "loan_event"."amount" IS NULL) AND (("loan_event"."kind" = 'insurance') = ("loan_event"."insurance_mode" IS NOT NULL AND "loan_event"."insurance_rate" IS NOT NULL)))
+	CONSTRAINT "loan_event_penalty_check" CHECK ("loan_event"."penalty" IS NULL OR ("loan_event"."penalty" > 0 AND "loan_event"."kind"::text IN ('repayment', 'buyback', 'renegotiation'))),
+	CONSTRAINT "loan_event_kind_check" CHECK (("loan_event"."kind" <> 'drawdown' OR "loan_event"."amount" IS NOT NULL) AND ("loan_event"."kind"::text NOT IN ('buyback', 'insurance', 'amortization', 'renegotiation') OR "loan_event"."amount" IS NULL) AND (("loan_event"."kind"::text = 'insurance') = ("loan_event"."insurance_mode" IS NOT NULL AND "loan_event"."insurance_rate" IS NOT NULL)) AND (("loan_event"."kind"::text = 'renegotiation') = ("loan_event"."rate" IS NOT NULL)))
 );
 --> statement-breakpoint
 ALTER TABLE "journal_entry" ADD COLUMN "loan_id" uuid;--> statement-breakpoint

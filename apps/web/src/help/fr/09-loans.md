@@ -22,6 +22,7 @@ Un évènement modifie l'échéancier à partir de sa date. Chacun peut avoir un
 - **Déblocage**
 - **Remboursement anticipé** : un montant, ou tout ce qui reste. Il peut avoir une **pénalité**, qui est un coût et non du capital : indiquez la **sous-catégorie des pénalités** (dépense) de l'emprunt pour en saisir une. Pour une partie, choisissez ce qu'il **conserve** : l'échéance (l'emprunt est plus court) ou la durée (l'échéance est plus basse).
 - **Changement d'assureur** : à partir de sa date, l'assurance a de nouvelles conditions : aucune, un taux sur le capital emprunté ou sur le capital restant, dans l'échéance ou hors d'elle, sur un compte quelconque de la devise de l'emprunt. Il compte pour les échéances de ce jour et les suivantes.
+- **Changement de taux** : à partir de sa date, l'emprunt a un nouveau taux annuel, pour un emprunt renégocié ou un taux indexé qui bouge. Choisissez ce qu'il **conserve** : la durée (l'échéance change : plus basse si le taux baisse, plus haute s'il monte) ou l'échéance (l'emprunt raccourcit, ou s'allonge). Il peut avoir une **pénalité** ou des frais, comme un remboursement anticipé. Pour un nouveau contrat chez un autre prêteur, utilisez un rachat et un emprunt à part.
 - **Rachat** : l'emprunt est remboursé en entier par un autre. Une **pénalité** peut être saisie, comme pour un remboursement anticipé. Saisissez le nouvel emprunt comme un emprunt à part. Le nouveau prêteur paie l'ancien : aucune échéance n'est prévue pour le rachat.
 
 ## Taux effectif global (TEG)

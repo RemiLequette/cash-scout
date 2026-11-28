@@ -28,6 +28,7 @@ export const loanEventKinds = [
   "buyback",
   "insurance",
   "amortization",
+  "renegotiation",
 ] as const;
 export type LoanEventKind = (typeof loanEventKinds)[number];
 
@@ -100,6 +101,8 @@ export const loanEventInputSchema = z
     /** Capital released or repaid; none repays all that is left. */
     amount: positiveAmountSchema.nullable().default(null),
     keeps: z.enum(repaymentKeeps).default("payment"),
+    /** For a renegotiation: the new yearly rate in percent. */
+    rate: percentSchema.nullable().default(null),
     /** For a change of insurer: the insurance from the date on. */
     insuranceMode: z.enum(insuranceModes).nullable().default(null),
     insuranceRate: percentSchema.default("0"),
@@ -117,12 +120,18 @@ export const loanEventInputSchema = z
     if (event.kind === "drawdown" && event.amount === null) {
       issue("amount", "A drawdown needs an amount");
     }
-    const withoutAmount = ["buyback", "insurance", "amortization"].includes(event.kind);
+    const withoutAmount = ["buyback", "insurance", "amortization", "renegotiation"].includes(
+      event.kind,
+    );
     if (withoutAmount && event.amount !== null) {
       issue("amount", "This event has no amount");
     }
-    if (event.penalty !== null && event.kind !== "repayment" && event.kind !== "buyback") {
-      issue("penalty", "Only a repayment or a buy-back has a penalty");
+    const costs = ["repayment", "buyback", "renegotiation"].includes(event.kind);
+    if (event.penalty !== null && !costs) {
+      issue("penalty", "Only a repayment, a buy-back or a renegotiation has a penalty");
+    }
+    if ((event.kind === "renegotiation") !== (event.rate !== null)) {
+      issue("rate", "Only a renegotiation has a new rate");
     }
     if ((event.kind === "insurance") !== (event.insuranceMode !== null)) {
       issue("insuranceMode", "Only a change of insurer has insurance terms");
@@ -159,6 +168,8 @@ export interface LoanEvent {
   kind: LoanEventKind;
   amount: bigint | null;
   keeps: RepaymentKeeps;
+  /** For a renegotiation: the new yearly rate in percent. */
+  rate?: string | null;
   /** For a change of insurer. */
   insuranceMode?: InsuranceMode | null;
   insuranceRate?: string;
@@ -229,10 +240,12 @@ const openingCapital = (loan: LoanTerms, events: readonly LoanEvent[]) =>
  * Without drawdowns the whole amount is released at the start; with them, only
  * what they release. An event counts after the payments of its date and before
  * the next one. A drawdown, or a repayment keeping the term, sets a new
- * payment; a repayment keeping the payment shortens the loan.
+ * payment; a repayment keeping the payment shortens the loan. A renegotiation
+ * changes the rate and does likewise: it keeps the term (a new, lower payment)
+ * or the payment (a shorter loan).
  */
 export function loanSchedule(loan: LoanTerms, events: readonly LoanEvent[]): LoanLine[] {
-  const monthly = Number(loan.rate) / 1200;
+  let monthly = Number(loan.rate) / 1200;
   let insurance = {
     mode: loan.insuranceMode,
     rate: loan.insuranceMode === "none" ? 0 : Number(loan.insuranceRate) / 1200,
@@ -278,6 +291,19 @@ export function loanSchedule(loan: LoanTerms, events: readonly LoanEvent[]): Loa
         insuranceAccountId: null,
         penalty: 0n,
       };
+      if (event.kind === "renegotiation") {
+        // From the next payment: the new rate, and either a new payment over the term left or the same one.
+        monthly = Number(event.rate ?? loan.rate) / 1200;
+        if (event.keeps === "term") payment = null;
+        lines.push({
+          ...line,
+          capital: 0n,
+          total: 0n,
+          penalty: event.penalty ?? 0n,
+          remaining: balance,
+        });
+        continue;
+      }
       if (event.kind === "drawdown") {
         balance += event.amount ?? 0n;
         payment = null;

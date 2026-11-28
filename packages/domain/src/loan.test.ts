@@ -145,6 +145,36 @@ describe("loan schedule", () => {
     expect(penaltyLines(loanSchedule(loan(), []))).toHaveLength(0);
   });
 
+  it("renegotiates the rate, keeping the term or the payment", () => {
+    const base = loanSchedule(loan(), []);
+    const change = (keeps: "term" | "payment"): LoanEvent => ({
+      ...event("2030-01-10", "renegotiation", null, keeps),
+      rate: "2",
+    });
+    const term = loanSchedule(loan(), [change("term")]);
+    const payment = loanSchedule(loan(), [change("payment")]);
+    const after = (lines: typeof base) =>
+      lines.filter((line) => line.kind === "payment" && line.date > "2030-01-10");
+    // Nothing changes before it, nor the capital left at its date.
+    expect(term.filter((l) => l.date <= "2030-01-10")).toEqual(
+      base
+        .filter((l) => l.date <= "2030-01-10")
+        .concat(term.filter((l) => l.kind === "renegotiation")),
+    );
+    expect(term.find((l) => l.kind === "renegotiation")).toMatchObject({ total: 0n, capital: 0n });
+    // The term is kept: same last day, lower payments.
+    expect(term.at(-1)!.date).toBe(base.at(-1)!.date);
+    expect(after(term)[0]!.total).toBeLessThan(after(base)[0]!.total);
+    // The payment is kept: it ends sooner.
+    expect(after(payment)[0]!.total).toBe(after(base)[0]!.total);
+    expect(payment.at(-1)!.date < base.at(-1)!.date).toBe(true);
+    expect(payment.at(-1)!.remaining).toBe(0n);
+    // A penalty is a cost of its own.
+    const costly = loanSchedule(loan(), [{ ...change("term"), penalty: 50_000n }]);
+    expect(costly.find((l) => l.kind === "renegotiation")!.penalty).toBe(50_000n);
+    expect(penaltyLines(costly)).toHaveLength(1);
+  });
+
   it("pays the interest only until the amortisation starts, the term counting from it", () => {
     const lines = loanSchedule(loan(), [event("2027-01-01", "amortization")]);
     const payments = lines.filter((line) => line.kind === "payment");
@@ -318,6 +348,11 @@ describe("loan input", () => {
     expect(ok({ date: "2026-01-05", kind: "buyback", amount: "10" })).toBe(false);
     expect(ok({ date: "2026-01-05", kind: "buyback", penalty: "1500" })).toBe(true);
     expect(ok({ date: "2026-01-05", kind: "drawdown", amount: "5", penalty: "1" })).toBe(false);
+    expect(ok({ date: "2026-01-05", kind: "renegotiation" })).toBe(false);
+    expect(ok({ date: "2026-01-05", kind: "renegotiation", rate: "2.1", penalty: "300" })).toBe(
+      true,
+    );
+    expect(ok({ date: "2026-01-05", kind: "repayment", rate: "2.1" })).toBe(false);
     expect(ok({ date: "2026-01-05", kind: "insurance" })).toBe(false);
     expect(ok({ date: "2026-01-05", kind: "insurance", insuranceMode: "initial" })).toBe(true);
     expect(ok({ date: "2026-01-05", kind: "repayment", insuranceMode: "initial" })).toBe(false);

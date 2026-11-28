@@ -205,6 +205,31 @@ describe("loans", () => {
     expect(lines[12]!.capital).toBe("365.52");
   });
 
+  it("changes the rate from a date, with a penalty of its own", async () => {
+    const s = await setup();
+    const { id } = await s.create({ penaltySubCategoryId: s.penalty.id });
+    const events = `/loans/${id}/events`;
+    await s.post(events, { date: "2026-06-10", kind: "renegotiation" }, 400);
+    await s.post(events, { date: "2026-06-10", kind: "repayment", amount: "10", rate: "2" }, 400);
+    const before = (await s.schedule(id)).filter((l) => l.kind === "payment");
+    await s.post(events, {
+      date: "2026-06-10",
+      kind: "renegotiation",
+      rate: "2",
+      keeps: "term",
+      penalty: "300",
+      note: "Avenant",
+    });
+    const lines = await s.schedule(id);
+    const after = lines.filter((l) => l.kind === "payment");
+    expect(after).toHaveLength(before.length);
+    expect(Number(after[6]!.total)).toBeLessThan(Number(before[6]!.total));
+    expect(lines.find((l) => l.kind === "renegotiation")).toMatchObject({ penalty: "300.00" });
+    expect(await s.plan(id, 2026)).toEqual({ created: 13, replaced: 0, removed: 0 });
+    const fee = (await s.journal()).filter((e) => e.subCategoryId === s.penalty.id);
+    expect(fee).toMatchObject([{ amount: "-300.00", date: "2026-06-10", loanId: id }]);
+  });
+
   it("plans a year's payments as splits, once", async () => {
     const s = await setup();
     const { id } = await s.create();
