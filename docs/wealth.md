@@ -24,20 +24,47 @@ Wealth adds what the journal cannot hold: **values at a date**, and **schedules*
 
 ## Model
 
+Behaviour is attached to **categories**, never to sub-categories: a sub-category says what an entry is, a category how it is treated (see the README's reference data).
+
+### Holding type
+
+Reference data of the book, like the natures: no type is fixed in the code. A book makes its own, for instance _Investments_, _Retirement_, _Property_, _Liquid savings_.
+
+| Field     | Notes                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Name      | Per language                                                                                 |
+| Position  | The order of the types, which is the order they stack in the net worth                       |
+| Frequency | Optional: how often a holding of the type should be valued, in months; an older value is due |
+| Archived  | Kept for past years                                                                          |
+
+An **account** can be given a holding type, optionally. It stays a bank account (its balance is its entries), and its balance stacks under that type in the net worth instead of with the other accounts: a _livret_ under _Liquid savings_.
+
 ### Holding
 
 An item of the book's wealth, in the book's reference data:
 
-| Field          | Notes                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------- |
-| Name           | Per language, like other reference data                                                   |
-| Kind           | Investment or property                                                                    |
-| Sub-categories | The sub-categories whose entries are its flows: payments in, withdrawals, rent, charges…  |
-| Opening        | Optional: a value and a date for a holding older than the journal, used as its first flow |
-| Archived       | Sold or closed: kept for past years                                                       |
+| Field       | Notes                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| Name        | Per language, like other reference data                                                        |
+| Type        | A holding type of the book                                                                     |
+| Categories  | Its categories, each with a **role**: capital (in and out of the holding) or income and costs  |
+| Acquisition | Optional, for a holding older than the journal: a date and a total cost, counted as capital in |
+| Archived    | Sold or closed: kept for past years                                                            |
 
-- A sub-category belongs to at most one holding, so a flow is never counted twice.
-- A property also lists its loans.
+- **Capital** categories hold what goes into the holding and comes out of it: purchase, works, payments into a life insurance, withdrawals, the price of a sale.
+- **Income and costs** categories hold what it brings or costs while held: rent, charges, property tax, management fees.
+- A category belongs to at most one holding, so a flow is never counted twice; a category shared by several holdings is [allocated](#allocated-categories) among them.
+- A holding can have several loans; a loan finances at most one holding.
+- **Sale**: the price is capital out, in the journal; the holding gets a valuation of 0 on the day of the sale, and is archived.
+
+### Allocated categories
+
+A category that concerns several holdings without belonging to one, such as the income tax on rental income, which is paid as one amount. It lists the holdings it is shared by, and each year is allocated among them:
+
+- by default **in proportion to each holding's net result** of the year: its income and costs categories, its loans' interest and insurance. A holding in deficit gets a negative share: it lowers the tax, which is a gain for it. The current year is allocated on its figures so far.
+- or by **percentages entered for a year**, which replace the computed key.
+
+The allocation is computed, never stored on entries. It counts in the holding's performance, not in the journal or the budgets.
 
 ### Valuation
 
@@ -45,6 +72,15 @@ A value at a date, entered by hand: `(holding, date, value, note)`, in the book 
 
 - No detail of a portfolio: one value for the whole holding.
 - Between two valuations the holding is worth the last one; no index or market price fills the gap.
+- For a holding older than the journal, the first valuation is its value at that date; with no acquisition, it also counts as its first capital in.
+
+### Screens
+
+A **Wealth** entry in the ☰ menu gathers:
+
+- **Loans** (built).
+- **Holdings**: the list, and a page per holding with its valuations and flows, as a list and a small chart.
+- **Statement**: one line per holding with its last value and date, a new value and a note, saved at once. A value older than its type's frequency is flagged.
 
 ### Loan (built)
 
@@ -95,16 +131,16 @@ How it is computed:
 
 ### Net worth
 
-At the end of each month or year: the balances of the accounts, plus the last valuation of each holding, minus the remaining capital of each loan. A chart stacks it by kind (accounts, investments, property) with the debts below zero.
+At the end of each month or year: the balances of the accounts, plus the last valuation of each holding, minus the remaining capital of each loan. A chart stacks it by holding type, the accounts without a type in a block of their own, with the debts below zero.
 
 ### Performance
 
 For a holding, between two valuations:
 
-- **Gain** = closing value − opening value − net flows in.
-- **Yearly return**: an internal rate of return on the dated flows of the journal, the opening value and the closing value.
+- **Gain** = closing value − opening value − net capital in (its capital categories).
+- **Yearly return**: an internal rate of return on the dated capital flows of the journal, the opening value and the closing value.
 
-For a property, a yearly table like the sheets' one: rent, charges, tax, interest and insurance, the net cash it costs or brings, the capital repaid, and the change of value.
+For a holding with income and costs categories, a yearly table like the sheets' one: rent, charges, its share of allocated categories (tax), interest and insurance of its loans, the net cash it costs or brings, the capital repaid, and the change of value. No attribute turns it on: the categories do.
 
 ## Out of scope for now
 
@@ -116,4 +152,4 @@ For a property, a yearly table like the sheets' one: rent, charges, tax, interes
 
 ## Open questions
 
-- Whether valuations get their own screen, one line per holding with its last value, to fill in at once.
+- The loans name sub-categories for the parts they create, which is right, but their capital check groups the journal by the capital sub-category; it should rather use the entries' `loan_id` or the category.
