@@ -110,6 +110,7 @@ For a property, a yearly table like the sheets' one: rent, charges, tax, interes
 - Whether buying back a loan pays off, which is a simulation.
 - Wealth across books, and shares of a holding owned by several books.
 - Tax on wealth (IFI).
+- Suspending a loan's payments for a few months, which some banks allow: not modelled for now.
 
 ## Open questions
 
