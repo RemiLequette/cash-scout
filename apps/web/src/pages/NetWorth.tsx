@@ -501,7 +501,7 @@ function Chart({
                   fontSize={11}
                   fill="var(--mantine-color-dimmed)"
                 >
-                  {tickFormat.format(tick)}
+                  {tickFormat.format(tick || 0)}
                 </text>
               </g>
             ))}
