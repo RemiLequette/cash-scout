@@ -14,12 +14,21 @@ export const maxLoanTerm = 600;
 export const insuranceModes = ["none", "initial", "remaining"] as const;
 export type InsuranceMode = (typeof insuranceModes)[number];
 
-/** The first months of a loan: interest only, or nothing paid. */
-export const deferralModes = ["none", "interest", "total"] as const;
+/** What is paid before the amortisation starts: the interest only, or nothing. */
+export const deferralModes = ["interest", "total"] as const;
 export type DeferralMode = (typeof deferralModes)[number];
 
-/** A change of insurer is an event too: from its date, the insurance has new terms. */
-export const loanEventKinds = ["drawdown", "repayment", "buyback", "insurance"] as const;
+/**
+ * A change of insurer is an event too: from its date, the insurance has new
+ * terms. So is the start of the amortisation: from its date, capital is repaid.
+ */
+export const loanEventKinds = [
+  "drawdown",
+  "repayment",
+  "buyback",
+  "insurance",
+  "amortization",
+] as const;
 export type LoanEventKind = (typeof loanEventKinds)[number];
 
 /** What an early repayment of part of the capital leaves as it was. */
@@ -41,7 +50,7 @@ const loanFields = {
   amount: positiveAmountSchema,
   /** Yearly nominal rate in percent; a month's interest is a twelfth of it. */
   rate: percentSchema,
-  /** Number of monthly payments, deferred ones included. */
+  /** Number of monthly payments repaying capital: counted from the start of the amortisation. */
   term: z.int().min(1).max(maxLoanTerm),
   /** Date of the first payment. */
   start: entryDateSchema,
@@ -54,8 +63,8 @@ const loanFields = {
   insuranceAccountId: z.uuid().nullable().default(null),
   /** Sub-category of the penalties of early repayments and buy-backs. */
   penaltySubCategoryId: z.uuid().nullable().default(null),
-  deferralMode: z.enum(deferralModes).default("none"),
-  deferralMonths: z.int().min(0).max(maxLoanTerm).default(0),
+  /** What is paid before the amortisation starts, when it does not start at once. */
+  deferralMode: z.enum(deferralModes).default("interest"),
   accountId: z.uuid(),
   capitalSubCategoryId: z.uuid(),
   interestSubCategoryId: z.uuid(),
@@ -63,11 +72,8 @@ const loanFields = {
 };
 
 interface LoanRules {
-  term: number;
   insuranceMode: InsuranceMode;
   insuranceSubCategoryId: string | null;
-  deferralMode: DeferralMode;
-  deferralMonths: number;
 }
 
 function checkLoan(loan: LoanRules, context: z.RefinementCtx) {
@@ -75,12 +81,6 @@ function checkLoan(loan: LoanRules, context: z.RefinementCtx) {
     context.addIssue({ code: "custom", path: [path], message });
   if (loan.insuranceMode !== "none" && !loan.insuranceSubCategoryId) {
     issue("insuranceSubCategoryId", "The insurance needs a sub-category");
-  }
-  if ((loan.deferralMode === "none") !== (loan.deferralMonths === 0)) {
-    issue("deferralMonths", "A deferral needs a number of months");
-  }
-  if (loan.deferralMonths >= loan.term) {
-    issue("deferralMonths", "The deferral must be shorter than the loan");
   }
 }
 
@@ -117,7 +117,8 @@ export const loanEventInputSchema = z
     if (event.kind === "drawdown" && event.amount === null) {
       issue("amount", "A drawdown needs an amount");
     }
-    if ((event.kind === "buyback" || event.kind === "insurance") && event.amount !== null) {
+    const withoutAmount = ["buyback", "insurance", "amortization"].includes(event.kind);
+    if (withoutAmount && event.amount !== null) {
       issue("amount", "This event has no amount");
     }
     if (event.penalty !== null && event.kind !== "repayment" && event.kind !== "buyback") {
@@ -151,7 +152,6 @@ export interface LoanTerms {
   insuranceSeparate: boolean;
   insuranceAccountId: string | null;
   deferralMode: DeferralMode;
-  deferralMonths: number;
 }
 
 export interface LoanEvent {
@@ -222,6 +222,10 @@ const openingCapital = (loan: LoanTerms, events: readonly LoanEvent[]) =>
  * interest is a twelfth of the yearly rate on the capital left, and the rest of
  * the payment repays capital. The last payment takes what is left.
  *
+ * Capital is repaid from the first payment, or from the start of the
+ * amortisation when there is one: the payments before it pay the interest only,
+ * or nothing. The term counts the payments that repay.
+ *
  * Without drawdowns the whole amount is released at the start; with them, only
  * what they release. An event counts after the payments of its date and before
  * the next one. A drawdown, or a repayment keeping the term, sets a new
@@ -235,14 +239,20 @@ export function loanSchedule(loan: LoanTerms, events: readonly LoanEvent[]): Loa
     separate: loan.insuranceSeparate && loan.insuranceMode !== "none",
     accountId: loan.insuranceAccountId,
   };
-  const deferred = loan.deferralMode === "none" ? 0 : loan.deferralMonths;
+  const amortisation = events
+    .filter((event) => event.kind === "amortization")
+    .map((event) => event.date)
+    .sort()[0];
+  let starting = amortisation;
+  /** Payments that repay capital so far. */
+  let repaying = 0;
   // A change of insurer counts from its date: for the payments of that day on.
   const insurers = events
     .filter((event) => event.kind === "insurance")
     .sort((a, b) => a.date.localeCompare(b.date));
   // Events of one day keep their order, drawdowns first.
   const pending = events
-    .filter((event) => event.kind !== "insurance")
+    .filter((event) => event.kind !== "insurance" && event.kind !== "amortization")
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||
@@ -290,7 +300,8 @@ export function loanSchedule(loan: LoanTerms, events: readonly LoanEvent[]): Loa
     }
   };
 
-  for (let number = 1; number <= loan.term && !over; number++) {
+  // The payments before the amortisation are bounded as the term is.
+  for (let number = 1; repaying < loan.term && number <= 2 * maxLoanTerm && !over; number++) {
     const date = addMonths(loan.start, number - 1);
     applyEvents(date);
     if (over) break;
@@ -317,10 +328,27 @@ export function loanSchedule(loan: LoanTerms, events: readonly LoanEvent[]): Loa
         remaining: balance,
       });
     }
+    const amortising = !amortisation || date >= amortisation;
+    if (amortising && starting) {
+      lines.push({
+        date: starting,
+        kind: "amortization",
+        number: null,
+        capital: 0n,
+        interest: 0n,
+        insurance: 0n,
+        insuranceSeparate: false,
+        insuranceAccountId: null,
+        penalty: 0n,
+        total: 0n,
+        remaining: balance,
+      });
+      starting = undefined;
+    }
     const interest = share(balance, monthly);
     const insured = share(insurance.mode === "initial" ? loan.amount : balance, insurance.rate);
     let capital = 0n;
-    if (number <= deferred) {
+    if (!amortising) {
       if (loan.deferralMode === "total") {
         balance += interest;
         lines.push({
@@ -338,11 +366,15 @@ export function loanSchedule(loan: LoanTerms, events: readonly LoanEvent[]): Loa
         });
         continue;
       }
-    } else if (balance > 0n) {
-      payment ??= annuity(balance, monthly, loan.term - number + 1);
-      capital = payment - interest;
-      if (number === loan.term || capital >= balance) capital = balance;
-      else if (capital < 0n) capital = 0n;
+    } else {
+      const left = loan.term - repaying;
+      repaying++;
+      if (balance > 0n) {
+        payment ??= annuity(balance, monthly, left);
+        capital = payment - interest;
+        if (left === 1 || capital >= balance) capital = balance;
+        else if (capital < 0n) capital = 0n;
+      }
     }
     balance -= capital;
     lines.push({
@@ -390,8 +422,8 @@ function actuarialRate(flows: readonly { date: string; amount: number }[]): numb
 
 /**
  * The effective yearly rate of a loan as contracted (TEG): with and without
- * the insurance, an insurance paid apart included. Only the drawdowns are
- * kept of the events, and the money is taken to be released a month before the
+ * the insurance, an insurance paid apart included. Only the drawdowns and the
+ * start of the amortisation are kept of the events, and the money is taken to be released a month before the
  * first payment, when it is not drawn in steps. In percent.
  */
 export function effectiveRates(
@@ -399,7 +431,10 @@ export function effectiveRates(
   events: readonly LoanEvent[],
 ): { withInsurance: number | null; withoutInsurance: number | null } {
   const drawdowns = events.filter((event) => event.kind === "drawdown");
-  const lines = loanSchedule(loan, drawdowns);
+  const lines = loanSchedule(
+    loan,
+    events.filter((event) => event.kind === "drawdown" || event.kind === "amortization"),
+  );
   const received =
     drawdowns.length > 0
       ? lines

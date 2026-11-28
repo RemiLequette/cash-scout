@@ -613,13 +613,11 @@
       "remaining": "Rate on the remaining capital"
     },
     "insuranceRate": "Insurance yearly rate (%)",
-    "deferral": "Deferral",
+    "deferral": "Before the amortisation",
     "deferralMode": {
-      "none": "None",
       "interest": "Interest only",
       "total": "Nothing paid"
     },
-    "deferralMonths": "Months of deferral",
     "capitalPart": "Capital sub-category",
     "interestPart": "Interest sub-category",
     "insurancePart": "Insurance sub-category",
@@ -638,7 +636,8 @@
       "drawdown": "Drawdown",
       "repayment": "Early repayment",
       "buyback": "Buy-back",
-      "insurance": "Change of insurer"
+      "insurance": "Change of insurer",
+      "amortization": "Start of amortisation"
     },
     "eventAmount": "Amount",
     "allRemaining": "All that is left",

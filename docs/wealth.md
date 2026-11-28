@@ -48,20 +48,21 @@ A value at a date, entered by hand: `(holding, date, value, note)`, in the book 
 
 ### Loan (built)
 
-| Field     | Notes                                                                                      |
-| --------- | ------------------------------------------------------------------------------------------ |
-| Name      | And the lender, and a free note (contract number, contact)                                 |
-| Amount    | Capital borrowed                                                                           |
-| Rate      | Yearly nominal rate                                                                        |
-| Term      | Number of monthly payments, deferred ones included                                         |
-| Start     | Date of the first payment                                                                  |
-| Insurance | A rate on the capital borrowed, a rate on the remaining capital, or none                   |
-| Deferral  | Optional: months with interest only, or with nothing paid (the interest joins the capital) |
-| Account   | The account the payments are taken from                                                    |
-| Parts     | The sub-categories of the capital, the interest and the insurance                          |
+| Field     | Notes                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| Name      | And the lender, and a free note (contract number, contact)                                             |
+| Amount    | Capital borrowed                                                                                       |
+| Rate      | Yearly nominal rate                                                                                    |
+| Term      | Number of monthly payments repaying capital, from the start of the amortisation                        |
+| Start     | Date of the first payment                                                                              |
+| Insurance | A rate on the capital borrowed, a rate on the remaining capital, or none                               |
+| Before    | What is paid until the amortisation starts: interest only, or nothing (the interest joins the capital) |
+| Account   | The account the payments are taken from                                                                |
+| Parts     | The sub-categories of the capital, the interest and the insurance                                      |
 
 Events, dated, change the schedule from their date:
 
+- **Start of amortisation**: capital is repaid from the payment of its date or the next; without it, from the first. The term counts from it, so the payments before come on top: banks do both (an anticipation period added to the duration, or a deferral within it), and a deferral within the duration is entered by shortening the term. One per loan.
 - **Drawdown**: capital released in steps, as in a purchase off plan.
 - **Early repayment**: part of the capital, or all of it. A part keeps either the payment (the loan is shorter) or the term (the payment is lower).
 - Each event can carry a free **note**.
@@ -75,7 +76,7 @@ How it is computed:
 
 - A French constant-payment loan: each month the interest is a twelfth of the yearly rate on the capital left, the rest of the payment repays capital, the last payment takes what is left. Amounts are minor units, rounded to the nearest.
 - The insurance can be **paid apart**: then it is not in the payment (the payment's total leaves it out), and it has its own account, in the loan's currency, which is the payment account by default. A change of insurer can move it in or out of the payment.
-- The insurance is a twelfth of its rate on the capital borrowed, or on the capital left at the start of the month; it is paid during a deferral of interest only, and not during one of nothing paid.
+- The insurance is a twelfth of its rate on the capital borrowed, or on the capital left at the start of the month; it is paid before the amortisation when the interest is, and not when nothing is.
 - Without drawdowns the whole amount is released at the start. With them, only what they release is borrowed, and their total cannot exceed the amount; each one sets a new payment.
 - An event counts after the payments of its date and before the next one. A repayment of all that is left, or a buy-back, ends the loan.
 - A loan whose drawdowns predate the journal is entered with its terms and events as they were: the schedule is computed from its start, so no opening capital is needed.

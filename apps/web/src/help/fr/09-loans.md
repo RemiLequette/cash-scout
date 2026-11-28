@@ -6,10 +6,10 @@
 
 - **Commentaire** : texte libre pour le numéro de contrat, le contact, ce qui a été convenu. Il est affiché sur l'emprunt.
 - **Compte des échéances** : le compte sur lequel les échéances sont prélevées. L'emprunt est dans sa devise.
-- **Capital emprunté**, **taux annuel** (nominal : les intérêts d'un mois en sont un douzième) et **nombre d'échéances mensuelles**, différé compris.
+- **Capital emprunté**, **taux annuel** (nominal : les intérêts d'un mois en sont un douzième) et **nombre d'échéances mensuelles** qui remboursent du capital.
 - **Première échéance** : sa date ; les suivantes tombent le même jour de chaque mois (le dernier jour d'un mois plus court).
 - **Assurance** : aucune, un taux sur le capital emprunté (l'assurance reste la même), ou un taux sur le capital restant (elle baisse avec lui). **Assurance hors de l'échéance** en fait une écriture à part, sur le compte de votre choix (celui des échéances par défaut), au lieu d'une partie de l'échéance.
-- **Différé** : pendant les premiers mois, soit **intérêts seulement** (aucun capital n'est remboursé), soit **rien n'est payé** (les intérêts s'ajoutent au capital).
+- **Avant l'amortissement** : ce qui est payé tant que le capital n'est pas remboursé, quand un évènement fixe ce début : les **intérêts seulement**, ou **rien** (les intérêts s'ajoutent au capital).
 - **Sous-catégories** du capital, des intérêts et de l'assurance. Rembourser du capital, c'est épargner : choisissez pour lui une sous-catégorie d'une catégorie de nature **épargne**, et des sous-catégories de dépense pour les intérêts et l'assurance. Les catégories de virement ne sont pas proposées.
 
 Les échéances sont constantes : les intérêts se calculent sur le capital restant, et le reste de l'échéance rembourse du capital. La dernière échéance prend ce qui reste. Les arrondis ou le calcul des jours d'une banque peuvent différer de quelques centimes.
@@ -18,14 +18,15 @@ Les échéances sont constantes : les intérêts se calculent sur le capital res
 
 Un évènement modifie l'échéancier à partir de sa date. Chacun peut avoir un **commentaire**, pour ce qui a été convenu. Il compte après l'échéance du même jour.
 
-- **Déblocage** : capital libéré par étapes, comme pour un achat sur plan. Dès qu'un emprunt a des déblocages, seul ce qu'ils libèrent est emprunté ; leur total ne peut dépasser le capital.
+- **Début de l'amortissement** : le capital est remboursé à partir de l'échéance de ce jour, ou de la suivante. Sans cet évènement, il l'est dès la première échéance. Saisissez-le quand le capital est débloqué par étapes ou quand le remboursement est différé ; le **nombre d'échéances mensuelles** se compte à partir de lui, les échéances d'avant s'y ajoutent. Pour un différé que votre contrat compte dans la durée, saisissez ce qu'il en reste (234 pour 240 avec 6 mois de différé). Un emprunt n'en a qu'un.
+- **Déblocage**
 - **Remboursement anticipé** : un montant, ou tout ce qui reste. Il peut avoir une **pénalité**, qui est un coût et non du capital : indiquez la **sous-catégorie des pénalités** (dépense) de l'emprunt pour en saisir une. Pour une partie, choisissez ce qu'il **conserve** : l'échéance (l'emprunt est plus court) ou la durée (l'échéance est plus basse).
 - **Changement d'assureur** : à partir de sa date, l'assurance a de nouvelles conditions : aucune, un taux sur le capital emprunté ou sur le capital restant, dans l'échéance ou hors d'elle, sur un compte quelconque de la devise de l'emprunt. Il compte pour les échéances de ce jour et les suivantes.
 - **Rachat** : l'emprunt est remboursé en entier par un autre. Une **pénalité** peut être saisie, comme pour un remboursement anticipé. Saisissez le nouvel emprunt comme un emprunt à part. Le nouveau prêteur paie l'ancien : aucune échéance n'est prévue pour le rachat.
 
 ## Taux effectif global (TEG)
 
-L'emprunt affiche son **taux effectif global**, avec et sans l'assurance (une assurance à part compte) : le taux annuel qui rend le capital reçu égal à tout ce qui est payé. C'est celui de l'emprunt tel que contracté : seuls les déblocages comptent parmi les évènements, et le capital est supposé libéré un mois avant la première échéance. Les frais autres que l'assurance ne sont pas comptés.
+L'emprunt affiche son **taux effectif global**, avec et sans l'assurance (une assurance à part compte) : le taux annuel qui rend le capital reçu égal à tout ce qui est payé. C'est celui de l'emprunt tel que contracté : seuls les déblocages et le début de l'amortissement comptent parmi les évènements, et le capital est supposé libéré un mois avant la première échéance. Les frais autres que l'assurance ne sont pas comptés.
 
 ## Capital restant
 

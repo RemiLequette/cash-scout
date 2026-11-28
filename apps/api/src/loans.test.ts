@@ -193,6 +193,18 @@ describe("loans", () => {
     expect(await s.schedule(id)).toHaveLength(240);
   });
 
+  it("repays capital from the start of the amortisation, which comes once", async () => {
+    const s = await setup();
+    const { id } = await s.create();
+    const events = `/loans/${id}/events`;
+    await s.post(events, { date: "2027-01-01", kind: "amortization" });
+    await s.post(events, { date: "2028-01-01", kind: "amortization" }, 400);
+    const lines = (await s.schedule(id)).filter((line) => line.kind === "payment");
+    expect(lines).toHaveLength(252);
+    expect(lines[11]).toMatchObject({ capital: "0.00", remaining: "120000.00" });
+    expect(lines[12]!.capital).toBe("365.52");
+  });
+
   it("plans a year's payments as splits, once", async () => {
     const s = await setup();
     const { id } = await s.create();

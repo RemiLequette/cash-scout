@@ -398,7 +398,7 @@ export const split = pgTable(
 
 export const loanInsurance = pgEnum("loan_insurance", ["none", "initial", "remaining"]);
 export const loanPart = pgEnum("loan_part", ["payment", "insurance", "penalty"]);
-export const loanDeferral = pgEnum("loan_deferral", ["none", "interest", "total"]);
+export const loanDeferral = pgEnum("loan_deferral", ["interest", "total"]);
 
 export const loan = pgTable(
   "loan",
@@ -425,8 +425,8 @@ export const loan = pgTable(
     insuranceAccountId: uuid("insurance_account_id"),
     /** Sub-category of the penalties of early repayments and buy-backs. */
     penaltySubCategoryId: uuid("penalty_sub_category_id"),
-    deferralMode: loanDeferral("deferral_mode").notNull().default("none"),
-    deferralMonths: integer("deferral_months").notNull().default(0),
+    /** What is paid before the amortisation starts, when an event sets its start. */
+    deferralMode: loanDeferral("deferral_mode").notNull().default("interest"),
     /** The account the payments are taken from. */
     accountId: uuid("account_id").notNull(),
     capitalSubCategoryId: uuid("capital_sub_category_id").notNull(),
@@ -466,10 +466,6 @@ export const loan = pgTable(
     check("loan_term_check", sql`${t.term} BETWEEN 1 AND 600`),
     check("loan_rate_check", sql`${t.rate} >= 0 AND ${t.insuranceRate} >= 0`),
     check(
-      "loan_deferral_check",
-      sql`${t.deferralMonths} >= 0 AND ${t.deferralMonths} < ${t.term} AND (${t.deferralMode} = 'none') = (${t.deferralMonths} = 0)`,
-    ),
-    check(
       "loan_insurance_check",
       sql`${t.insuranceMode} = 'none' OR ${t.insuranceSubCategoryId} IS NOT NULL`,
     ),
@@ -481,6 +477,7 @@ export const loanEventKind = pgEnum("loan_event_kind", [
   "repayment",
   "buyback",
   "insurance",
+  "amortization",
 ]);
 export const loanRepaymentKeeps = pgEnum("loan_repayment_keeps", ["payment", "term"]);
 
@@ -527,7 +524,7 @@ export const loanEvent = pgTable(
     ),
     check(
       "loan_event_kind_check",
-      sql`(${t.kind} <> 'drawdown' OR ${t.amount} IS NOT NULL) AND (${t.kind} NOT IN ('buyback', 'insurance') OR ${t.amount} IS NULL) AND ((${t.kind} = 'insurance') = (${t.insuranceMode} IS NOT NULL AND ${t.insuranceRate} IS NOT NULL))`,
+      sql`(${t.kind} <> 'drawdown' OR ${t.amount} IS NOT NULL) AND (${t.kind} NOT IN ('buyback', 'insurance', 'amortization') OR ${t.amount} IS NULL) AND ((${t.kind} = 'insurance') = (${t.insuranceMode} IS NOT NULL AND ${t.insuranceRate} IS NOT NULL))`,
     ),
   ],
 );

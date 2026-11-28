@@ -1,6 +1,7 @@
 import {
   formatMoney,
   insuranceModes,
+  loanEventKinds,
   deferralModes,
   loanEventInputSchema,
   loanUpdateSchema,
@@ -60,7 +61,6 @@ interface LoanDraft {
   insuranceSeparate: boolean;
   insuranceAccountId: string | null;
   deferralMode: string;
-  deferralMonths: string;
   accountId: string | null;
   capitalSubCategoryId: string | null;
   interestSubCategoryId: string | null;
@@ -80,8 +80,7 @@ const emptyLoan = (): LoanDraft => ({
   insuranceRate: "",
   insuranceSeparate: false,
   insuranceAccountId: null,
-  deferralMode: "none",
-  deferralMonths: "",
+  deferralMode: "interest",
   accountId: null,
   capitalSubCategoryId: null,
   interestSubCategoryId: null,
@@ -104,7 +103,6 @@ const draftOf = (loan: Loan): LoanDraft => ({
   insuranceSeparate: loan.insuranceSeparate,
   insuranceAccountId: loan.insuranceAccountId,
   deferralMode: loan.deferralMode,
-  deferralMonths: loan.deferralMonths === 0 ? "" : String(loan.deferralMonths),
   accountId: loan.accountId,
   capitalSubCategoryId: loan.capitalSubCategoryId,
   interestSubCategoryId: loan.interestSubCategoryId,
@@ -128,7 +126,6 @@ function validateLoan(draft: LoanDraft, currency: string | undefined) {
     insuranceAccountId:
       draft.insuranceMode !== "none" && draft.insuranceSeparate ? draft.insuranceAccountId : null,
     deferralMode: draft.deferralMode,
-    deferralMonths: draft.deferralMode === "none" ? 0 : Number(draft.deferralMonths),
     accountId: draft.accountId ?? "",
     capitalSubCategoryId: draft.capitalSubCategoryId ?? "",
     interestSubCategoryId: draft.interestSubCategoryId ?? "",
@@ -355,18 +352,8 @@ function LoanForm({
               label: t(`loans.deferralMode.${mode}`),
             }))}
             value={draft.deferralMode}
-            onChange={(value) => set({ deferralMode: value ?? "none" })}
+            onChange={(value) => set({ deferralMode: value ?? "interest" })}
           />
-          {draft.deferralMode !== "none" && (
-            <TextInput
-              label={t("loans.deferralMonths")}
-              required
-              inputMode="numeric"
-              value={draft.deferralMonths}
-              error={error("deferralMonths")}
-              onChange={(e) => set({ deferralMonths: e.currentTarget.value })}
-            />
-          )}
         </Group>
         <Select
           label={t("loans.capitalPart")}
@@ -536,7 +523,7 @@ function EventForm({
         <Select
           label={t("loans.eventKind")}
           allowDeselect={false}
-          data={(["drawdown", "repayment", "buyback", "insurance"] as const).map((kind) => ({
+          data={loanEventKinds.map((kind) => ({
             value: kind,
             label: t(`loans.event.${kind}`),
           }))}
@@ -693,9 +680,11 @@ function Events({ bookId, loan, canEdit }: { bookId: string; loan: Loan; canEdit
                 <Table.Td ta="right">
                   {event.kind === "insurance"
                     ? `${t(`loans.insuranceMode.${event.insuranceMode ?? "none"}`)}${event.insuranceMode === "none" ? "" : ` · ${event.insuranceRate} %`}`
-                    : event.amount === null
-                      ? t("loans.allRemaining")
-                      : money(event.amount, loan.currency)}
+                    : event.kind === "amortization"
+                      ? ""
+                      : event.amount === null
+                        ? t("loans.allRemaining")
+                        : money(event.amount, loan.currency)}
                 </Table.Td>
                 <Table.Td>
                   {[

@@ -613,13 +613,11 @@
       "remaining": "Taux sur le capital restant"
     },
     "insuranceRate": "Taux annuel de l'assurance (%)",
-    "deferral": "Différé",
+    "deferral": "Avant l'amortissement",
     "deferralMode": {
-      "none": "Aucun",
       "interest": "Intérêts seulement",
       "total": "Rien n'est payé"
     },
-    "deferralMonths": "Mois de différé",
     "capitalPart": "Sous-catégorie du capital",
     "interestPart": "Sous-catégorie des intérêts",
     "insurancePart": "Sous-catégorie de l'assurance",
@@ -638,7 +636,8 @@
       "drawdown": "Déblocage",
       "repayment": "Remboursement anticipé",
       "buyback": "Rachat",
-      "insurance": "Changement d'assureur"
+      "insurance": "Changement d'assureur",
+      "amortization": "Début de l'amortissement"
     },
     "eventAmount": "Montant",
     "allRemaining": "Tout ce qui reste",

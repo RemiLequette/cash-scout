@@ -274,7 +274,6 @@ async function loanValues(tx: Tx, bookId: string, input: Values, current?: Loan)
     insuranceSeparate: separate,
     insuranceAccountId,
     deferralMode: input.deferralMode,
-    deferralMonths: input.deferralMonths,
     accountId: input.accountId,
     capitalSubCategoryId: input.capitalSubCategoryId,
     interestSubCategoryId: input.interestSubCategoryId,
@@ -291,6 +290,9 @@ async function checkDrawdowns(tx: Tx, bookId: string, id: string) {
     .reduce((sum, event) => sum + event.amount!, 0n);
   if (released > found.row.amount) {
     throw new HTTPException(400, { message: "The drawdowns exceed the amount borrowed" });
+  }
+  if (found.events.filter((event) => event.kind === "amortization").length > 1) {
+    throw new HTTPException(400, { message: "The amortisation of a loan starts once" });
   }
   if (!found.row.penaltySubCategoryId && found.events.some((event) => event.penalty !== null)) {
     throw new HTTPException(400, { message: "The loan needs a sub-category for penalties" });

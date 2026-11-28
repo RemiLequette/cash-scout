@@ -1,6 +1,6 @@
 {
-  "id": "ad6e8763-e0ad-49f1-93c0-a8df4b569e4b",
-  "prevId": "6cadf78d-6588-450e-b8b5-b8cea912918a",
+  "id": "41756bf7-87f0-4d91-9f56-8013f661ff20",
+  "prevId": "bda2e94c-016e-416b-826e-66f5ccbe3582",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2416,14 +2416,7 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'none'"
-        },
-        "deferral_months": {
-          "name": "deferral_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "default": "'interest'"
         },
         "account_id": {
           "name": "account_id",
@@ -2617,10 +2610,6 @@
         "loan_rate_check": {
           "name": "loan_rate_check",
           "value": "\"loan\".\"rate\" >= 0 AND \"loan\".\"insurance_rate\" >= 0"
-        },
-        "loan_deferral_check": {
-          "name": "loan_deferral_check",
-          "value": "\"loan\".\"deferral_months\" >= 0 AND \"loan\".\"deferral_months\" < \"loan\".\"term\" AND (\"loan\".\"deferral_mode\" = 'none') = (\"loan\".\"deferral_months\" = 0)"
         },
         "loan_insurance_check": {
           "name": "loan_insurance_check",
@@ -2825,7 +2814,7 @@
         },
         "loan_event_kind_check": {
           "name": "loan_event_kind_check",
-          "value": "(\"loan_event\".\"kind\" <> 'drawdown' OR \"loan_event\".\"amount\" IS NOT NULL) AND (\"loan_event\".\"kind\" NOT IN ('buyback', 'insurance') OR \"loan_event\".\"amount\" IS NULL) AND ((\"loan_event\".\"kind\" = 'insurance') = (\"loan_event\".\"insurance_mode\" IS NOT NULL AND \"loan_event\".\"insurance_rate\" IS NOT NULL))"
+          "value": "(\"loan_event\".\"kind\" <> 'drawdown' OR \"loan_event\".\"amount\" IS NOT NULL) AND (\"loan_event\".\"kind\" NOT IN ('buyback', 'insurance', 'amortization') OR \"loan_event\".\"amount\" IS NULL) AND ((\"loan_event\".\"kind\" = 'insurance') = (\"loan_event\".\"insurance_mode\" IS NOT NULL AND \"loan_event\".\"insurance_rate\" IS NOT NULL))"
         }
       },
       "isRLSEnabled": false
@@ -3494,7 +3483,6 @@
       "name": "loan_deferral",
       "schema": "public",
       "values": [
-        "none",
         "interest",
         "total"
       ]
@@ -3506,7 +3494,8 @@
         "drawdown",
         "repayment",
         "buyback",
-        "insurance"
+        "insurance",
+        "amortization"
       ]
     },
     "public.loan_insurance": {

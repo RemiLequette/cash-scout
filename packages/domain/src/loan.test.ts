@@ -26,8 +26,7 @@ const loan = (changes: Partial<LoanTerms> = {}): LoanTerms => ({
   insuranceRate: "0",
   insuranceSeparate: false,
   insuranceAccountId: null,
-  deferralMode: "none",
-  deferralMonths: 0,
+  deferralMode: "interest",
   ...changes,
 });
 
@@ -146,22 +145,31 @@ describe("loan schedule", () => {
     expect(penaltyLines(loanSchedule(loan(), []))).toHaveLength(0);
   });
 
-  it("pays the interest only during a deferral, then repays over what is left", () => {
-    const lines = loanSchedule(loan({ deferralMode: "interest", deferralMonths: 12 }), []);
-    expect(lines).toHaveLength(240);
-    expect(lines.slice(0, 12).every((l) => l.capital === 0n && l.total === 30_000n)).toBe(true);
-    expect(lines[12]!.total).toBe(annuity(12_000_000n, 0.0025, 228));
-    expect(lines.at(-1)!.remaining).toBe(0n);
+  it("pays the interest only until the amortisation starts, the term counting from it", () => {
+    const lines = loanSchedule(loan(), [event("2027-01-01", "amortization")]);
+    const payments = lines.filter((line) => line.kind === "payment");
+    expect(payments).toHaveLength(12 + 240);
+    expect(payments.slice(0, 12).every((l) => l.capital === 0n && l.total === 30_000n)).toBe(true);
+    expect(payments[12]!.total).toBe(annuity(12_000_000n, 0.0025, 240));
+    expect(lines.find((line) => line.kind === "amortization")!.date).toBe("2027-01-01");
+    expect(lines.at(-1)).toMatchObject({ date: "2046-12-05", remaining: 0n });
+  });
+
+  it("repays from the first payment when the amortisation starts on it or has no date", () => {
+    const at = loanSchedule(loan(), [event("2026-01-05", "amortization")]);
+    expect(at.filter((line) => line.kind === "payment")).toHaveLength(240);
+    expect(loanSchedule(loan({ deferralMode: "total" }), [])[0]!.capital).toBe(36_552n);
   });
 
   it("adds the interest to the capital when nothing is paid", () => {
     const terms = loan({
       deferralMode: "total",
-      deferralMonths: 2,
       insuranceMode: "initial",
       insuranceRate: "0.36",
+      term: 238,
     });
-    const lines = loanSchedule(terms, []);
+    const events = [event("2026-03-05", "amortization")];
+    const lines = loanSchedule(terms, events).filter((line) => line.kind === "payment");
     expect(lines[0]).toMatchObject({ total: 0n, interest: 30_000n, remaining: 12_030_000n });
     expect(lines[1]!.remaining).toBe(12_060_075n);
     expect(lines[2]!.total).toBe(annuity(12_060_075n, 0.0025, 238) + 3_600n);
@@ -172,11 +180,13 @@ describe("loan schedule", () => {
     const events = [
       event("2025-12-01", "drawdown", 4_000_000n),
       event("2026-03-20", "drawdown", 8_000_000n),
+      event("2026-07-01", "amortization"),
     ];
-    const terms = loan({ deferralMode: "interest", deferralMonths: 6 });
+    const terms = loan({ term: 234 });
     const lines = loanSchedule(terms, events);
     const payments = lines.filter((line) => line.kind === "payment");
     expect(payments[0]!.interest).toBe(10_000n);
+    expect(payments.slice(0, 6).every((line) => line.capital === 0n)).toBe(true);
     expect(payments[2]!.interest).toBe(10_000n);
     expect(payments[3]!.interest).toBe(30_000n);
     expect(payments[6]!.total).toBe(annuity(12_000_000n, 0.0025, 234));
@@ -294,14 +304,9 @@ describe("loan input", () => {
     interestSubCategoryId: id,
   };
 
-  it("asks for the sub-category of an insurance and the months of a deferral", () => {
+  it("asks for the sub-category of an insurance", () => {
     expect(loanInputSchema.safeParse(input).success).toBe(true);
-    for (const wrong of [
-      { insuranceMode: "initial" },
-      { deferralMode: "interest" },
-      { deferralMonths: 3 },
-      { deferralMode: "total", deferralMonths: 240 },
-    ]) {
+    for (const wrong of [{ insuranceMode: "initial" }, { deferralMode: "none" }, { term: 0 }]) {
       expect(loanInputSchema.safeParse({ ...input, ...wrong }).success).toBe(false);
     }
   });
