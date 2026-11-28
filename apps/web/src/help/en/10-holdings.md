@@ -1,13 +1,13 @@
 # Holdings
 
-**Wealth** in the menu gathers three tabs: **Holdings**, **Statement** and **Loans** (see [Loans](09-loans.md)). A holding is something the book owns and values by hand: a life insurance, a managed portfolio, a property. Its accounts stay bank accounts; a holding is for what is not one.
+**Wealth** in the menu gathers four tabs: **Net worth** (see [Net worth](11-net-worth.md)), **Holdings**, **Statement** and **Loans** (see [Loans](09-loans.md)). A holding is something the book owns and values by hand: a life insurance, a managed portfolio, a property. Its accounts stay bank accounts; a holding is for what is not one.
 
 ## Holding types
 
-A **holding type** (_Investments_, _Retirement_, _Property_…) is reference data, in the **Holding types** tab of the reference data. It has a name per language and an order, which will be the order of the types in the net worth. Its **frequency** is how often a holding of the type should be valued, in months; leave it empty if there is none.
+A **holding type** (_Investments_, _Retirement_, _Property_…) is reference data, in the **Holding types** tab of the reference data. It has a name per language and an order, which is the order of the types in the net worth. Its **frequency** is how often a holding of the type should be valued, in months; leave it empty if there is none.
 
 - Use the arrows to reorder. **Archive** a type you no longer use: it stays on the holdings that have it. A type still used by a holding or an account cannot be deleted.
-- An **account** can be given a holding type in the account's form. It stays a bank account, with its balance made of its entries; the type is for the net worth, which will count its balance under that type, for a savings account for instance.
+- An **account** can be given a holding type in the account's form. It stays a bank account, with its balance made of its entries; the type is for the net worth, which counts its balance under that type, for a savings account for instance.
 
 ## A holding
 

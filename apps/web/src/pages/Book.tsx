@@ -87,7 +87,7 @@ function BookView({
           bookId={bookId}
           bookCurrency={book.data.currency}
           canEdit={canEdit}
-          tab={tab ?? "holdings"}
+          tab={tab ?? "networth"}
           holding={holding}
         />
       );
