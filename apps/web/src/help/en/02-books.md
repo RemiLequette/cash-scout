@@ -27,6 +27,16 @@ Open **Settings and members** in the book's menu. An owner can:
 
 A member can leave a book.
 
+## Undo and redo
+
+The **↶** and **↷** arrows, at the top right, undo and redo your last changes in the open book; **Ctrl+Z** and **Ctrl+Y** (or **Ctrl+Shift+Z**) do the same, except in a field being typed in, where they act on the text.
+
+- A change is everything one save changed: a transfer and its two entries, a loan plan and its payments, or a statement import are undone at once.
+- The **last 20** changes of each member are kept, from one session to the next and whatever window made them.
+- You undo only your own. If someone has since changed what you want to undo, or used what you had created, the undo is refused and nothing moves.
+- A new change clears what could be redone.
+- The book's settings, languages and members are not undone. A viewer has no arrows.
+
 ## Exporting and importing a book
 
 **Export the book**, in the book's menu (owners only), downloads the whole book as one file: reference data, accounts, journal, loans, holdings and their valuations, budgets, rules and imported statements. Members are not part of it.

@@ -13,6 +13,7 @@ function conflictMessage(error: unknown): string | undefined {
   const cause = (error as { cause?: { code?: string } }).cause;
   const code = (error as { code?: string }).code ?? cause?.code;
   if (code === "23505") return "Already exists (duplicate code or name)";
+  if (code === "CS409") return "Changed since by someone else: it can no longer be undone";
   if (code === "23503") return "Still in use, or refers to an unknown item: archive it instead";
   return undefined;
 }

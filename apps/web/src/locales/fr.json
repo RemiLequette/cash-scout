@@ -802,5 +802,12 @@
     "ownMoney": "Argent investi",
     "netClosing": "Valeur nette finale",
     "since": "Rendement depuis"
+  },
+  "undo": {
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "undoKeys": "Annuler (Ctrl+Z)",
+    "redoKeys": "Rétablir (Ctrl+Y)",
+    "conflict": "Modifié entre-temps par quelqu'un d'autre : impossible d'annuler"
   }
 }
