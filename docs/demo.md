@@ -79,7 +79,7 @@ Open **Import**.
 Open **Wealth**.
 
 - **Net worth**: years, then months of 2026. The chart is stacked by holding type with the loans below zero, the net worth is the line. Expand the blocks: _Cash savings_ is the Savings passbook (an account with a holding type), _Property_ the house, the studio and the flat, _Investments_ the life insurance and the PEA. The SCPI, sold in April 2026, counts until then.
-- **Holdings**: the types in their order, the value and its date, _to value_ on the PEA. Open the house: its categories (capital and costs), its loan, its valuations. At the bottom, the shared category _Property tax_ and its percentages by year.
+- **Holdings**: the types in their order, the value and its date, _to value_ on the PEA. Open the house: its acquisition, its loan, its categories, its valuations. At the bottom, the shared category _Property tax_ and its percentages by year.
 - **Statement**: one line per holding to type in a new value at a date; try one for the PEA and watch the net worth follow.
 - **Returns** (O3): in **Holdings**, the _Gain_ and _Yearly return_ columns since each start. Open the life insurance: is the manager doing well? A line per year, the withdrawal of February 2026 counted as capital taken out; choose two dates to measure between them. Open the SCPI (_Show archived_): a sale is the price taken out and a value of 0.
 - **A rented flat**: open the _Rented flat_, then the _Rented studio_. The yearly figures give rent, costs, the share of the tax on rents, interest and insurance, the net result, the capital repaid, the net cash and the change of value. The flat is in deficit, so its share of the tax is positive: it saves tax that the studio would otherwise pay.
