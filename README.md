@@ -208,6 +208,10 @@ A page for reading and analysing one year, replacing the yearly tabs of the shee
 
 The year dashboard's rows with one column per year, to compare years. The user picks the first year shown. A year is its total, per year or per month (a twelfth); balances are given at year end, as December's in the year dashboard. No detail panel. Under the table, a chart aligned on the year columns shows, for each year, one column per nature stacked by top-level group; the user picks the natures it shows.
 
+## Example book
+
+A fictitious household book that uses every feature, with a demo script: see [Example book and demo script](docs/demo.md).
+
 ## Decisions
 
 Functional decisions. Technical choices are in [ARCHITECTURE.md](ARCHITECTURE.md).
