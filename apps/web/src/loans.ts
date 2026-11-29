@@ -76,6 +76,8 @@ export function useLoanChange(bookId: string) {
           );
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["books", bookId] }),
+    // Not awaited: a form closes once its change is saved, without waiting for
+    // the reload, where a deleted loan's schedule would show as not found.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["books", bookId] }),
   });
 }
