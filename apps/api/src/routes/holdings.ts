@@ -12,6 +12,7 @@ import {
   valuationDue,
   valuationInputSchema,
   valuationUpdateSchema,
+  returnsQuerySchema,
 } from "@cash-scout/domain";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -37,6 +38,7 @@ import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
 import { requireUnused } from "./in-use.js";
 import { bookCurrencyOf } from "./journal.js";
 import { checkHoldingType, mergedNames, validNames } from "./reference.js";
+import { loanEntryOf, returnsOf } from "./returns.js";
 
 type HoldingRow = typeof holding.$inferSelect;
 type ValuationRow = typeof valuation.$inferSelect;
@@ -253,13 +255,25 @@ async function flowsOf(tx: Tx, bookId: string, id: string, currency: string) {
       subCategoryId: journalEntry.subCategoryId,
       categoryId: subCategory.categoryId,
       role: holdingCategory.role,
+      loanId: journalEntry.loanId,
     })
     .from(journalEntry)
     .innerJoin(subCategory, eq(subCategory.id, journalEntry.subCategoryId))
     .innerJoin(holdingCategory, eq(holdingCategory.categoryId, subCategory.categoryId))
     .where(and(eq(journalEntry.bookId, bookId), eq(holdingCategory.holdingId, id)))
     .orderBy(desc(journalEntry.date), asc(journalEntry.createdAt), asc(journalEntry.id));
-  return rows.map((row) => ({ ...row, amount: textOf(row.amount, currency) }));
+  const ofLoan = loanEntryOf(
+    await tx
+      .select()
+      .from(loan)
+      .where(and(eq(loan.bookId, bookId), eq(loan.holdingId, id))),
+  );
+  return rows.map(({ loanId, ...row }) => ({
+    ...row,
+    amount: textOf(row.amount, currency),
+    /** An entry of a loan that finances the holding: the schedule accounts for it. */
+    ofLoan: ofLoan({ loanId, subCategoryId: row.subCategoryId }),
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -381,6 +395,18 @@ export function holdingRoutes(db: Db) {
           return respond(tx, bookId, created!.id);
         });
         return c.json(result, 201);
+      })
+
+      // What each holding returned: before "/:id" too.
+      .get("/returns", zValidator("query", returnsQuerySchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const { today: at } = c.req.valid("query");
+        const result = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "viewer");
+          return returnsOf(tx, bookId, at);
+        });
+        return c.json(result);
       })
 
       // Allocated categories: before "/:id", which would take their path.

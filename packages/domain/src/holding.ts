@@ -8,6 +8,7 @@ import { versionSchema } from "./book.js";
 import { entryDateSchema } from "./journal.js";
 import { addMonths } from "./loan.js";
 import { namesSchema } from "./reference.js";
+import { capitalMovements } from "./returns.js";
 
 /**
  * What a category holds for a holding: capital (what goes into it and comes out
@@ -116,7 +117,7 @@ const shareSchema = z
   .refine((text) => Number(text) <= 100, "Invalid percentage");
 
 /** A percentage in ten-thousandths of a percent, so that sums are exact. */
-function shareUnits(text: string): number {
+export function shareUnits(text: string): number {
   const [whole, decimals = ""] = text.split(".");
   return Number(whole) * 10_000 + Number(decimals.padEnd(4, "0"));
 }
@@ -201,27 +202,17 @@ export interface DatedAmount {
 }
 
 /**
- * The capital put into a holding and not taken out, after each of its movements.
- * `flows` are the journal amounts of its capital categories, as entered: money
- * leaving the accounts goes in. The acquisition counts as capital in; without
- * one, a first valuation older than every flow does, the holding being older
- * than the journal.
+ * The capital put into a holding and not taken out, after each of its movements
+ * (see `capitalMovements`).
  */
 export function capitalIn(
   acquisition: DatedAmount | null,
   flows: readonly DatedAmount[],
   firstValuation: DatedAmount | null,
 ): DatedAmount[] {
-  const movements = flows.map(({ date, amount }) => ({ date, amount: -amount }));
-  if (acquisition) {
-    movements.push(acquisition);
-  } else if (firstValuation && flows.every((flow) => flow.date > firstValuation.date)) {
-    movements.push(firstValuation);
-  }
-  movements.sort((a, b) => a.date.localeCompare(b.date));
   const points: DatedAmount[] = [];
   let total = 0n;
-  for (const { date, amount } of movements) {
+  for (const { date, amount } of capitalMovements(acquisition, flows, firstValuation)) {
     total += amount;
     if (points.at(-1)?.date === date) points.pop();
     points.push({ date, amount: total });

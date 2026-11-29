@@ -37,4 +37,31 @@ Un actif dont la dernière valeur est plus ancienne que la fréquence de son typ
 
 ## Catégories partagées
 
-Certaines catégories concernent plusieurs actifs sans appartenir à l'un : l'impôt sur les revenus fonciers se paie en un seul montant. **Partager une catégorie** liste les actifs qui la partagent et, si vous le voulez, des pourcentages pour une année : ils nomment chaque actif et font 100. Cela ne note que la façon dont la catégorie est partagée ; la répartir entre les actifs viendra avec leurs rendements. Une catégorie est soit celle d'un actif, soit partagée.
+Certaines catégories concernent plusieurs actifs sans appartenir à l'un : l'impôt sur les revenus fonciers se paie en un seul montant. **Partager une catégorie** liste les actifs qui la partagent et, si vous le voulez, des pourcentages pour une année : ils nomment chaque actif et font 100. Une catégorie est soit celle d'un actif, soit partagée.
+
+Chaque année, la catégorie est répartie entre ses actifs, pour leurs chiffres annuels seulement : ni le journal ni les budgets ne changent. S'il y a des pourcentages pour l'année, ils s'appliquent. Sinon, chaque actif prend une quote-part **proportionnelle à son résultat net** de l'année (ses catégories de revenus et de coûts, moins les intérêts, l'assurance et les pénalités de ses emprunts). Un actif en déficit prend une quote-part négative : il fait baisser l'impôt, ce qui est un gain pour lui. Quand les résultats des actifs ne font pas plus que zéro au total, ceux dont le résultat est positif se partagent la catégorie ; s'il n'y en a aucun, tous à parts égales. L'année en cours est répartie sur ses chiffres à ce jour.
+
+## Rendement
+
+La liste des actifs donne le **gain** et le **TRI annuel** de chacun depuis la date affichée, jusqu'à sa dernière valorisation ; la page d'un actif les détaille. Le TRI annuel est un taux par an, quelle que soit la durée de la période.
+
+Pour un actif qui a des **revenus et des coûts** dans le journal, comme un bien loué, les deux sont **tout compris** : ils mesurent votre argent, effet de levier de l'emprunt inclus. Sur sa page, **Tout compris** compte :
+
+- comme valeurs, la valorisation de l'actif **moins le capital restant dû** de ses emprunts ;
+- comme argent investi, le capital (acquisition, travaux, une vente en retrait) moins ce que les emprunts ont prêté, plus leurs échéances, moins les loyers et autres revenus, plus les charges, la quote-part d'impôt et les pénalités, les économies d'impôt notées dans ses catégories venant en déduction.
+
+Les revenus et les coûts ne sont connus que par le journal. Pour un actif plus ancien que lui, le rendement tout compris part de la première valorisation à partir de la fin de l'année qui précède sa première écriture ; saisissez une valeur vers cette date. Avec un très petit apport, le taux peut être très élevé, ou ne pas exister.
+
+Pour compter une **économie d'impôt sur le revenu** que le journal ne montre pas, enregistrez une **compensation** (voir [Journal](04-journal.md)) : en plus, une sous-catégorie d'une catégorie de revenus et de coûts de l'actif ; en moins, votre impôt sur le revenu.
+
+**Valeur seule** laisse de côté les emprunts, les revenus et les coûts : c'est celui d'un placement, dont les revenus restent dans la valeur. Il compare des valeurs :
+
+- **Gain** = valeur finale − valeur initiale − capital investi, moins ce qui a été retiré (ses catégories du capital, et l'acquisition).
+- **TRI annuel** : le taux de rendement interne de ces montants datés et des deux valeurs, comme le TRI.PAIEMENTS d'un tableur. Un tiret quand il n'y en a pas, par exemple quand tout est perdu. Sur une courte période, le taux annuel extrapole beaucoup.
+- Une ligne par année avec une valorisation (de la dernière valeur avant l'année à la dernière de l'année), une **depuis l'origine**, et, à partir de trois valorisations, une entre deux valeurs de votre choix.
+
+L'origine est l'acquisition ; sans elle, une première valorisation plus ancienne que tous les flux ; sinon le premier flux. Pour un actif plus ancien que le journal, donnez donc une **acquisition**, ou une première valorisation datée d'avant son premier flux : sans l'une ni l'autre, ce qu'il valait avant le journal passe pour un gain.
+
+Les **chiffres annuels** apparaissent pour un actif qui a des catégories de revenus et de coûts : chaque catégorie, sa quote-part des catégories partagées, les intérêts, l'assurance et les pénalités de ses emprunts, le **résultat net**, le **capital remboursé**, la **trésorerie nette** qu'il rapporte (ou coûte, en rouge) et la **variation de valeur**, qui laisse de côté le capital investi et reste vide pour une année sans valorisation. Les années sont celles du budget ; celle en cours est à ce jour.
+
+Les emprunts d'un actif sont lus dans leurs échéanciers. Leurs écritures du journal ne sont donc pas comptées une seconde fois, même dans une catégorie de l'actif, et rembourser un emprunt n'est pas un capital investi : pour un bien acheté à crédit, l'acquisition donne son **coût total**, et les catégories du capital ne portent que ce qui s'ajoute, comme des travaux, ou le prix d'une vente. Ce qui a payé l'achat dans le journal, un apport par exemple, ne doit pas être aussi dans une catégorie du capital.

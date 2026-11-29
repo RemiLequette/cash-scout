@@ -29,6 +29,7 @@ import {
   useAllocations,
   useHoldingChange,
   useHoldings,
+  useReturns,
   type Allocation,
   type Holding,
 } from "../holdings";
@@ -37,6 +38,7 @@ import { useLoans } from "../loans";
 import { useNameOf, useReference, type Reference } from "../reference";
 import { DataTable } from "../table";
 import { cleanNames, NamesFields } from "./Reference";
+import { signColor, useRate } from "./Returns";
 
 function ErrorAlert({ error }: { error: Error | null }) {
   const { t } = useTranslation();
@@ -576,6 +578,13 @@ export function Holdings({
   const money = useMoney(bookCurrency);
   const reference = useReference(bookId);
   const holdings = useHoldings(bookId, today());
+  const returns = useReturns(bookId);
+  const rate = useRate();
+  // With everything counted for a holding with income and costs.
+  const returnOf = (id: string) => {
+    const found = returns.data?.holdings.find((h) => h.id === id);
+    return found?.full ? found.full.total : found?.total;
+  };
   const nameOf = useNameOf(reference.data?.defaultLanguage);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<HoldingDraft | null>(null);
@@ -605,19 +614,22 @@ export function Holdings({
           )}
         </Group>
       </Group>
-      <ErrorAlert error={holdings.error ?? reference.error} />
+      <ErrorAlert error={holdings.error ?? reference.error ?? returns.error} />
       {reference.data && types.length === 0 && <Text c="dimmed">{t("holdings.noType")}</Text>}
       {holdings.data && types.length > 0 && shown.length === 0 && (
         <Text c="dimmed">{t("holdings.none")}</Text>
       )}
       {shown.length > 0 && (
-        <DataTable minWidth={700} highlightOnHover>
+        <DataTable minWidth={1000} highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("holdings.name")}</Table.Th>
               <Table.Th>{t("holdings.type")}</Table.Th>
               <Table.Th ta="right">{t("holdings.value")}</Table.Th>
               <Table.Th>{t("holdings.valueDate")}</Table.Th>
+              <Table.Th>{t("returns.since")}</Table.Th>
+              <Table.Th ta="right">{t("returns.gain")}</Table.Th>
+              <Table.Th ta="right">{t("returns.rate")}</Table.Th>
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -642,6 +654,17 @@ export function Holdings({
                 <Table.Td ta="right">{holding.last ? money(holding.last.value) : ""}</Table.Td>
                 <Table.Td>
                   {holding.last ? formatDate(holding.last.date, i18n.language) : ""}
+                </Table.Td>
+                <Table.Td>
+                  {returnOf(holding.id)
+                    ? formatDate(returnOf(holding.id)!.from, i18n.language)
+                    : ""}
+                </Table.Td>
+                <Table.Td ta="right" c={signColor(returnOf(holding.id)?.gain)}>
+                  {returnOf(holding.id) ? money(returnOf(holding.id)!.gain) : ""}
+                </Table.Td>
+                <Table.Td ta="right" c={signColor(returnOf(holding.id)?.rate)}>
+                  {returnOf(holding.id) ? rate(returnOf(holding.id)!.rate) : ""}
                 </Table.Td>
                 <Table.Td>
                   {holding.due && (

@@ -2,7 +2,7 @@
 
 Design notes from a brainstorm.
 
-**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README), then holdings: holding types, holdings with their categories and loans, allocated categories (their data only), valuations, and the Holdings and Statement pages (API at `/books/:bookId/holdings`, holding types in the reference data, `holding.ts` in `packages/domain`), then the net worth (API at `/books/:bookId/net-worth`, `net-worth.ts` in `packages/domain`, the Net worth tab). Performance and the allocation computation are not built.
+**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README), then holdings: holding types, holdings with their categories and loans, allocated categories (their data only), valuations, and the Holdings and Statement pages (API at `/books/:bookId/holdings`, holding types in the reference data, `holding.ts` in `packages/domain`), then the net worth (API at `/books/:bookId/net-worth`, `net-worth.ts` in `packages/domain`, the Net worth tab), then the returns: performance between valuations, the yearly figures and the computation of the allocated categories (API at `/books/:bookId/holdings/returns`, `returns.ts` in `packages/domain`).
 
 ## Intent
 
@@ -62,16 +62,18 @@ An item of the book's wealth, in the book's reference data:
 - The loans are linked from the holding (`loan.holding_id`); a loan is changed as a whole without losing its link.
 - A holding is deleted only when nothing refers to it (a valuation, a loan, a shared category); otherwise it is archived.
 
-### Allocated categories (built: the data only)
+### Allocated categories (built)
 
 A category that concerns several holdings without belonging to one, such as the income tax on rental income, which is paid as one amount. It lists the holdings it is shared by, and each year is allocated among them:
 
 - by default **in proportion to each holding's net result** of the year: its income and costs categories, its loans' interest and insurance. A holding in deficit gets a negative share: it lowers the tax, which is a gain for it. The current year is allocated on its figures so far.
 - or by **percentages entered for a year**, which replace the computed key.
 
-The allocation is computed, never stored on entries. It counts in the holding's performance, not in the journal or the budgets.
+The allocation is computed, never stored on entries. It counts in the holding's yearly figures, not in the journal or the budgets.
 
-What is stored (`allocation`, `allocation_holding`, `allocation_share`): the category, its holdings (two at least), and for the years that have them, a percentage per holding; the percentages of a year name every holding and add up to 100. A category is either a holding's or shared, never both. The computation is for the performance step.
+The computed key, when the results of the holdings sharing the category do not add up to more than zero (a proportion would then turn the shares upside down): those with a positive result share it in proportion; with none, they all share it equally. The shares add up to the amount to the cent.
+
+What is stored (`allocation`, `allocation_holding`, `allocation_share`): the category, its holdings (two at least), and for the years that have them, a percentage per holding; the percentages of a year name every holding and add up to 100. A category is either a holding's or shared, never both.
 
 ### Valuation (built)
 
@@ -151,14 +153,29 @@ At the end of each month or year: the balances of the accounts, plus the last va
 - **Periods**: the twelve months of a chosen year, or every year, from the first holding an entry or a valuation to the last holding an entry, a budget or a valuation, the current year included. An acquisition or a loan older than that does not add years.
 - **Table**: a block per holding type, in the types' order, with its holdings and accounts; the accounts without a type; the total owned; the loans, negative; the net worth. A line that is zero in every period shown is left out.
 
-### Performance
+### Performance (built)
 
 For a holding, between two valuations:
 
-- **Gain** = closing value − opening value − net capital in (its capital categories).
-- **Yearly return**: an internal rate of return on the dated capital flows of the journal, the opening value and the closing value.
+- **Gain** = closing value − opening value − net capital in (its capital categories, and the acquisition).
+- **Yearly return**: an internal rate of return on the dated capital flows of the journal, the opening value and the closing value (`xirr`: years of 365 days, as in a spreadsheet). None when the flows are all of one sign, as when everything is lost, when they fall on one day, or when no rate between −99.99 % and 10 000 % a year fits. Over a few weeks the yearly rate extrapolates a lot.
+- A value includes the flows of its day. A sale is the price taken out and a value of 0 the same day.
+- The **start** of a holding is its acquisition; without one, its first valuation when it is older than every capital flow; otherwise its first flow. The page of a holding gives a line per year with a valuation (from the last value before the year to its last one), one since the start, and one between two values chosen. The list of holdings gives the gain and the return since the start.
+- Only what is dated up to today counts, forecasts included.
 
-For a holding with income and costs categories, a yearly table like the sheets' one: rent, charges, its share of allocated categories (tax), interest and insurance of its loans, the net cash it costs or brings, the capital repaid, and the change of value. No attribute turns it on: the categories do.
+**All included**, for a holding with income and costs entries (`fullPerformance`): the same gain and rate on one's own money, so with the loans' leverage. It is the one the list shows for such a holding.
+
+- A value is the valuation less what is left to repay of its loans.
+- One's own money: the capital movements, less what the loans lend, plus what is paid to them (capital, interest, insurance, penalties), less the income and plus the costs, with its shares of the allocated categories (on the day of their last entry of the year). A buy-back counts as paid, which the new loan offsets: link both to the holding.
+- A tax saving that no bank movement shows is a compensation into a category of the holding.
+- Income and costs are known from the journal only: a holding older than it is measured from its first valuation from December 31 before the first year with an entry. With a loan that has no exchange rate, there is none.
+
+For a holding with income and costs categories, a yearly table like the sheets' one: each of those categories (rent, charges), its share of allocated categories (tax), interest, insurance and penalties of its loans, the net result, the capital repaid, the net cash it costs or brings, and the change of value (the year's gain above, blank without a valuation in the year). No attribute turns it on: the categories do.
+
+- Years are budget years, as in the year dashboard; the current one has its figures so far.
+- The loans' figures come from their **schedules**, converted as in the net worth when the loan is in another currency. A buy-back repays nothing out of the book: the new lender does.
+- The journal entries of the loans that finance a holding (those they planned, and any in their sub-categories) are **no flows of the holding**, even in one of its categories: the schedule already counts them, and repaying a loan puts nothing more into a property valued as a whole. So the capital put in of a financed property is its total cost (the acquisition) and what is added later, such as works.
+- A year's table starts with the first entry of the holding's categories; a loan older than that adds no years.
 
 ## Out of scope for now
 
@@ -167,7 +184,3 @@ For a holding with income and costs categories, a yearly table like the sheets' 
 - Wealth across books, and shares of a holding owned by several books.
 - Tax on wealth (IFI).
 - Suspending a loan's payments for a few months, which some banks allow: not modelled for now.
-
-## Open questions
-
-- The loans name sub-categories for the parts they create, which is right, but their capital check groups the journal by the capital sub-category; it should rather use the entries' `loan_id` or the category.

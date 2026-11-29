@@ -27,7 +27,7 @@ const MONTH = sql<number>`extract(month from ${journalEntry.date})::int`;
 const YEAR = sql<number>`extract(year from ${journalEntry.date})::int`;
 
 /** The rate of the last entry on or before the date, else of the first one after. */
-function rateAt(rates: readonly { date: string; rate: string }[], date: string): string {
+export function rateAt(rates: readonly { date: string; rate: string }[], date: string): string {
   return (rates.findLast((r) => r.date <= date) ?? rates[0]!).rate;
 }
 
