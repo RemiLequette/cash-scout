@@ -34,6 +34,11 @@ interface Returns {
     total: Period | null;
     periods: (Period & { year: number })[];
     years: Year[];
+    full: {
+      total: Period | null;
+      values: { date: string; amount: string }[];
+      movements: { date: string; amount: string }[];
+    } | null;
   }[];
   unconverted: string[];
 }
@@ -180,6 +185,17 @@ describe("returns", () => {
     expect(of(s.b.id).periods).toEqual([
       expect.objectContaining({ year: 2025, from: "2025-01-10", gain: "100.00" }),
     ]);
+
+    // All included: lent 1200, paid back with 144 of insurance, rents and tax.
+    // 10500 of capital - 1200 + 1344 - 1000 of rent + 91.34 of tax.
+    expect(of(s.a.id).full!.total).toMatchObject({
+      opening: null,
+      closing: "11000.00",
+      capital: "9735.34",
+      gain: "1264.66",
+    });
+    // B: 5000 paid in, 200 of costs, less its 21.34 of tax saved.
+    expect(of(s.b.id).full!.total).toMatchObject({ capital: "5178.66", gain: "-78.66" });
 
     const [a2025, a2026] = of(s.a.id).years;
     // 12 months of 12 of insurance on 1200 at 12 % a year; 100 of capital a month.

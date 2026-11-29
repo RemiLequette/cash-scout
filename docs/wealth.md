@@ -163,6 +163,13 @@ For a holding, between two valuations:
 - The **start** of a holding is its acquisition; without one, its first valuation when it is older than every capital flow; otherwise its first flow. The page of a holding gives a line per year with a valuation (from the last value before the year to its last one), one since the start, and one between two values chosen. The list of holdings gives the gain and the return since the start.
 - Only what is dated up to today counts, forecasts included.
 
+**All included**, for a holding with income and costs entries (`fullPerformance`): the same gain and rate on one's own money, so with the loans' leverage. It is the one the list shows for such a holding.
+
+- A value is the valuation less what is left to repay of its loans.
+- One's own money: the capital movements, less what the loans lend, plus what is paid to them (capital, interest, insurance, penalties), less the income and plus the costs, with its shares of the allocated categories (on the day of their last entry of the year). A buy-back counts as paid, which the new loan offsets: link both to the holding.
+- A tax saving that no bank movement shows is a compensation into a category of the holding.
+- Income and costs are known from the journal only: a holding older than it is measured from its first valuation from December 31 before the first year with an entry. With a loan that has no exchange rate, there is none.
+
 For a holding with income and costs categories, a yearly table like the sheets' one: each of those categories (rent, charges), its share of allocated categories (tax), interest, insurance and penalties of its loans, the net result, the capital repaid, the net cash it costs or brings, and the change of value (the year's gain above, blank without a valuation in the year). No attribute turns it on: the categories do.
 
 - Years are budget years, as in the year dashboard; the current one has its figures so far.

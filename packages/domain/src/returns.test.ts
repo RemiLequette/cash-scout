@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { loanSchedule } from "./loan.js";
 import {
   allocateAmount,
+  fullPerformance,
   holdingPerformance,
+  loanMovements,
   holdingYears,
   loanCostsOf,
   noLoanCosts,
@@ -206,6 +208,84 @@ describe("loanCostsOf", () => {
     const bought = loanCostsOf(loanSchedule(terms, [event("buyback")]), 2026, "2026-12-31");
     expect(bought.penalty).toBe(-5000n);
     expect(bought.repaid).toBeGreaterThan(-100_000n);
+  });
+});
+
+describe("loanMovements", () => {
+  it("takes what is lent from one's own money, and adds what is paid", () => {
+    const terms = {
+      amount: 1200n,
+      rate: "0",
+      term: 12,
+      start: "2026-01-05",
+      insuranceMode: "none" as const,
+      insuranceRate: "0",
+      insuranceSeparate: false,
+      insuranceAccountId: null,
+      deferralMode: "interest" as const,
+    };
+    expect(loanMovements(terms, loanSchedule(terms, []), "2026-02-28")).toEqual([
+      at("2025-12-05", -1200n),
+      at("2026-01-05", 100n),
+      at("2026-02-05", 100n),
+    ]);
+  });
+});
+
+describe("fullPerformance", () => {
+  // 100 of one's own and 900 borrowed; 150 paid and 50 of rent each year.
+  const movements = [
+    at("2025-01-01", 1000n),
+    at("2025-01-01", -900n),
+    at("2025-06-30", 150n),
+    at("2025-06-30", -50n),
+    at("2026-06-30", 150n),
+    at("2026-06-30", -50n),
+  ];
+
+  it("measures one's own money against the value less the debt", () => {
+    const { total } = fullPerformance(
+      {
+        values: [at("2026-12-31", 330n)],
+        movements,
+        start: null,
+        began: "2025-01-01",
+        coveredFrom: "2024-12-31",
+      },
+      "2026-12-31",
+    );
+    expect(total).toMatchObject({ opening: null, capital: 300n, gain: 30n });
+    expect(total!.rate).toBeGreaterThan(0);
+  });
+
+  it("starts at the first value covered for a holding older than the journal", () => {
+    const { total, years } = fullPerformance(
+      {
+        values: [at("2024-12-31", 90n), at("2025-12-31", 200n), at("2026-12-31", 330n)],
+        movements,
+        start: null,
+        began: "2025-01-01",
+        coveredFrom: "2025-12-31",
+      },
+      "2026-12-31",
+    );
+    expect(total).toMatchObject({ from: "2025-12-31", opening: 200n, capital: 100n, gain: 30n });
+    expect(years.map((y) => y.year)).toEqual([2026]);
+  });
+
+  it("has nothing without a value the journal covers", () => {
+    expect(
+      fullPerformance(
+        {
+          values: [at("2024-12-31", 90n)],
+          movements,
+          start: null,
+          began: "2025-01-01",
+          coveredFrom: "2025-12-31",
+        },
+        "2026-12-31",
+      ),
+    ).toEqual({ total: null, years: [] });
   });
 });
 

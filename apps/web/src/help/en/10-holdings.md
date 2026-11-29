@@ -43,9 +43,18 @@ Each year the category is allocated among its holdings, for their yearly figures
 
 ## Returns
 
-The list of holdings shows each one's **gain** and **yearly return** since its start, up to its last valuation; the page of a holding details them.
+The list of holdings shows each one's **gain** and **yearly return** from the date shown, up to its last valuation; the page of a holding details them. The yearly return is a rate per year, whatever the length of the period.
 
-**Performance** compares values:
+For a holding with **income and costs** in the journal, such as a rented property, both are with **everything included**: they measure your own money, the loan's leverage with it. On its page, **All included** counts:
+
+- as values, the holding's valuation **less what is left to repay** on its loans;
+- as money put in, the capital (acquisition, works, a sale taken out) less what the loans lent, plus the loan payments, less the rents and other income, plus the costs, the tax share and the penalties, plus or minus the tax savings recorded in its categories.
+
+The income and costs are only known from the journal. For a holding older than it, the return all included starts at the first valuation from the end of the year before its first entry; enter a value around that date. With a very small down payment, the rate can be very large, or there can be none.
+
+To count an **income tax saving** the journal does not show, record a **compensation** (see [Journal](04-journal.md)): plus, a sub-category of an income and costs category of the holding; minus, your income tax.
+
+**Value only** leaves out the loans, the income and the costs: it is the one for an investment, whose income stays in its value. It compares values:
 
 - **Gain** = closing value − opening value − capital put in, less what was taken out (its capital categories, and the acquisition).
 - **Yearly return**: the internal rate of return of those dated amounts and of the two values, as a spreadsheet's XIRR. A dash when there is none, for instance when everything is lost. Over a short period the yearly rate extrapolates a lot.

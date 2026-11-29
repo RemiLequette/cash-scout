@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { shareUnits, type DatedAmount } from "./holding.js";
 import { daysBetween, entryDateSchema } from "./journal.js";
-import type { LoanLine } from "./loan.js";
+import { addMonths, type LoanLine } from "./loan.js";
 
 /** The day the returns are computed at: what is dated later does not count yet. */
 export const returnsQuerySchema = z.object({ today: entryDateSchema });
@@ -161,30 +161,112 @@ export interface HoldingCapital {
   valuations: readonly DatedAmount[];
 }
 
-/** The performance of a holding as known at `today`. */
-export function holdingPerformance(
-  { acquisition, flows, valuations }: HoldingCapital,
-  today: string,
+/** The periods of values already in order: since `origin`, and year by year. */
+function performance(
+  values: readonly DatedAmount[],
+  movements: readonly DatedAmount[],
+  origin: DatedAmount | null,
 ): HoldingPerformance {
-  const values = valuations
-    .filter((v) => v.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const capitalFlows = flows.filter((f) => f.date <= today);
-  const first = values[0] ?? null;
-  const movements = capitalMovements(acquisition, capitalFlows, first);
-  const start = startingValuation(acquisition, capitalFlows, first);
   const last = values.at(-1);
-  const total = last ? periodReturn(start, last, movements) : null;
-
+  const total = last ? periodReturn(origin, last, movements) : null;
   const years: HoldingPerformance["years"] = [];
   for (const year of [...new Set(values.map((v) => Number(v.date.slice(0, 4))))]) {
     const closing = values.findLast((v) => v.date.startsWith(`${year}-`))!;
-    const before = values.findLast((v) => v.date < `${year}-01-01`) ?? start;
+    const before = values.findLast((v) => v.date < `${year}-01-01`) ?? origin;
     // A holding that starts and closes on the same value has nothing to measure.
     const found = periodReturn(before, closing, movements);
     if (found) years.push({ ...found, year });
   }
   return { total, years };
+}
+
+const byDate = (a: DatedAmount, b: DatedAmount) => a.date.localeCompare(b.date);
+
+/** The performance of a holding as known at `today`, from its capital and values. */
+export function holdingPerformance(
+  { acquisition, flows, valuations }: HoldingCapital,
+  today: string,
+): HoldingPerformance {
+  const values = valuations.filter((v) => v.date <= today).sort(byDate);
+  const capitalFlows = flows.filter((f) => f.date <= today);
+  const first = values[0] ?? null;
+  return performance(
+    values,
+    capitalMovements(acquisition, capitalFlows, first),
+    startingValuation(acquisition, capitalFlows, first),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// All included: one's own money, with the income, the costs and the loans
+// ---------------------------------------------------------------------------
+
+/**
+ * What a loan moves of one's own money, up to `today`: what it lends is money
+ * one did not put in (negative), what is paid to it is money put in. A buy-back
+ * counts as paid, which the loan that replaces it offsets by what it lends.
+ * `convert` brings an amount of a day to the book currency.
+ */
+export function loanMovements(
+  loan: { amount: bigint; start: string },
+  lines: readonly LoanLine[],
+  today: string,
+  convert: (amount: bigint, date: string) => bigint = (amount) => amount,
+): DatedAmount[] {
+  const drawn = lines.filter((line) => line.kind === "drawdown");
+  // Without drawdowns, lent a month before the first payment, as the debt is owed.
+  const movements: DatedAmount[] = (
+    drawn.length > 0
+      ? drawn.map((line) => ({ date: line.date, amount: line.capital }))
+      : [{ date: addMonths(loan.start, -1), amount: loan.amount }]
+  ).map(({ date, amount }) => ({ date, amount: -amount }));
+  for (const line of lines) {
+    if (line.kind === "drawdown") continue;
+    let paid = line.penalty;
+    if (line.kind === "payment") {
+      if (line.total > 0n || line.insuranceSeparate) {
+        paid += line.capital + line.interest + line.insurance;
+      }
+    } else if (line.kind === "repayment" || line.kind === "buyback") {
+      paid += line.capital;
+    }
+    if (paid !== 0n) movements.push({ date: line.date, amount: paid });
+  }
+  return movements
+    .filter((m) => m.date <= today)
+    .map(({ date, amount }) => ({ date, amount: convert(amount, date) }))
+    .sort(byDate);
+}
+
+export interface FullInput {
+  /** The values less what is left to repay on the loans, on the valuation dates. */
+  values: readonly DatedAmount[];
+  /** One's own money, what goes in positive: capital, loans, income and costs. */
+  movements: readonly DatedAmount[];
+  /** The date of the valuation the holding starts from, if it starts from one. */
+  start: string | null;
+  /** The date of its acquisition or first capital, when it does not start from a value. */
+  began: string | null;
+  /** The day the journal's income and costs are known from. */
+  coveredFrom: string;
+}
+
+/**
+ * The performance with everything counted. A holding older than the journal's
+ * income and costs is measured from its first value they cover: before that,
+ * what it brought is unknown.
+ */
+export function fullPerformance(
+  { values, movements, start, began, coveredFrom }: FullInput,
+  today: string,
+): HoldingPerformance {
+  const known = movements.filter((m) => m.date <= today).sort(byDate);
+  const covered = values.filter((v) => v.date >= coveredFrom && v.date <= today).sort(byDate);
+  // What a loan lent a little before the holding began comes with it.
+  const fromStart = start === null && began !== null && began >= coveredFrom;
+  const origin = fromStart ? null : (covered[0] ?? null);
+  if (!fromStart && !origin) return { total: null, years: [] };
+  return performance(covered, known, origin);
 }
 
 // ---------------------------------------------------------------------------

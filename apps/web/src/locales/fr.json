@@ -790,6 +790,12 @@
     "repaid": "Capital remboursé",
     "cash": "Trésorerie nette",
     "change": "Variation de valeur",
-    "unconverted": "Non comptés, faute de taux de change : {loans}"
+    "unconverted": "Non comptés, faute de taux de change : {loans}",
+    "allIncluded": "Tout compris",
+    "valueOnly": "Valeur seule",
+    "netOpening": "Valeur nette initiale",
+    "ownMoney": "Argent investi",
+    "netClosing": "Valeur nette finale",
+    "since": "Rendement depuis"
   }
 }

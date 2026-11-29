@@ -580,7 +580,11 @@ export function Holdings({
   const holdings = useHoldings(bookId, today());
   const returns = useReturns(bookId);
   const rate = useRate();
-  const returnOf = (id: string) => returns.data?.holdings.find((h) => h.id === id)?.total;
+  // With everything counted for a holding with income and costs.
+  const returnOf = (id: string) => {
+    const found = returns.data?.holdings.find((h) => h.id === id);
+    return found?.full ? found.full.total : found?.total;
+  };
   const nameOf = useNameOf(reference.data?.defaultLanguage);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<HoldingDraft | null>(null);
@@ -616,13 +620,14 @@ export function Holdings({
         <Text c="dimmed">{t("holdings.none")}</Text>
       )}
       {shown.length > 0 && (
-        <DataTable minWidth={900} highlightOnHover>
+        <DataTable minWidth={1000} highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("holdings.name")}</Table.Th>
               <Table.Th>{t("holdings.type")}</Table.Th>
               <Table.Th ta="right">{t("holdings.value")}</Table.Th>
               <Table.Th>{t("holdings.valueDate")}</Table.Th>
+              <Table.Th>{t("returns.since")}</Table.Th>
               <Table.Th ta="right">{t("returns.gain")}</Table.Th>
               <Table.Th ta="right">{t("returns.rate")}</Table.Th>
               <Table.Th />
@@ -649,6 +654,11 @@ export function Holdings({
                 <Table.Td ta="right">{holding.last ? money(holding.last.value) : ""}</Table.Td>
                 <Table.Td>
                   {holding.last ? formatDate(holding.last.date, i18n.language) : ""}
+                </Table.Td>
+                <Table.Td>
+                  {returnOf(holding.id)
+                    ? formatDate(returnOf(holding.id)!.from, i18n.language)
+                    : ""}
                 </Table.Td>
                 <Table.Td ta="right" c={signColor(returnOf(holding.id)?.gain)}>
                   {returnOf(holding.id) ? money(returnOf(holding.id)!.gain) : ""}

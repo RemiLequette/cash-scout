@@ -63,5 +63,6 @@ describe("the example book", () => {
       owner.request("GET", at("/statements/batches")),
     );
     expect(batches.map((batch) => batch.toReview).sort()).toEqual([0, 6]);
-  });
+    // Importing some two thousand entries takes a few seconds.
+  }, 30_000);
 });

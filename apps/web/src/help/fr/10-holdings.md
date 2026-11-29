@@ -43,9 +43,18 @@ Chaque année, la catégorie est répartie entre ses actifs, pour leurs chiffres
 
 ## Rendement
 
-La liste des actifs donne le **gain** et le **TRI annuel** de chacun depuis son origine, jusqu'à sa dernière valorisation ; la page d'un actif les détaille.
+La liste des actifs donne le **gain** et le **TRI annuel** de chacun depuis la date affichée, jusqu'à sa dernière valorisation ; la page d'un actif les détaille. Le TRI annuel est un taux par an, quelle que soit la durée de la période.
 
-Le tableau **Rendement** compare des valeurs :
+Pour un actif qui a des **revenus et des coûts** dans le journal, comme un bien loué, les deux sont **tout compris** : ils mesurent votre argent, effet de levier de l'emprunt inclus. Sur sa page, **Tout compris** compte :
+
+- comme valeurs, la valorisation de l'actif **moins le capital restant dû** de ses emprunts ;
+- comme argent investi, le capital (acquisition, travaux, une vente en retrait) moins ce que les emprunts ont prêté, plus leurs échéances, moins les loyers et autres revenus, plus les charges, la quote-part d'impôt et les pénalités, les économies d'impôt notées dans ses catégories venant en déduction.
+
+Les revenus et les coûts ne sont connus que par le journal. Pour un actif plus ancien que lui, le rendement tout compris part de la première valorisation à partir de la fin de l'année qui précède sa première écriture ; saisissez une valeur vers cette date. Avec un très petit apport, le taux peut être très élevé, ou ne pas exister.
+
+Pour compter une **économie d'impôt sur le revenu** que le journal ne montre pas, enregistrez une **compensation** (voir [Journal](04-journal.md)) : en plus, une sous-catégorie d'une catégorie de revenus et de coûts de l'actif ; en moins, votre impôt sur le revenu.
+
+**Valeur seule** laisse de côté les emprunts, les revenus et les coûts : c'est celui d'un placement, dont les revenus restent dans la valeur. Il compare des valeurs :
 
 - **Gain** = valeur finale − valeur initiale − capital investi, moins ce qui a été retiré (ses catégories du capital, et l'acquisition).
 - **TRI annuel** : le taux de rendement interne de ces montants datés et des deux valeurs, comme le TRI.PAIEMENTS d'un tableur. Un tiret quand il n'y en a pas, par exemple quand tout est perdu. Sur une courte période, le taux annuel extrapole beaucoup.

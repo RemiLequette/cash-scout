@@ -790,6 +790,12 @@
     "repaid": "Capital repaid",
     "cash": "Net cash",
     "change": "Change of value",
-    "unconverted": "Left out, with no exchange rate: {loans}"
+    "unconverted": "Left out, with no exchange rate: {loans}",
+    "allIncluded": "All included",
+    "valueOnly": "Value only",
+    "netOpening": "Net value at start",
+    "ownMoney": "Own money put in",
+    "netClosing": "Net value at end",
+    "since": "Return since"
   }
 }

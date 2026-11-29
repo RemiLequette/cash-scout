@@ -5,7 +5,7 @@ import {
   money as toMoney,
   toDecimalString,
 } from "@cash-scout/domain";
-import { Alert, Group, Select, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Group, SegmentedControl, Select, Stack, Table, Text, Title } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Holding, HoldingDetail, HoldingReturns } from "../holdings";
@@ -32,7 +32,8 @@ type Period = NonNullable<HoldingReturns["total"]>;
 
 /**
  * What the holding returned between its valuations: year by year, since its
- * start, and between two values of one's choice.
+ * start, and between two values of one's choice. For a holding with income and
+ * costs, with everything counted (one's own money, the loans) or on its value alone.
  */
 export function Performance({
   holding,
@@ -50,30 +51,39 @@ export function Performance({
   const rate = useRate();
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
+  const [mode, setMode] = useState("full");
+  const full = mode === "full" ? returns.full : null;
+  const shown = full ?? returns;
 
   const now = today();
   const minor = (text: string) => parseAmount(text, bookCurrency).minor;
   const text = (amount: bigint) => toDecimalString(toMoney(amount, bookCurrency));
-  const values = detail.valuations
+  // The values measured: with everything counted, less what the loans leave to repay.
+  const values = (
+    full ? full.values : detail.valuations.map((v) => ({ date: v.date, amount: v.value }))
+  )
     .filter((v) => v.date <= now)
-    .map((v) => ({ date: v.date, amount: minor(v.value) }))
+    .map((v) => ({ date: v.date, amount: minor(v.amount) }))
     .sort((a, b) => a.date.localeCompare(b.date));
+  const movements = () =>
+    full
+      ? full.movements.map((m) => ({ date: m.date, amount: minor(m.amount) }))
+      : capitalMovements(
+          holding.acquisitionDate && holding.acquisitionCost
+            ? { date: holding.acquisitionDate, amount: minor(holding.acquisitionCost) }
+            : null,
+          detail.flows
+            .filter((f) => f.role === "capital" && !f.ofLoan && f.date <= now)
+            .map((f) => ({ date: f.date, amount: minor(f.amount) })),
+          values[0] ?? null,
+        );
 
   /** The period between the two values chosen, computed here from the flows. */
   const chosen = (): Period | null => {
     const opening = values.find((v) => v.date === from);
     const closing = values.find((v) => v.date === to);
     if (!opening || !closing) return null;
-    const movements = capitalMovements(
-      holding.acquisitionDate && holding.acquisitionCost
-        ? { date: holding.acquisitionDate, amount: minor(holding.acquisitionCost) }
-        : null,
-      detail.flows
-        .filter((f) => f.role === "capital" && !f.ofLoan && f.date <= now)
-        .map((f) => ({ date: f.date, amount: minor(f.amount) })),
-      values[0] ?? null,
-    );
-    const found = periodReturn(opening, closing, movements);
+    const found = periodReturn(opening, closing, movements());
     return found
       ? {
           ...found,
@@ -87,9 +97,9 @@ export function Performance({
   const picked = chosen();
 
   const rows: { key: string; label: string; period: Period; strong?: boolean }[] = [
-    ...returns.periods.map((p) => ({ key: String(p.year), label: String(p.year), period: p })),
-    ...(returns.total
-      ? [{ key: "total", label: t("returns.sinceStart"), period: returns.total, strong: true }]
+    ...shown.periods.map((p) => ({ key: String(p.year), label: String(p.year), period: p })),
+    ...(shown.total
+      ? [{ key: "total", label: t("returns.sinceStart"), period: shown.total, strong: true }]
       : []),
     ...(picked ? [{ key: "chosen", label: t("returns.chosen"), period: picked }] : []),
   ];
@@ -98,7 +108,24 @@ export function Performance({
   return (
     <Stack gap="xs">
       <Group justify="space-between" align="flex-end">
-        <Title order={4}>{t("returns.performance")}</Title>
+        <Group gap="sm">
+          <Title order={4}>{t("returns.performance")}</Title>
+          {returns.full && (
+            <SegmentedControl
+              size="xs"
+              value={mode}
+              onChange={(value) => {
+                setMode(value);
+                setFrom(null);
+                setTo(null);
+              }}
+              data={[
+                { value: "full", label: t("returns.allIncluded") },
+                { value: "value", label: t("returns.valueOnly") },
+              ]}
+            />
+          )}
+        </Group>
         {values.length > 2 && (
           <Group gap="xs">
             <Select
@@ -136,9 +163,9 @@ export function Performance({
               <Table.Th>{t("returns.period")}</Table.Th>
               <Table.Th>{t("returns.from")}</Table.Th>
               <Table.Th>{t("returns.to")}</Table.Th>
-              <Table.Th ta="right">{t("returns.opening")}</Table.Th>
-              <Table.Th ta="right">{t("returns.capital")}</Table.Th>
-              <Table.Th ta="right">{t("returns.closing")}</Table.Th>
+              <Table.Th ta="right">{t(full ? "returns.netOpening" : "returns.opening")}</Table.Th>
+              <Table.Th ta="right">{t(full ? "returns.ownMoney" : "returns.capital")}</Table.Th>
+              <Table.Th ta="right">{t(full ? "returns.netClosing" : "returns.closing")}</Table.Th>
               <Table.Th ta="right">{t("returns.gain")}</Table.Th>
               <Table.Th ta="right">{t("returns.rate")}</Table.Th>
             </Table.Tr>
