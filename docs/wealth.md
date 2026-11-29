@@ -177,7 +177,3 @@ For a holding with income and costs categories, a yearly table like the sheets' 
 - Wealth across books, and shares of a holding owned by several books.
 - Tax on wealth (IFI).
 - Suspending a loan's payments for a few months, which some banks allow: not modelled for now.
-
-## Open questions
-
-- The loans name sub-categories for the parts they create, which is right, but their capital check groups the journal by the capital sub-category; it should rather use the entries' `loan_id` or the category.
