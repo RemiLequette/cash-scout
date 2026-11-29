@@ -765,5 +765,31 @@
     "empty": "Nothing owned or owed yet.",
     "unconverted": "Left out, for want of an exchange rate: {loans}",
     "line": "Line"
+  },
+  "returns": {
+    "performance": "Performance",
+    "period": "Period",
+    "from": "From",
+    "to": "To",
+    "opening": "Opening value",
+    "capital": "Capital put in",
+    "closing": "Closing value",
+    "gain": "Gain",
+    "rate": "Yearly return",
+    "sinceStart": "Since the start",
+    "chosen": "Chosen period",
+    "none": "No return yet.",
+    "yearly": "Yearly figures",
+    "line": "Line",
+    "toDate": "{year} to date",
+    "share": "{category} (share)",
+    "interest": "Loan interest",
+    "insurance": "Loan insurance",
+    "penalty": "Loan penalties",
+    "result": "Net result",
+    "repaid": "Capital repaid",
+    "cash": "Net cash",
+    "change": "Change of value",
+    "unconverted": "Left out, with no exchange rate: {loans}"
   }
 }

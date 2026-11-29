@@ -18,13 +18,21 @@ import {
 import { useElementSize } from "@mantine/hooks";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useHolding, useHoldingChange, useHoldings, type Flow, type Valuation } from "../holdings";
+import {
+  useHolding,
+  useHoldingChange,
+  useHoldings,
+  useReturns,
+  type Flow,
+  type Valuation,
+} from "../holdings";
 import { decimalInput, formatDate, today } from "../journal";
 import { useLoans } from "../loans";
 import { useNameOf, useReference } from "../reference";
 import { DataTable } from "../table";
 import { niceTicks } from "./AccountChart";
 import { draftOfHolding, HoldingForm, useMoney } from "./Holdings";
+import { Performance, YearlyFigures } from "./Returns";
 
 function ErrorAlert({ error }: { error: Error | null }) {
   const { t } = useTranslation();
@@ -312,6 +320,7 @@ export function HoldingPage({
   const holdings = useHoldings(bookId, today());
   const detail = useHolding(bookId, holdingId);
   const loans = useLoans(bookId, today());
+  const returns = useReturns(bookId);
   const change = useHoldingChange(bookId);
   const [editing, setEditing] = useState(false);
   const [valuing, setValuing] = useState<ValuationDraft | null>(null);
@@ -351,7 +360,7 @@ export function HoldingPage({
   const now = today();
   const ascending = [...valuations].sort((a, b) => a.date.localeCompare(b.date));
   const capitalFlows = (detail.data?.flows ?? [])
-    .filter((flow) => flow.role === "capital" && flow.date <= now)
+    .filter((flow) => flow.role === "capital" && !flow.ofLoan && flow.date <= now)
     .map((flow) => ({ date: flow.date, amount: minor(flow.amount) }));
   const first = ascending[0];
   const capital = capitalIn(
@@ -362,6 +371,8 @@ export function HoldingPage({
     first ? { date: first.date, amount: minor(first.value) } : null,
   ).map((p) => ({ date: p.date, value: units(p.amount) }));
   const values = ascending.map((v) => ({ date: v.date, value: units(minor(v.value)) }));
+
+  const returned = returns.data?.holdings.find((h) => h.id === holding.id);
 
   const amountColor = (flow: Flow) => (flow.amount.startsWith("-") ? "red" : undefined);
 
@@ -425,7 +436,7 @@ export function HoldingPage({
           </Menu>
         )}
       </Group>
-      <ErrorAlert error={change.error ?? detail.error} />
+      <ErrorAlert error={change.error ?? detail.error ?? returns.error} />
 
       <Paper withBorder p="md">
         <Stack gap="xs">
@@ -488,6 +499,24 @@ export function HoldingPage({
           )}
         </Stack>
       </Paper>
+
+      {returned && detail.data && (
+        <Performance
+          key={holding.id}
+          holding={holding}
+          detail={detail.data}
+          returns={returned}
+          bookCurrency={bookCurrency}
+        />
+      )}
+      {returned && returned.years.length > 0 && (
+        <YearlyFigures
+          returns={returned}
+          categoryName={categoryName}
+          bookCurrency={bookCurrency}
+          unconverted={returns.data!.unconverted}
+        />
+      )}
 
       <Stack gap="xs">
         <Group justify="space-between">

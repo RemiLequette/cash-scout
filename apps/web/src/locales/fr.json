@@ -765,5 +765,31 @@
     "empty": "Rien de détenu ni de dû pour l'instant.",
     "unconverted": "Laissés de côté, faute de taux de change : {loans}",
     "line": "Ligne"
+  },
+  "returns": {
+    "performance": "Rendement",
+    "period": "Période",
+    "from": "Du",
+    "to": "Au",
+    "opening": "Valeur initiale",
+    "capital": "Capital investi",
+    "closing": "Valeur finale",
+    "gain": "Gain",
+    "rate": "TRI annuel",
+    "sinceStart": "Depuis l'origine",
+    "chosen": "Période choisie",
+    "none": "Pas encore de rendement.",
+    "yearly": "Chiffres annuels",
+    "line": "Ligne",
+    "toDate": "{year} à ce jour",
+    "share": "{category} (quote-part)",
+    "interest": "Intérêts d'emprunt",
+    "insurance": "Assurance d'emprunt",
+    "penalty": "Pénalités d'emprunt",
+    "result": "Résultat net",
+    "repaid": "Capital remboursé",
+    "cash": "Trésorerie nette",
+    "change": "Variation de valeur",
+    "unconverted": "Non comptés, faute de taux de change : {loans}"
   }
 }

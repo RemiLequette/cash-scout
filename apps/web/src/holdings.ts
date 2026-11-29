@@ -9,6 +9,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { api, unwrap } from "./api";
+import { today } from "./journal";
 
 const holdings = api.books[":bookId"].holdings;
 export type Holding = InferResponseType<typeof holdings.$get, 200>[number];
@@ -16,6 +17,8 @@ export type HoldingDetail = InferResponseType<(typeof holdings)[":id"]["$get"], 
 export type Valuation = HoldingDetail["valuations"][number];
 export type Flow = HoldingDetail["flows"][number];
 export type Allocation = InferResponseType<typeof holdings.allocations.$get, 200>[number];
+export type Returns = InferResponseType<typeof holdings.returns.$get, 200>;
+export type HoldingReturns = Returns["holdings"][number];
 
 /** The holdings of a book as they stand at `date`: last value, value of the day, due or not. */
 export function useHoldings(bookId: string, date: string) {
@@ -31,6 +34,15 @@ export function useHolding(bookId: string, id: string | undefined) {
     queryKey: ["books", bookId, "holdings", "detail", id],
     queryFn: () => unwrap(holdings[":id"].$get({ param: { bookId, id: id! } })),
     enabled: id !== undefined,
+  });
+}
+
+/** What each holding returned, as known today. */
+export function useReturns(bookId: string) {
+  const now = today();
+  return useQuery({
+    queryKey: ["books", bookId, "holdings", "returns", now],
+    queryFn: () => unwrap(holdings.returns.$get({ param: { bookId }, query: { today: now } })),
   });
 }
 

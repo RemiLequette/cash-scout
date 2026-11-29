@@ -34,15 +34,29 @@ describe("the example book", () => {
     }>(owner.request("GET", at("/net-worth?today=2026-11-29")));
     expect(worth.years).toEqual([2023, 2024, 2025, 2026, 2027]);
     expect(worth.unconverted).toEqual([]);
-    expect(worth.loans).toHaveLength(2);
-    expect(worth.holdings).toHaveLength(5);
+    expect(worth.loans).toHaveLength(4);
+    expect(worth.holdings).toHaveLength(6);
 
     // The journal agrees with the schedules of both loans.
     const loans = await json<{ name: string; check: { flagged: boolean } | null }[]>(
       owner.request("GET", at("/loans?date=2026-11-29")),
     );
-    expect(loans).toHaveLength(2);
+    expect(loans).toHaveLength(4);
     expect(loans.filter((loan) => loan.check?.flagged)).toEqual([]);
+
+    // The returns it shows: every holding has one, and the rented flat is in
+    // deficit, so it takes a negative share of the tax on rents.
+    const returns = await json<{
+      holdings: {
+        total: { rate: number | null } | null;
+        years: { year: number; result: string; shared: { amount: string }[] }[];
+      }[];
+    }>(owner.request("GET", at("/holdings/returns?today=2026-11-29")));
+    expect(returns.holdings.filter((x) => x.total?.rate != null)).toHaveLength(6);
+    const of2025 = returns.holdings.flatMap((x) => x.years.filter((y) => y.year === 2025));
+    expect(
+      of2025.filter((y) => Number(y.result) < 0 && y.shared.some((s) => Number(s.amount) > 0)),
+    ).toHaveLength(1);
 
     // A statement is still waiting for its review.
     const batches = await json<{ toReview: number }[]>(

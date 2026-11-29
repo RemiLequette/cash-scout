@@ -15,3 +15,4 @@ export * from "./rules.js";
 export * from "./loan.js";
 export * from "./holding.js";
 export * from "./net-worth.js";
+export * from "./returns.js";
