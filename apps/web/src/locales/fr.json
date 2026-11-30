@@ -468,6 +468,8 @@
     "previous": "Précédent",
     "next": "Suivant",
     "todayDivider": "Aujourd'hui, {date}",
+    "goToToday": "Aujourd'hui",
+    "goToChart": "Graphe",
     "filters": "Filtres",
     "filterOnAccount": "N'afficher que ce compte",
     "income": "Recettes {amount}",

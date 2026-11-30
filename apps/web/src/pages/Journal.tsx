@@ -13,6 +13,7 @@ import {
   ActionIcon,
   Alert,
   Badge,
+  Box,
   Button,
   Checkbox,
   Collapse,
@@ -1635,6 +1636,21 @@ export function Journal({
       todayRef.current?.scrollIntoView({ block: "center" });
     }
   });
+  // The "Today" button: back to the today line, first showing the period that holds it.
+  const [goingToToday, setGoingToToday] = useState(false);
+  useEffect(() => {
+    if (goingToToday && list.data && !list.isPlaceholderData && todayRef.current) {
+      todayRef.current.scrollIntoView({ block: "center" });
+      setGoingToToday(false);
+    }
+  });
+  // The "Chart" button: down to the account chart under the list.
+  const chartRef = useRef<HTMLDivElement>(null);
+  const goToChart = () => chartRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const goToToday = () => {
+    if (!containsToday(months)) setMonths(currentAndNextMonth());
+    setGoingToToday(true);
+  };
 
   if (reference.error) return <ErrorAlert error={reference.error} />;
   if (!reference.data) return null;
@@ -1740,10 +1756,12 @@ export function Journal({
 
   const columns = 7;
 
+  const balances = (
+    <BalanceCards bookId={bookId} reference={ref} selected={accountId} onSelect={setAccountId} />
+  );
+
   const top = (
     <Stack gap="xs" pb={6}>
-      <BalanceCards bookId={bookId} reference={ref} selected={accountId} onSelect={setAccountId} />
-
       {isMobile ? (
         <Stack gap={6}>
           <PeriodPicker bookId={bookId} value={months} onChange={setMonths} fullWidth={isMobile} />
@@ -1756,6 +1774,14 @@ export function Journal({
               value={search}
               onChange={(e) => setSearch(e.currentTarget.value)}
             />
+            <Button size="xs" variant="default" onClick={goToToday}>
+              {t("journal.goToToday")}
+            </Button>
+            {status !== "compensations" && (
+              <Button size="xs" variant="default" onClick={goToChart}>
+                {t("journal.goToChart")}
+              </Button>
+            )}
             <Button size="xs" variant="default" onClick={() => setFiltersOpen(!filtersOpen)}>
               {activeFilters > 0
                 ? `${t("journal.filters")} (${activeFilters})`
@@ -1790,6 +1816,14 @@ export function Journal({
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
           />
+          <Button size="xs" variant="default" onClick={goToToday}>
+            {t("journal.goToToday")}
+          </Button>
+          {status !== "compensations" && (
+            <Button size="xs" variant="default" onClick={goToChart}>
+              {t("journal.goToChart")}
+            </Button>
+          )}
           <Button
             size="xs"
             variant={activeFilters > 0 ? "light" : "default"}
@@ -1851,21 +1885,20 @@ export function Journal({
 
   return (
     <Stack gap={0}>
-      {isMobile ? (
-        top
-      ) : (
-        <div
-          ref={toolbarRef}
-          style={{
-            position: "sticky",
-            top: "var(--app-shell-header-height, 0px)",
-            zIndex: 3,
-            background: "var(--mantine-color-body)",
-          }}
-        >
-          {top}
-        </div>
-      )}
+      {/* On a phone the balances scroll away; the search and filters stay in view. */}
+      {isMobile && <Box pb="xs">{balances}</Box>}
+      <div
+        ref={toolbarRef}
+        style={{
+          position: "sticky",
+          top: "var(--app-shell-header-height, 0px)",
+          zIndex: 3,
+          background: "var(--mantine-color-body)",
+        }}
+      >
+        {!isMobile && <Box pb="xs">{balances}</Box>}
+        {top}
+      </div>
       {list.data && entries.length === 0 && !hasLines && (
         <Text c="dimmed">{t("journal.empty")}</Text>
       )}
@@ -1991,7 +2024,14 @@ export function Journal({
 
       {/* Compensations move no balance. */}
       {status !== "compensations" && (
-        <AccountChart bookId={bookId} reference={ref} accountId={accountId} />
+        <div
+          ref={chartRef}
+          style={{
+            scrollMarginTop: `calc(var(--app-shell-header-height, 0px) + ${toolbarHeight}px)`,
+          }}
+        >
+          <AccountChart bookId={bookId} reference={ref} accountId={accountId} />
+        </div>
       )}
 
       <Modal
