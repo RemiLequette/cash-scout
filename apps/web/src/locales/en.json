@@ -468,6 +468,8 @@
     "previous": "Previous",
     "next": "Next",
     "todayDivider": "Today, {date}",
+    "goToToday": "Today",
+    "goToChart": "Chart",
     "filters": "Filters",
     "filterOnAccount": "Show only this account",
     "income": "Income {amount}",
