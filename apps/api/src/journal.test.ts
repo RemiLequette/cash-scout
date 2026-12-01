@@ -13,6 +13,7 @@ interface Entry {
   id: string;
   date: string;
   accountId: string;
+  balance: string | null;
   subCategoryId: string;
   description: string;
   currency: string;
@@ -318,6 +319,25 @@ describe("journal list and balances", () => {
     const page = await get("limit=2&offset=2");
     expect(page.total).toBe(4);
     expect(ids(page)).toEqual([b.c.id, b.a.id]);
+  });
+
+  it("gives each entry the balance of its account once counted, whatever the filters", async () => {
+    const b = await filled();
+    const get = (query: string) => json<List>(b.owner.request("GET", b.journal(`?${query}`)));
+    const balanceOf = (list: List) => list.entries.map((e) => [e.id, e.balance]);
+    // Oldest first: -10, -20, then +2000; forecasts count.
+    expect(balanceOf(await get(`accountId=${b.current.id}`))).toEqual([
+      [b.d.id, "1970.00"],
+      [b.c.id, "-30.00"],
+      [b.a.id, "-10.00"],
+    ]);
+    // A filter hides entries but not what they did to the balance.
+    expect(balanceOf(await get(`accountId=${b.current.id}&subCategoryId=${b.market.id}`))).toEqual([
+      [b.c.id, "-30.00"],
+    ]);
+    expect(balanceOf(await get(`accountId=${b.ringgit.id}`))).toEqual([[b.e.id, "-50.00"]]);
+    // Without an account, no balance.
+    expect((await get("")).entries.every((e) => e.balance === null)).toBe(true);
   });
 
   it("reconciles in bulk and gives balances per account", async () => {

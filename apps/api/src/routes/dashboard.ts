@@ -126,7 +126,6 @@ async function yearlyFigures(tx: Tx, bookId: string, today: string) {
     }
   }
 
-  // Compensations, without an account, move no balance.
   const byAccountYear = (rows: typeof changes) =>
     new Map(rows.map((r) => [`${r.accountId}:${r.year}`, BigInt(r.total)]));
   const changeOf = byAccountYear(changes);
@@ -273,9 +272,7 @@ export function dashboardRoutes(db: Db) {
       const openingOf = new Map(
         accounts.map((a) => [a.id, a.openingBookAmount] as [string, bigint]),
       );
-      // Compensations, without an account, move no balance.
       for (const { accountId, total } of opening) {
-        if (accountId === null) continue;
         openingOf.set(accountId, (openingOf.get(accountId) ?? 0n) + BigInt(total));
       }
       const changesOf = new Map<string, bigint[]>();
@@ -285,7 +282,6 @@ export function dashboardRoutes(db: Db) {
         return months;
       };
       for (const row of changes) {
-        if (row.accountId === null) continue;
         const months = changeOf(row.accountId);
         months[row.month - 1] = months[row.month - 1]! + BigInt(row.total);
       }
@@ -306,7 +302,6 @@ export function dashboardRoutes(db: Db) {
 
       const movesOf = new Map<string, bigint[]>();
       for (const row of moves) {
-        if (row.accountId === null) continue;
         const months = movesOf.get(row.accountId) ?? Array<bigint>(MONTHS).fill(0n);
         months[row.month - 1] = BigInt(row.total);
         movesOf.set(row.accountId, months);

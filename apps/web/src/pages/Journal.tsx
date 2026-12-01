@@ -13,7 +13,6 @@ import {
   ActionIcon,
   Alert,
   Badge,
-  Box,
   Button,
   Checkbox,
   Collapse,
@@ -34,7 +33,7 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { useDebouncedValue, useElementSize, useMediaQuery } from "@mantine/hooks";
+import { useDebouncedValue, useElementSize, useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import {
   Fragment,
   memo,
@@ -110,7 +109,10 @@ export interface Draft {
   currency?: string;
 }
 
-export function draftOf(entry: Omit<Entry, "split">, mode: "edit" | "duplicate"): Draft {
+export function draftOf(
+  entry: Omit<Entry, "split" | "balance">,
+  mode: "edit" | "duplicate",
+): Draft {
   return {
     id: mode === "edit" ? entry.id : undefined,
     version: mode === "edit" ? entry.version : undefined,
@@ -132,9 +134,9 @@ export function draftOf(entry: Omit<Entry, "split">, mode: "edit" | "duplicate")
   };
 }
 
-export const emptyDraft = (): Draft => ({
+export const emptyDraft = (accountId: string | null = null): Draft => ({
   date: today(),
-  accountId: null,
+  accountId,
   subCategoryId: null,
   description: "",
   amount: "",
@@ -668,92 +670,113 @@ function PeriodPicker({
 // ---------------------------------------------------------------------------
 
 /**
- * The reconciled balance of each account, on one line; clicking an account
- * shows only its entries.
+ * The accounts the journal can show, sorted by name: open ones, and archived
+ * ones while they still hold money or are the one shown.
  */
-function BalanceCards({
-  bookId,
-  reference,
-  selected,
-  onSelect,
+function useJournalAccounts(
+  bookId: string,
+  reference: Reference | undefined,
+  selected: string | null,
+) {
+  const nameOf = useNameOf(reference?.defaultLanguage);
+  const balances = useBalances(bookId);
+  const byId = new Map((balances.data ?? []).map((b) => [b.accountId, b]));
+  const accounts = (reference?.accounts ?? [])
+    .filter((a) => {
+      const balance = byId.get(a.id);
+      return (
+        !a.archived ||
+        a.id === selected ||
+        (balance !== undefined && (Number(balance.total) !== 0 || Number(balance.reconciled) !== 0))
+      );
+    })
+    .map((a) => ({ ...a, name: nameOf(a.names), balance: byId.get(a.id) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { accounts, error: balances.error };
+}
+
+/**
+ * The account the journal shows, with its reconciled balance. Each other account
+ * tells how many past forecasts it still holds.
+ */
+function AccountPicker({
+  accounts,
+  overdue,
+  value,
+  onChange,
+  fullWidth,
 }: {
-  bookId: string;
-  reference: Reference;
-  selected: string | null;
-  onSelect: (accountId: string | null) => void;
+  accounts: ReturnType<typeof useJournalAccounts>["accounts"];
+  overdue: Map<string, number>;
+  value: string | null;
+  onChange: (accountId: string) => void;
+  fullWidth: boolean;
 }) {
   const { t } = useTranslation();
-  const nameOf = useNameOf(reference.defaultLanguage);
   const formatAmount = useMoney();
-  const balances = useBalances(bookId);
-  const rows = (balances.data ?? [])
-    .map((balance) => ({
-      ...balance,
-      account: reference.accounts.find((a) => a.id === balance.accountId),
-    }))
-    // Archived accounts only while they still hold money.
-    .filter(
-      (b) =>
-        b.account && (!b.account.archived || Number(b.total) !== 0 || Number(b.reconciled) !== 0),
-    )
-    .sort((a, b) => nameOf(a.account!.names).localeCompare(nameOf(b.account!.names)));
-  if (balances.error) return <ErrorAlert error={balances.error} />;
-  if (rows.length === 0) return null;
-  const card = (id: string, title: string, children: ReactNode) => {
-    const active = selected === id;
-    return (
-      <UnstyledButton
-        key={id}
-        aria-pressed={active}
-        title={title}
-        style={{ flex: "1 0 auto" }}
-        onClick={() => onSelect(active ? null : id)}
-      >
-        <Paper
-          withBorder
-          px="sm"
-          py={3}
-          radius="md"
-          h="100%"
-          style={
-            active
-              ? {
-                  borderColor: "var(--mantine-color-blue-filled)",
-                  background: "var(--mantine-color-blue-light)",
-                }
-              : undefined
-          }
-        >
-          <Group gap="sm" justify="space-between" wrap="nowrap">
-            {children}
-          </Group>
-        </Paper>
-      </UnstyledButton>
-    );
-  };
+  const balanceOf = (account: (typeof accounts)[number]) =>
+    account.balance ? formatAmount(account.balance.reconciled, account.balance.currency) : "";
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const current = value ? byId.get(value) : undefined;
   return (
-    <Group gap="xs" wrap="nowrap" style={{ overflowX: "auto", scrollbarWidth: "none" }}>
-      {rows.map((row) =>
-        card(
-          row.accountId,
-          t("journal.filterOnAccount"),
-          <>
-            <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-              {nameOf(row.account!.names)}
-            </Text>
+    <Select
+      size="xs"
+      aria-label={t("journal.account")}
+      allowDeselect={false}
+      checkIconPosition="right"
+      w={fullWidth ? undefined : 300}
+      maxDropdownHeight={400}
+      comboboxProps={{ width: fullWidth ? undefined : 360 }}
+      data={accounts.map((a) => ({
+        value: a.id,
+        label: `${a.name} · ${balanceOf(a)}`,
+      }))}
+      value={value}
+      onChange={(id) => id && onChange(id)}
+      leftSection={
+        current && (overdue.get(current.id) ?? 0) > 0 ? (
+          <Badge size="xs" circle color="orange" title={t("journal.overdueAccount")}>
+            {overdue.get(current.id)}
+          </Badge>
+        ) : undefined
+      }
+      styles={{
+        input: {
+          fontWeight: 600,
+          color:
+            current?.balance && Number(current.balance.reconciled) < 0
+              ? "var(--mantine-color-red-filled)"
+              : undefined,
+        },
+      }}
+      renderOption={({ option }) => {
+        const account = byId.get(option.value)!;
+        const late = overdue.get(account.id) ?? 0;
+        return (
+          <Group justify="space-between" wrap="nowrap" gap="sm" style={{ flex: 1 }}>
+            <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+              <Text size="sm" truncate>
+                {account.name}
+              </Text>
+              {late > 0 && (
+                <Badge size="xs" circle color="orange" title={t("journal.overdueAccount")}>
+                  {late}
+                </Badge>
+              )}
+            </Group>
             <Text
               size="sm"
-              fw={700}
-              c={Number(row.reconciled) < 0 ? "red" : undefined}
-              title={t("journal.balanceReconciled")}
+              fw={600}
+              c={account.balance && Number(account.balance.reconciled) < 0 ? "red" : undefined}
               style={{ whiteSpace: "nowrap" }}
+              title={t("journal.balanceReconciled")}
             >
-              {formatAmount(row.reconciled, row.currency)}
+              {balanceOf(account)}
             </Text>
-          </>,
-        ),
-      )}
-    </Group>
+          </Group>
+        );
+      }}
+    />
   );
 }
 
@@ -840,6 +863,24 @@ function Amount({ row, bookCurrency }: { row: Row; bookCurrency: string }) {
         </Text>
       )}
     </div>
+  );
+}
+
+/** The account's balance once the entry is counted, forecasts included. */
+function RunningBalance({ entry, size = "sm" }: { entry: Entry; size?: "xs" | "sm" }) {
+  const { t } = useTranslation();
+  const formatAmount = useMoney();
+  if (entry.balance === null) return null;
+  return (
+    <Text
+      size={size}
+      c={Number(entry.balance) < 0 ? "red" : "dimmed"}
+      ta="right"
+      title={t("journal.runningBalance")}
+      style={{ whiteSpace: "nowrap" }}
+    >
+      {formatAmount(entry.balance, entry.currency)}
+    </Text>
   );
 }
 
@@ -1212,9 +1253,11 @@ const TableEntry = memo(function TableEntry({
         <CategoryLabel row={row} />
       </Table.Td>
       <Table.Td style={{ whiteSpace: "nowrap" }}>{row.sub}</Table.Td>
-      <Table.Td style={{ whiteSpace: "nowrap" }}>{row.account}</Table.Td>
       <Table.Td>
         <Amount row={row} bookCurrency={bookCurrency} />
+      </Table.Td>
+      <Table.Td>
+        <RunningBalance entry={entry} />
       </Table.Td>
       <Table.Td onClick={(e) => e.stopPropagation()}>
         {/* A compensation has nothing to reconcile. */}
@@ -1258,7 +1301,6 @@ const CardEntry = memo(function CardEntry({
             {[
               formatDay(entry.date, i18n.language) + shiftText(entry, i18n.language),
               entry.description ? `${row.category} › ${row.sub}` : row.category,
-              row.account,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -1266,6 +1308,7 @@ const CardEntry = memo(function CardEntry({
         </UnstyledButton>
         <Stack gap={4} align="flex-end">
           <Amount row={row} bookCurrency={bookCurrency} />
+          <RunningBalance entry={entry} size="xs" />
           {!entry.compensationId && (
             <Status
               reconciled={entry.reconciled}
@@ -1403,6 +1446,7 @@ const MonthEndCard = memo(function MonthEndCard(props: MonthEndViewProps) {
  */
 function NewEntryButton({
   bookId,
+  accountId,
   disabled,
   canTransfer,
   canCompensate,
@@ -1413,6 +1457,8 @@ function NewEntryButton({
   onSplit,
 }: {
   bookId: string;
+  /** The account a new entry starts on: the journal's. */
+  accountId: string | null;
   /** No entry can be made yet: the button itself waits. */
   disabled: boolean;
   canTransfer: boolean;
@@ -1435,7 +1481,7 @@ function NewEntryButton({
           aria-label={t("journal.newEntry")}
           disabled={disabled}
           style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
-          onClick={() => onOpen(emptyDraft())}
+          onClick={() => onOpen(emptyDraft(accountId))}
         >
           +
         </ActionIcon>
@@ -1444,7 +1490,7 @@ function NewEntryButton({
           size="xs"
           disabled={disabled}
           style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
-          onClick={() => onOpen(emptyDraft())}
+          onClick={() => onOpen(emptyDraft(accountId))}
         >
           {t("journal.newEntry")}
         </Button>
@@ -1527,7 +1573,22 @@ export function Journal({
   const isMobile = useMediaQuery("(max-width: 48em)", false, { getInitialValueInEffect: false });
 
   const [months, setMonths] = useState<Months>(defaultMonths);
-  const [accountId, setAccountId] = useState<string | null>(null);
+  // One account at a time, kept per book; the first one until a choice is made.
+  const [storedAccount, setAccountId] = useLocalStorage<string | null>({
+    key: `cash-scout:journal-account:${bookId}`,
+    defaultValue: null,
+    getInitialValueInEffect: false,
+  });
+  const { accounts, error: balancesError } = useJournalAccounts(
+    bookId,
+    reference.data,
+    storedAccount,
+  );
+  const accountId =
+    accounts.find((a) => a.id === storedAccount)?.id ??
+    accounts.find((a) => !a.archived)?.id ??
+    accounts[0]?.id ??
+    null;
   const [subCategories, setSubCategories] = useState<Set<string> | null>(null);
   const [status, setStatus] = useState<"all" | "true" | "false" | "compensations">("all");
   const [search, setSearch] = useState("");
@@ -1566,16 +1627,21 @@ export function Journal({
   }, []);
 
   // Newest first, so that the latest entries are the ones loaded; shown oldest first.
-  const list = useJournal(bookId, {
-    months: months ? [...months].join(",") : undefined,
-    accountId: accountId ?? undefined,
-    compensations: status === "compensations" ? "true" : undefined,
-    subCategoryIds: subCategories ? [...subCategories].join(",") : undefined,
-    reconciled: status === "all" || status === "compensations" ? undefined : status,
-    q: q || undefined,
-    limit: LOAD_LIMIT,
-    offset: 0,
-  });
+  const list = useJournal(
+    bookId,
+    {
+      months: months ? [...months].join(",") : undefined,
+      accountId: accountId ?? undefined,
+      compensations: status === "compensations" ? "true" : undefined,
+      subCategoryIds: subCategories ? [...subCategories].join(",") : undefined,
+      reconciled: status === "all" || status === "compensations" ? undefined : status,
+      q: q || undefined,
+      limit: LOAD_LIMIT,
+      offset: 0,
+    },
+    // Not before the account is known.
+    accountId !== null || (reference.data !== undefined && accounts.length === 0),
+  );
 
   const rows = useMemo(
     () =>
@@ -1706,14 +1772,22 @@ export function Journal({
     canEdit,
     onSettle,
   });
-  // Past entries and budget lines that are still forecasts.
+  // Past entries and budget lines that are still forecasts, by account; the
+  // alert tells those of the account shown, the account picker the others.
   const overdueLines = (monthEnds.data ?? []).filter(
     (line) => !line.reconciled && Number(line.amount) !== 0 && line.date < today(),
   );
-  const overdueCount = (overdue.data?.total ?? 0) + overdueLines.length;
+  const overdueEntries = overdue.data?.entries ?? [];
+  const overdueByAccount = new Map<string, number>();
+  for (const { accountId: id } of [...overdueEntries, ...overdueLines]) {
+    overdueByAccount.set(id, (overdueByAccount.get(id) ?? 0) + 1);
+  }
+  const overdueCount = accountId ? (overdueByAccount.get(accountId) ?? 0) : 0;
   const overdueMonths = new Set([
-    ...(overdue.data?.entries ?? []).map((e) => budgetMonth(e.date, e.monthShifted)),
-    ...overdueLines.map((line) => line.date.slice(0, 7)),
+    ...overdueEntries
+      .filter((e) => e.accountId === accountId)
+      .map((e) => budgetMonth(e.date, e.monthShifted)),
+    ...overdueLines.filter((l) => l.accountId === accountId).map((l) => l.date.slice(0, 7)),
   ]);
   // Only on a period holding today: elsewhere every entry is on the same side.
   const dividerAfter = containsToday(months) ? lastPastIndex(rows) : -1;
@@ -1762,14 +1836,21 @@ export function Journal({
 
   const columns = 7;
 
-  const balances = (
-    <BalanceCards bookId={bookId} reference={ref} selected={accountId} onSelect={setAccountId} />
+  const accountPicker = (
+    <AccountPicker
+      accounts={accounts}
+      overdue={overdueByAccount}
+      value={accountId}
+      onChange={setAccountId}
+      fullWidth={isMobile}
+    />
   );
 
   const top = (
     <Stack gap="xs" pb={6}>
       {isMobile ? (
         <Stack gap={6}>
+          {accountPicker}
           <PeriodPicker bookId={bookId} value={months} onChange={setMonths} fullWidth={isMobile} />
           <Group gap={6} wrap="nowrap">
             <TextInput
@@ -1796,6 +1877,7 @@ export function Journal({
             {canEdit && (
               <NewEntryButton
                 bookId={bookId}
+                accountId={accountId}
                 disabled={!canAdd}
                 canTransfer={canAdd}
                 canCompensate={canCompensate}
@@ -1813,6 +1895,7 @@ export function Journal({
         </Stack>
       ) : (
         <Group gap="xs" wrap="wrap">
+          {accountPicker}
           <PeriodPicker bookId={bookId} value={months} onChange={setMonths} fullWidth={isMobile} />
           <TextInput
             size="xs"
@@ -1842,6 +1925,7 @@ export function Journal({
           {canEdit && (
             <NewEntryButton
               bookId={bookId}
+              accountId={accountId}
               disabled={!canAdd}
               canTransfer={canAdd}
               canCompensate={canCompensate}
@@ -1860,7 +1944,7 @@ export function Journal({
         </Collapse>
       )}
       {canEdit && !canAdd && <Text c="dimmed">{t("journal.needsReference")}</Text>}
-      <ErrorAlert error={list.error ?? change.error ?? monthEnds.error} />
+      <ErrorAlert error={list.error ?? change.error ?? monthEnds.error ?? balancesError} />
       {overdueCount > 0 && (
         <Alert color="orange" variant="light" py={6}>
           <Group justify="space-between" wrap="nowrap" gap="xs">
@@ -1872,7 +1956,6 @@ export function Journal({
                 setMonths(overdueMonths);
                 setStatus("false");
                 setSubCategories(null);
-                setAccountId(null);
                 setSearch("");
               }}
             >
@@ -1891,8 +1974,6 @@ export function Journal({
 
   return (
     <Stack gap={0}>
-      {/* On a phone the balances scroll away; the search and filters stay in view. */}
-      {isMobile && <Box pb="xs">{balances}</Box>}
       <div
         ref={toolbarRef}
         style={{
@@ -1902,7 +1983,6 @@ export function Journal({
           background: "var(--mantine-color-body)",
         }}
       >
-        {!isMobile && <Box pb="xs">{balances}</Box>}
         {top}
       </div>
       {list.data && entries.length === 0 && !hasLines && (
@@ -1970,8 +2050,8 @@ export function Journal({
               <Table.Th>{t("journal.description")}</Table.Th>
               <Table.Th>{t("journal.category")}</Table.Th>
               <Table.Th>{t("journal.subCategory")}</Table.Th>
-              <Table.Th>{t("journal.account")}</Table.Th>
               <Table.Th ta="right">{t("journal.amount")}</Table.Th>
+              <Table.Th ta="right">{t("journal.runningBalance")}</Table.Th>
               <Table.Th w={96}>{t("journal.status")}</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -2112,6 +2192,7 @@ export function Journal({
             reference={ref}
             compensationId={compensation.id}
             from={compensation.from}
+            accountId={accountId}
             onClose={() => setCompensation(null)}
             onDuplicate={(from) => openCompensation(undefined, from)}
           />

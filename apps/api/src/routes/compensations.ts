@@ -8,7 +8,7 @@ import { withUser, type Db, type Tx } from "../db/client.js";
 import { category, compensation, journalEntry, nature, subCategory } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
-import { bookCurrencyOf, entryColumns, outEntry, usable } from "./journal.js";
+import { accountOf, bookCurrencyOf, entryColumns, outEntry, usable } from "./journal.js";
 
 /** A sub-category of the book whose category counts in the totals. */
 async function countedSubCategory(tx: Tx, bookId: string, id: string, allowArchived: boolean) {
@@ -22,6 +22,22 @@ async function countedSubCategory(tx: Tx, bookId: string, id: string, allowArchi
   if (found.transfer) {
     throw new HTTPException(400, {
       message: "A compensation cannot use a sub-category of a transfer category",
+    });
+  }
+}
+
+/** An account of the book in the book currency, which a compensation can sit on. */
+async function compensationAccount(
+  tx: Tx,
+  bookId: string,
+  id: string,
+  bookCurrency: string,
+  allowArchived: boolean,
+) {
+  const account = await usable(accountOf(tx, bookId, id), "account", allowArchived);
+  if (account.currency !== bookCurrency) {
+    throw new HTTPException(400, {
+      message: "A compensation needs an account in the book currency",
     });
   }
 }
@@ -78,6 +94,7 @@ async function createCompensation(
   await countedSubCategory(tx, bookId, input.plusSubCategoryId, false);
   await countedSubCategory(tx, bookId, input.minusSubCategoryId, false);
   const bookCurrency = await bookCurrencyOf(tx, bookId);
+  await compensationAccount(tx, bookId, input.accountId, bookCurrency, false);
   const { minor } = checked(() => parseAmount(input.amount, bookCurrency));
   const [created] = await tx
     .insert(compensation)
@@ -86,6 +103,7 @@ async function createCompensation(
   const shared = {
     bookId,
     compensationId: created!.id,
+    accountId: input.accountId,
     date: input.date,
     description: input.description,
   };
@@ -129,6 +147,8 @@ async function updateCompensation(
     await countedSubCategory(tx, bookId, subId, used.has(subId));
   }
   const bookCurrency = await bookCurrencyOf(tx, bookId);
+  const accountId = input.accountId ?? plus.accountId;
+  await compensationAccount(tx, bookId, accountId, bookCurrency, accountId === plus.accountId);
   const minor = input.amount
     ? checked(() => parseAmount(input.amount!, bookCurrency)).minor
     : plus.amount;
@@ -142,6 +162,7 @@ async function updateCompensation(
   if (!updated) return missing("Compensation", version);
 
   const shared = {
+    accountId,
     date: input.date ?? plus.date,
     description: input.description ?? plus.description,
   };
@@ -156,8 +177,8 @@ async function updateCompensation(
 
 /**
  * Compensations of a book, mounted under /books/:bookId/compensations (see
- * docs/compensations.md): two journal entries without an account, created,
- * changed and deleted together. The journal lists them.
+ * docs/compensations.md): two journal entries on one account, adding up to
+ * zero, created, changed and deleted together. The journal lists them.
  */
 export function compensationRoutes(db: Db) {
   return new Hono<AppEnv>()

@@ -46,18 +46,22 @@ Une **ventilation** compte un seul mouvement bancaire dans plusieurs sous-catég
 
 ## Compensations
 
-Une **compensation** compte un montant dans deux sous-catégories sans que de l'argent bouge. Exemple, dans un livre commun : un membre paie 50 d'alimentation avec son compte personnel. **Nouvelle écriture ▾ › Nouvelle compensation**, 50, avec _Contribution_ en + et _Alimentation_ en −.
+Une **compensation** compte un montant dans deux sous-catégories sans que de l'argent bouge. Exemple, dans un livre commun : un membre paie 50 d'alimentation avec son compte personnel. **Nouvelle écriture ▾ › Nouvelle compensation**, le compte, 50, avec _Contribution_ en + et _Alimentation_ en −.
 
-- Elle apparaît en deux lignes, marquées **±**, sans compte et sans rien à pointer.
+- Elle apparaît en deux lignes, marquées **±**, sur un compte dans la devise du livre, sans rien à pointer. Choisissez le compte de l'opération qu'elle accompagne : elle s'affiche à côté.
 - Ouvrez l'une des lignes pour modifier, dupliquer ou supprimer toute la compensation.
 - Le montant est positif, dans la devise du livre. Pour un remboursement, inversez les deux sous-catégories.
-- Les deux lignes comptent dans les totaux et le tableau de bord, et consomment le budget de leurs catégories. Aucun solde de compte ne bouge.
+- Les deux lignes comptent dans les totaux et le tableau de bord, et consomment le budget de leurs catégories. Elles s'annulent : le solde du compte ne bouge pas.
 - Les sous-catégories d'une catégorie de transfert ne sont pas proposées.
 - Rien n'est lié entre les livres : dans le sien, le membre saisit son écriture bancaire ordinaire.
 
 ## Retrouver
 
-Le journal s'ouvre sur deux mois : jusqu'au 15, le mois précédent et le mois en cours ; à partir du 16, le mois en cours et le suivant.. Filtrez par période (année, mois), compte, catégorie, sous-catégorie, statut et recherche texte. Les cartes de compte filtrent sur un compte. **Filtres** ouvre les choix de catégorie et de statut ; le statut **Compensations** ne montre que les compensations. L'en-tête affiche les revenus, dépenses et le net de ce qui est affiché. Une ligne marque **aujourd'hui** entre les écritures passées et futures.
+Le journal montre **un compte à la fois**. Choisissez-le dans la liste en haut, qui donne le solde rapproché de chaque compte ; le journal retient ce choix pour chaque livre. Une pastille orange compte les prévisions passées d'un compte.
+
+Chaque écriture affiche le **solde** du compte une fois elle comptée, prévisions comprises, comme sur un relevé. Les filtres masquent des écritures mais ne changent pas ce solde.
+
+Le journal s'ouvre sur deux mois : jusqu'au 15, le mois précédent et le mois en cours ; à partir du 16, le mois en cours et le suivant. Filtrez par période (année, mois), catégorie, sous-catégorie, statut et recherche texte. **Filtres** ouvre les choix de catégorie et de statut ; le statut **Compensations** ne montre que les compensations. L'en-tête affiche les revenus, dépenses et le net de ce qui est affiché. Une ligne marque **aujourd'hui** entre les écritures passées et futures.
 
 ## Prévisions et rapprochement
 
@@ -67,10 +71,10 @@ Saisissez ce que vous savez à venir (loyer, facture) en prévision. Quand la ba
 
 À la fin de chaque mois budgété dans la grille d'une catégorie, une ligne **Budget** calculée montre ce qui reste attendu, sur le compte du budget (voir [Budget](06-budget.md)). Elle ne se modifie pas ; la rapprocher abandonne le reste.
 
-Un message au-dessus du journal signale les écritures passées non rapprochées, lignes Budget comprises.
+Un message au-dessus du journal signale les écritures passées non rapprochées du compte affiché, lignes Budget comprises.
 
 ## Graphique des comptes
 
-En bas du journal, un graphique montre le solde de vos comptes jour après jour, passé et projeté. Seul le **filtre de compte** agit dessus. Changez son début et sa durée avec ses propres réglages, ou masquez-le.
+En bas du journal, un graphique montre le solde du compte affiché jour après jour, passé et projeté. Les autres filtres n'agissent pas dessus. Changez son début et sa durée avec ses propres réglages, ou masquez-le.
 
 **Les découverts sont bien visibles** : la partie sous zéro devient rouge, et un message donne, par compte, la période du découvert et son point le plus bas.

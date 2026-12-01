@@ -80,3 +80,43 @@ export function withoutAccountKinds(
     });
   return tables.book_account ? { ...tables, book_account: kept } : tables;
 }
+
+const noCompensationAccount =
+  "The file has compensations but no account in the book currency to put them on";
+
+/**
+ * Files exported while compensations had no account: their sides go to the
+ * account in the book currency that holds the most entries, open accounts first,
+ * as the database migration did.
+ */
+export function withCompensationAccounts(
+  tables: Record<string, unknown[]>,
+  bookCurrency: string,
+  refuse: (message: string) => never,
+): Record<string, unknown[]> {
+  const entries = tables.journal_entry ?? [];
+  const orphan = (row: unknown) =>
+    isRow(row) && row.compensationId != null && row.accountId == null;
+  if (!entries.some(orphan)) return tables;
+  const used = new Map<unknown, number>();
+  for (const row of entries) {
+    if (isRow(row) && row.accountId != null) {
+      used.set(row.accountId, (used.get(row.accountId) ?? 0) + 1);
+    }
+  }
+  const [chosen] = (tables.book_account ?? [])
+    .filter((row): row is Row => isRow(row) && row.currency === bookCurrency)
+    .sort(
+      (a, b) =>
+        Number(a.archivedAt != null) - Number(b.archivedAt != null) ||
+        (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0) ||
+        String(a.id).localeCompare(String(b.id)),
+    );
+  if (!chosen) refuse(noCompensationAccount);
+  return {
+    ...tables,
+    journal_entry: entries.map((row) =>
+      orphan(row) ? { ...(row as Row), accountId: chosen.id } : row,
+    ),
+  };
+}

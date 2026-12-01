@@ -29,7 +29,7 @@ A compensation is:
 
 - The two sub-categories differ, and neither belongs to a transfer nature: both sides count in the totals.
 - To take a compensation back, for a refund for instance, swap the two sub-categories.
-- A compensation has **no account** and **no other currency** than the book's.
+- A compensation sits on **one account**, in the book currency: both sides are on it and add up to zero, so its balance does not move. It shows next to the movement it goes with. (At first it had no account; the journal showing one account at a time changed that.)
 - It is **not planned**: its planned amount is 0.
 - There is **nothing to reconcile**.
 - It covers two sub-categories. An amount spread over more takes several compensations.
@@ -39,7 +39,7 @@ A compensation is:
 As for a transfer, a compensation is **two journal entries** that are created, changed and deleted together.
 
 - A `compensation` table (book, revision, timestamps); `journal_entry` gains `compensation_id` and the side, plus or minus, unique per compensation.
-- `journal_entry.account_id` becomes optional, with a constraint: an entry has no account exactly when it is a side of a compensation.
+- Both sides carry the compensation's account; `journal_entry.account_id` stays required.
 - Each side holds its signed amount, the same book amount, an exchange rate of 1 and a planned amount of 0.
 - Each side is stored as **reconciled**, so that it never counts as a forecast: not in the message about past entries, not under the forecasts filter. The interface shows no checkbox for it.
 
@@ -50,11 +50,11 @@ Totals keep adding journal entries by sub-category, so they need no new source.
 | Where                            | Effect                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------ |
 | Year dashboard, categories       | Each side counts in its sub-category, as any entry                                         |
-| Year dashboard, balances         | None: no account                                                                           |
+| Year dashboard, balances         | None: the two sides cancel out on their account                                            |
 | Year dashboard, transfers line   | None. It no longer differs from zero because of a virtual account                          |
 | Budgets                          | Both sides are unplanned, so each consumes its category's grid for the month               |
 | Cash projection, account chart   | None on the entries. The budget lines they consume get smaller, which does move both       |
-| Detail panel                     | Listed with an empty account                                                               |
+| Detail panel                     | Listed with its account                                                                    |
 | Statement import                 | None: matching works account by account                                                    |
 | Entry suggestions                | Sides are left out, as the sides of a transfer are                                         |
 | Moving or merging sub-categories | Sides follow, as any entry. A merge that would give both sides one sub-category is refused |
@@ -63,8 +63,8 @@ Totals keep adding journal entries by sub-category, so they need no new source.
 
 Everything happens in the journal: there is **no page of its own**.
 
-- **Create:** _New compensation_ in the menu of the _New entry_ button, which opens a form: date, description, plus sub-category, minus sub-category, amount.
-- A compensation shows as **two lines**, one per sub-category, with an empty account and no reconciled checkbox.
+- **Create:** _New compensation_ in the menu of the _New entry_ button, which opens a form: date, description, account (the journal's to start with), plus sub-category, minus sub-category, amount.
+- A compensation shows as **two lines**, one per sub-category, on its account, with no reconciled checkbox.
 - **Edit, duplicate, delete:** opening either line opens the form with the whole compensation.
 - Neither line can be changed or reconciled on its own, including in a selection of several entries.
 - **Filter:** a _Compensations_ choice in the journal's status filter. When it is selected, only compensations show: no budget line and no account chart.
@@ -84,6 +84,7 @@ Everything happens in the journal: there is **no page of its own**.
 - **Book export:** compensations join the file. An older file loses its unused virtual accounts; a file with a used one is refused.
 - **CSV import of reference data:** the `kind` column is ignored when it says `bank`; `virtual` is refused.
 - **CSV import of the journal:** unchanged, an account is required. It does not create compensations.
+- **Giving them an account** (migration 0043): existing compensations go to their book's account in the book currency that holds the most entries, open accounts first; it fails if a book with compensations has no such account. A book file from before is converted the same way on import.
 
 ## Out of scope
 

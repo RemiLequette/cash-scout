@@ -443,6 +443,8 @@
     "reconciledHint": "Matched with the bank statement. An entry not reconciled is a forecast.",
     "reconciledShort": "Reconciled",
     "forecasts": "Forecasts",
+    "runningBalance": "Balance",
+    "overdueAccount": "Past forecasts on this account",
     "balanceReconciled": "Reconciled",
     "search": "Search",
     "newEntry": "New entry",
@@ -587,6 +589,7 @@
     "minus": "Sub-category in −",
     "deleteConfirm": "Delete this compensation and both of its lines?",
     "invalid": {
+      "accountId": "Choose an account in the book currency.",
       "date": "Enter a date.",
       "plusSubCategoryId": "Pick a sub-category.",
       "minusSubCategoryId": "Pick a sub-category, different from the first.",
