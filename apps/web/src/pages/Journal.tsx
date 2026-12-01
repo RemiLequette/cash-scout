@@ -470,9 +470,15 @@ function lastMonths(count: number): Set<string> {
   return new Set(Array.from({ length: count }, (_, i) => addMonths(currentMonth(), -i)));
 }
 
-/** The current month and the next one, shown when the journal opens. */
-function currentAndNextMonth(): Set<string> {
-  return new Set([currentMonth(), addMonths(currentMonth(), 1)]);
+/**
+ * The months shown when the journal opens: up to the 15th, the previous month
+ * and the current one; from the 16th, the current month and the next one.
+ */
+function defaultMonths(): Set<string> {
+  const month = currentMonth();
+  return Number(today().slice(8, 10)) <= 15
+    ? new Set([addMonths(month, -1), month])
+    : new Set([month, addMonths(month, 1)]);
 }
 
 function containsToday(months: Months): boolean {
@@ -1520,7 +1526,7 @@ export function Journal({
   const change = useJournalChange(bookId);
   const isMobile = useMediaQuery("(max-width: 48em)", false, { getInitialValueInEffect: false });
 
-  const [months, setMonths] = useState<Months>(currentAndNextMonth);
+  const [months, setMonths] = useState<Months>(defaultMonths);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [subCategories, setSubCategories] = useState<Set<string> | null>(null);
   const [status, setStatus] = useState<"all" | "true" | "false" | "compensations">("all");
@@ -1648,7 +1654,7 @@ export function Journal({
   const chartRef = useRef<HTMLDivElement>(null);
   const goToChart = () => chartRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   const goToToday = () => {
-    if (!containsToday(months)) setMonths(currentAndNextMonth());
+    if (!containsToday(months)) setMonths(defaultMonths());
     setGoingToToday(true);
   };
 

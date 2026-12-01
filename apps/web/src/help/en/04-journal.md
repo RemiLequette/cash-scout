@@ -57,7 +57,7 @@ A **compensation** counts an amount in two sub-categories without any money movi
 
 ## Finding things
 
-Filter by period (year, months), account, category, sub-category, status and free-text search. The account cards filter on an account. **Filters** opens the category and status choices; the status choice **Compensations** shows only the compensations. The header shows the income, spending and net of what is displayed. A line marks **today** between past and future entries.
+The journal opens on two months: up to the 15th, the previous month and the current one; from the 16th, the current month and the next one.. Filter by period (year, months), account, category, sub-category, status and free-text search. The account cards filter on an account. **Filters** opens the category and status choices; the status choice **Compensations** shows only the compensations. The header shows the income, spending and net of what is displayed. A line marks **today** between past and future entries.
 
 ## Forecasts and reconciling
 

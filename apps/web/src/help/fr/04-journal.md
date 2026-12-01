@@ -57,7 +57,7 @@ Une **compensation** compte un montant dans deux sous-catégories sans que de l'
 
 ## Retrouver
 
-Filtrez par période (année, mois), compte, catégorie, sous-catégorie, statut et recherche texte. Les cartes de compte filtrent sur un compte. **Filtres** ouvre les choix de catégorie et de statut ; le statut **Compensations** ne montre que les compensations. L'en-tête affiche les revenus, dépenses et le net de ce qui est affiché. Une ligne marque **aujourd'hui** entre les écritures passées et futures.
+Le journal s'ouvre sur deux mois : jusqu'au 15, le mois précédent et le mois en cours ; à partir du 16, le mois en cours et le suivant.. Filtrez par période (année, mois), compte, catégorie, sous-catégorie, statut et recherche texte. Les cartes de compte filtrent sur un compte. **Filtres** ouvre les choix de catégorie et de statut ; le statut **Compensations** ne montre que les compensations. L'en-tête affiche les revenus, dépenses et le net de ce qui est affiché. Une ligne marque **aujourd'hui** entre les écritures passées et futures.
 
 ## Prévisions et rapprochement
 
