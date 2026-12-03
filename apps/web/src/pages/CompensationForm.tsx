@@ -9,7 +9,7 @@ import {
   useJournalChange,
   type Compensation,
 } from "../journal";
-import { useSubCategoryOptions, type Reference } from "../reference";
+import { useNameOf, useSubCategoryOptions, type Reference } from "../reference";
 
 /** What the form edits: an existing compensation (id) or a new one, possibly a duplicate. */
 export interface CompensationDraft {
@@ -18,14 +18,16 @@ export interface CompensationDraft {
   version?: number;
   date: string;
   description: string;
+  accountId: string | null;
   plusSubCategoryId: string | null;
   minusSubCategoryId: string | null;
   amount: string;
 }
 
-const emptyDraft = (): CompensationDraft => ({
+const emptyDraft = (accountId: string | null): CompensationDraft => ({
   date: today(),
   description: "",
+  accountId,
   plusSubCategoryId: null,
   minusSubCategoryId: null,
   amount: "",
@@ -36,12 +38,13 @@ const draftOf = (compensation: Compensation): CompensationDraft => ({
   version: compensation.version,
   date: compensation.plus.date,
   description: compensation.plus.description,
+  accountId: compensation.plus.accountId,
   plusSubCategoryId: compensation.plus.subCategoryId,
   minusSubCategoryId: compensation.minus.subCategoryId,
   amount: compensation.plus.amount,
 });
 
-type Field = "date" | "plusSubCategoryId" | "minusSubCategoryId" | "amount";
+type Field = "date" | "accountId" | "plusSubCategoryId" | "minusSubCategoryId" | "amount";
 
 /** Checks the draft as the API will, and builds the request body. */
 function validate(
@@ -52,6 +55,7 @@ function validate(
   const candidate = {
     date: draft.date,
     description: draft.description,
+    accountId: draft.accountId ?? "",
     plusSubCategoryId: draft.plusSubCategoryId ?? "",
     minusSubCategoryId: draft.minusSubCategoryId ?? "",
     amount: decimalInput(draft.amount),
@@ -87,12 +91,21 @@ function Fields({
   onDuplicate: (draft: CompensationDraft) => void;
 }) {
   const { t } = useTranslation();
+  const nameOf = useNameOf(reference.defaultLanguage);
   const change = useJournalChange(bookId);
   const [draft, setDraft] = useState(initial);
   const [shown, setShown] = useState<Partial<Record<Field, true>>>({});
   const set = (patch: Partial<CompensationDraft>) => setDraft({ ...draft, ...patch });
   const { body, errors } = validate(draft, bookCurrency);
   const error = (field: Field) => (shown[field] ? t(`compensation.invalid.${field}`) : undefined);
+
+  // Both sides sit on one account in the book currency; an archived one only
+  // when the compensation already uses it.
+  const accountOptions = reference.accounts
+    .filter((a) => a.currency === bookCurrency)
+    .filter((a) => !a.archived || (initial.id && a.id === initial.accountId))
+    .map((a) => ({ value: a.id, label: nameOf(a.names) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   // Transfers are left out of the totals: a compensation counts in them.
   const transferNatures = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
@@ -150,6 +163,14 @@ function Fields({
             onChange={(e) => set({ amount: e.currentTarget.value })}
           />
         </Group>
+        <Select
+          label={t("journal.account")}
+          required
+          data={accountOptions}
+          value={draft.accountId}
+          error={error("accountId")}
+          onChange={(value) => set({ accountId: value })}
+        />
         <Select
           label={t("compensation.plus")}
           required
@@ -227,6 +248,7 @@ export function CompensationForm({
   reference,
   compensationId,
   from,
+  accountId,
   onClose,
   onDuplicate,
 }: {
@@ -236,6 +258,8 @@ export function CompensationForm({
   compensationId?: string;
   /** What a new one starts from, when duplicating. */
   from?: CompensationDraft;
+  /** The account a new one starts on: the journal's. */
+  accountId: string | null;
   onClose: () => void;
   /** Starts a new compensation from the saved one. */
   onDuplicate: (draft: CompensationDraft) => void;
@@ -253,7 +277,7 @@ export function CompensationForm({
       bookId={bookId}
       bookCurrency={bookCurrency}
       reference={reference}
-      initial={loaded.data ? draftOf(loaded.data) : (from ?? emptyDraft())}
+      initial={loaded.data ? draftOf(loaded.data) : (from ?? emptyDraft(accountId))}
       onClose={onClose}
       onDuplicate={onDuplicate}
     />

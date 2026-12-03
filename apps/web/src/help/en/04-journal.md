@@ -46,18 +46,22 @@ A **split** counts one bank movement in several sub-categories. Example: a manag
 
 ## Compensations
 
-A **compensation** counts an amount in two sub-categories without any money moving. Example, in a shared book: a member pays 50 of groceries from their own account. **New entry ▾ › New compensation**, 50, with _Contribution_ in + and _Food_ in −.
+A **compensation** counts an amount in two sub-categories without any money moving. Example, in a shared book: a member pays 50 of groceries from their own account. **New entry ▾ › New compensation**, the account, 50, with _Contribution_ in + and _Food_ in −.
 
-- It shows as two lines, with a **±** mark, no account and nothing to reconcile.
+- It shows as two lines, with a **±** mark, on an account in the book's currency, with nothing to reconcile. Choose the account of the movement it goes with: it shows next to it.
 - Open either line to change, duplicate or delete the whole compensation.
 - The amount is positive, in the book's currency. For a refund, swap the two sub-categories.
-- Both lines count in the totals and the dashboard, and use up the budget of their categories. No account balance moves.
+- Both lines count in the totals and the dashboard, and use up the budget of their categories. They cancel out: the account balance does not move.
 - Sub-categories of a transfer category are not offered.
 - Nothing is linked between books: in their own book, the member records their ordinary bank entry.
 
 ## Finding things
 
-The journal opens on two months: up to the 15th, the previous month and the current one; from the 16th, the current month and the next one.. Filter by period (year, months), account, category, sub-category, status and free-text search. The account cards filter on an account. **Filters** opens the category and status choices; the status choice **Compensations** shows only the compensations. The header shows the income, spending and net of what is displayed. A line marks **today** between past and future entries.
+The journal shows **one account at a time**. Pick it in the list at the top, which gives each account's reconciled balance; the journal keeps the choice for each book. An orange dot counts an account's past forecasts.
+
+Each entry shows the account's **balance** once it is counted, forecasts included, as on a bank statement. Filters hide entries but leave that balance as it is.
+
+The journal opens on two months: up to the 15th, the previous month and the current one; from the 16th, the current month and the next one. Filter by period (year, months), category, sub-category, status and free-text search. **Filters** opens the category and status choices; the status choice **Compensations** shows only the compensations. The header shows the income, spending and net of what is displayed. A line marks **today** between past and future entries.
 
 ## Forecasts and reconciling
 
@@ -67,10 +71,10 @@ Enter what you know is coming (rent, a bill) as a forecast. When the bank shows 
 
 At the end of each month budgeted in a category's grid, a computed **Budget** line shows what is still expected, on the budget's account (see [Budget](06-budget.md)). It cannot be edited; reconciling it lets the rest go.
 
-A message above the journal reports the past entries that are not reconciled, Budget lines included.
+A message above the journal reports the past entries of the account shown that are not reconciled, Budget lines included.
 
 ## Account chart
 
-At the bottom of the journal, a chart shows the balance of your accounts day by day, past and projected. Only the **account filter** acts on it. Change its start and length from its own controls, or hide it.
+At the bottom of the journal, a chart shows the balance of the account shown day by day, past and projected. The other filters do not act on it. Change its start and length from its own controls, or hide it.
 
 **Overdrafts are shown loudly**: the part under zero turns red, and a message gives, per account, the stretch of the overdraft and its lowest point.

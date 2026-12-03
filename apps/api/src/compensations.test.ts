@@ -70,6 +70,7 @@ async function setup() {
       owner.request("POST", url("/compensations"), {
         date: "2026-11-12",
         description: "Courses",
+        accountId: account.id,
         plusSubCategoryId: share.id,
         minusSubCategoryId: bakery.id,
         amount: "50",
@@ -97,13 +98,13 @@ async function setup() {
 }
 
 describe("compensations", () => {
-  it("creates two sides without an account, with opposite amounts", async () => {
+  it("creates two sides on one account, with opposite amounts", async () => {
     const b = await setup();
     const c = await b.create();
     const shared = {
       date: "2026-11-12",
       description: "Courses",
-      accountId: null,
+      accountId: b.account.id,
       currency: "EUR",
       plannedAmount: "0.00",
       reconciled: true,
@@ -131,6 +132,12 @@ describe("compensations", () => {
     await b.create({ amount: "0" }, 400);
     await b.create({ minusSubCategoryId: b.share.id }, 400);
     await b.create({ minusSubCategoryId: b.move.id }, 400);
+    await b.create({ accountId: undefined }, 400);
+    const dollars = await b.post<{ id: string }>("/reference/accounts", {
+      names: { fr: "Dollars" },
+      currency: "USD",
+    });
+    await b.create({ accountId: dollars.id }, 400);
     expect((await b.journal()).total).toBe(0);
   });
 
@@ -138,19 +145,25 @@ describe("compensations", () => {
     const b = await setup();
     const c = await b.create();
     const one = b.url(`/compensations/${c.id}`);
-    // Swapped, for a refund.
+    const savings = await b.post<{ id: string }>("/reference/accounts", {
+      names: { fr: "Livret" },
+      currency: "EUR",
+    });
+    // Swapped, for a refund, and moved to another account.
     const changed = await json<Compensation>(
       b.owner.request("PATCH", one, {
         plusSubCategoryId: b.bakery.id,
         minusSubCategoryId: b.share.id,
         amount: "20",
         date: "2026-11-15",
+        accountId: savings.id,
         version: c.version,
       }),
     );
     expect(changed.plus).toMatchObject({ subCategoryId: b.bakery.id, amount: "20.00" });
     expect(changed.minus).toMatchObject({ subCategoryId: b.share.id, amount: "-20.00" });
     expect(changed.minus.date).toBe("2026-11-15");
+    expect([changed.plus.accountId, changed.minus.accountId]).toEqual([savings.id, savings.id]);
     expect(changed.version).toBeGreaterThan(c.version);
     // A change based on the old revision is refused.
     await status(b.owner.request("PATCH", one, { amount: "1", version: c.version }), 409);
@@ -187,7 +200,7 @@ describe("compensations", () => {
     expect((await b.journal()).total).toBe(3);
     const only = await b.journal("?compensations=true");
     expect(only.entries.map((e) => e.compensationId)).toEqual([c.id, c.id]);
-    expect((await b.journal(`?accountId=${b.account.id}`)).total).toBe(1);
+    expect((await b.journal(`?accountId=${b.account.id}`)).total).toBe(3);
   });
 
   it("counts in the categories and their budgets, and in no balance", async () => {
@@ -249,6 +262,23 @@ describe("compensations", () => {
     );
     expect(entries.map((e) => e.amount).sort()).toEqual(["-50.00", "50.00"]);
     expect(entries[0]!.compensationId).toBe(entries[1]!.compensationId);
+  });
+
+  it("goes on an account when read from a file of before", async () => {
+    const b = await setup();
+    await b.create();
+    const archive = await json<{ tables: Record<string, Record<string, unknown>[]> }>(
+      b.owner.request("GET", b.url("/export")),
+    );
+    // Compensations had no account then.
+    for (const row of archive.tables.journal_entry!) row.accountId = null;
+    const copy = await json<{ id: string }>(b.owner.request("POST", "/books/import", archive), 201);
+    const { entries } = await json<{ entries: Entry[] }>(
+      b.owner.request("GET", `/books/${copy.id}/journal?compensations=true`),
+    );
+    expect(entries).toHaveLength(2);
+    expect(entries[0]!.accountId).not.toBeNull();
+    expect(entries[1]!.accountId).toBe(entries[0]!.accountId);
   });
 
   it("is for editors to write", async () => {

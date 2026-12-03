@@ -724,8 +724,8 @@ export const journalEntry = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     bookId: bookId(),
     date: date("date", { mode: "string" }).notNull(),
-    /** None for a side of a compensation, which is then in the book currency. */
-    accountId: uuid("account_id"),
+    /** A compensation's two sides share one account, in the book currency. */
+    accountId: uuid("account_id").notNull(),
     subCategoryId: uuid("sub_category_id").notNull(),
     description: text("description").notNull().default(""),
     /** Signed, in minor units of the account currency, as entered. */
@@ -784,10 +784,6 @@ export const journalEntry = pgTable(
     check(
       "journal_entry_compensation_check",
       sql`(${t.compensationId} IS NULL) = (${t.compensationSide} IS NULL)`,
-    ),
-    check(
-      "journal_entry_account_check",
-      sql`(${t.accountId} IS NULL) = (${t.compensationId} IS NOT NULL)`,
     ),
     foreignKey({
       columns: [t.splitId, t.bookId],

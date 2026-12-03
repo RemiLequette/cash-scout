@@ -443,6 +443,8 @@
     "reconciledHint": "Pointé sur le relevé bancaire. Une écriture non rapprochée est une prévision.",
     "reconciledShort": "Rapprochées",
     "forecasts": "Prévisions",
+    "runningBalance": "Solde",
+    "overdueAccount": "Prévisions passées sur ce compte",
     "balanceReconciled": "Rapproché",
     "search": "Rechercher",
     "newEntry": "Nouvelle écriture",
@@ -587,6 +589,7 @@
     "minus": "Sous-catégorie en −",
     "deleteConfirm": "Supprimer cette compensation et ses deux lignes ?",
     "invalid": {
+      "accountId": "Choisissez un compte dans la devise du livre.",
       "date": "Saisissez une date.",
       "plusSubCategoryId": "Choisissez une sous-catégorie.",
       "minusSubCategoryId": "Choisissez une sous-catégorie, différente de la première.",

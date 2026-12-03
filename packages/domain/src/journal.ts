@@ -207,6 +207,8 @@ export type TransferUpdate = z.input<typeof transferUpdateSchema>;
 const compensationFields = {
   date: entryDateSchema,
   description: descriptionSchema,
+  /** Holds both sides, so that it moves no balance; in the book currency. */
+  accountId: z.uuid(),
   /** Receives the amount. */
   plusSubCategoryId: z.uuid(),
   /** Receives its negation. */

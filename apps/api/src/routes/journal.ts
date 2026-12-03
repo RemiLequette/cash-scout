@@ -143,6 +143,35 @@ export function outEntry(row: EntryRow, currency: string, bookCurrency: string) 
   };
 }
 
+/**
+ * The balance of an account after each of the given entries: its opening balance
+ * and every entry of the account up to that one, reconciled or not, in the order
+ * the journal shows them (oldest first). Filters leave it unchanged.
+ */
+async function runningBalances(
+  tx: Tx,
+  bookId: string,
+  accountId: string,
+  ids: string[],
+): Promise<Map<string, bigint>> {
+  if (ids.length === 0) return new Map<string, bigint>();
+  const rows = await tx.execute<{ id: string; balance: string }>(sql`
+    select id, balance from (
+      select e.id, a.opening_balance + sum(e.amount) over (
+        order by e.date, e.created_at, e.id desc
+      ) as balance
+      from journal_entry e
+      join book_account a on a.id = e.account_id
+      where e.book_id = ${bookId} and e.account_id = ${accountId}
+    ) running
+    where id in (${sql.join(
+      ids.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )})
+  `);
+  return new Map(rows.map((row) => [row.id, BigInt(row.balance)] as const));
+}
+
 /** Marks a split changed: its revision moves with its parts. */
 export function touchSplit(tx: Tx, bookId: string, id: string) {
   return tx
@@ -218,7 +247,6 @@ export async function updateEntry(
       message: "This entry is one side of a compensation: change the compensation",
     });
   }
-  // Only a side of a compensation has no account.
   const current = { ...found, currency: found.currency! };
   // A side of a transfer changes with the transfer; only its reconciling is its own.
   if (current.transferId && Object.keys(input).some((key) => key !== "reconciled")) {
@@ -466,12 +494,23 @@ export function journalRoutes(db: Db) {
             bookId,
             rows.flatMap((row) => (row.splitId ? [row.splitId] : [])),
           );
+          const balances = query.accountId
+            ? await runningBalances(
+                tx,
+                bookId,
+                query.accountId,
+                rows.map((row) => row.id),
+              )
+            : new Map<string, bigint>();
           return {
             total: total?.n ?? 0,
             bookCurrency,
-            // Without an account, an entry is in the book currency.
             entries: rows.map(({ currency, ...row }) => ({
               ...outEntry(row, currency ?? bookCurrency, bookCurrency),
+              // With one account, its balance once the entry is counted, whatever the filters.
+              balance: balances.has(row.id)
+                ? toDecimalString(money(balances.get(row.id)!, currency!))
+                : null,
               // The whole movement, whatever the filters left of it.
               split: row.splitId ? outSplit(splits.get(row.splitId)!, currency!) : null,
             })),
@@ -644,9 +683,7 @@ export function journalRoutes(db: Db) {
           const openingOf = new Map(
             accounts.map((a) => [a.id, a.openingBalance] as [string, bigint]),
           );
-          // Compensations, without an account, move no balance.
           for (const { accountId, total } of opening) {
-            if (accountId === null) continue;
             openingOf.set(accountId, (openingOf.get(accountId) ?? 0n) + BigInt(total));
           }
           const changes = new Map<string, Map<string, bigint>>();
@@ -657,7 +694,8 @@ export function journalRoutes(db: Db) {
           };
           const currencyOf = new Map(accounts.map((a) => [a.id, a.currency]));
           for (const { accountId, date, total } of days) {
-            if (accountId !== null) addChange(accountId, date, BigInt(total));
+            // A compensation's two sides add up to nothing.
+            if (BigInt(total) !== 0n) addChange(accountId, date, BigInt(total));
           }
           for (const line of lines.flat()) {
             if (line.date < from || line.date > to) continue;
