@@ -15,7 +15,6 @@ import {
   Alert,
   Button,
   Group,
-  MultiSelect,
   NumberInput,
   Paper,
   Select,
@@ -91,54 +90,44 @@ export function FormatEditor({
     onMapping?.(mapping);
   }, [mapping, onMapping]);
 
-  const options = headers.map((header, index) => {
-    const samples = rows ? samplesOf(rows, draft.headerRow, index) : [];
-    const title = header.trim() || t("statements.formats.column", { n: index + 1 });
-    return {
-      value: String(index),
-      label: samples.length > 0 ? `${title} · ${samples[0]}` : title,
-    };
-  });
-
-  const setColumns = (field: StatementField, values: number[]) =>
-    setDraft((d) => ({ ...d, columns: { ...d.columns, [field]: values } }));
   const required = (key: string) =>
     problems.includes(key) ? t("statements.formats.required") : undefined;
-
-  const fieldInput = (field: StatementField) => {
-    const label = t(`statements.formats.fields.${field}`);
-    const selected = (draft.columns[field] ?? []).map(String);
-    const error =
-      field === "date" || field === "label"
-        ? required(field)
-        : (field === "amount" || field === "debit" || field === "credit") &&
-            problems.includes("amountTwice")
-          ? t("statements.formats.amountTwice")
-          : field === "amount"
-            ? required("amount")
-            : undefined;
-    return multiColumnFields.includes(field) ? (
-      <MultiSelect
-        key={field}
-        label={label}
-        data={options}
-        value={selected}
-        error={error}
-        clearable
-        onChange={(values) => setColumns(field, values.map(Number))}
-      />
-    ) : (
-      <Select
-        key={field}
-        label={label}
-        data={options}
-        value={selected[0] ?? null}
-        error={error}
-        clearable
-        onChange={(value) => setColumns(field, value === null ? [] : [Number(value)])}
-      />
-    );
-  };
+  /** The field a column is read as, if any. */
+  const fieldOf = (column: number) =>
+    statementFields.find((field) => draft.columns[field]?.includes(column)) ?? null;
+  const usedElsewhere = (field: StatementField, column: number) =>
+    (draft.columns[field] ?? []).some((c) => c !== column);
+  /** Reads a column as a field, or as nothing; a single-column field leaves its former column. */
+  const assign = (column: number, field: StatementField | null) =>
+    setDraft((d) => {
+      const columns: MappingDraft["columns"] = {};
+      for (const f of statementFields) {
+        const kept = (d.columns[f] ?? []).filter((c) => c !== column);
+        if (kept.length > 0) columns[f] = kept;
+      }
+      if (field) {
+        columns[field] = multiColumnFields.includes(field)
+          ? [...(columns[field] ?? []), column].sort((a, b) => a - b)
+          : [column];
+      }
+      return { ...d, columns };
+    });
+  /** The fields a column can still be read as: those no other column is, joinable ones aside. */
+  const choices = (column: number) =>
+    statementFields
+      .filter((field) => {
+        if (multiColumnFields.includes(field)) return true;
+        if (usedElsewhere(field, column)) return false;
+        // One signed amount, or a debit and a credit.
+        if (field === "amount")
+          return !usedElsewhere("debit", column) && !usedElsewhere("credit", column);
+        if (field === "debit" || field === "credit") return !usedElsewhere("amount", column);
+        return true;
+      })
+      .map((field) => ({ value: field, label: t(`statements.formats.fields.${field}`) }));
+  const missing = (["date", "amount", "label"] as const)
+    .filter((field) => problems.includes(field))
+    .map((field) => t(`statements.formats.fields.${field}`));
 
   return (
     <Paper withBorder p="md">
@@ -165,8 +154,52 @@ export function FormatEditor({
             />
           )}
         </Group>
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
-          {statementFields.map(fieldInput)}
+        <DataTable minWidth={500}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t("statements.formats.fileColumn")}</Table.Th>
+              {rows && <Table.Th>{t("statements.formats.sample")}</Table.Th>}
+              <Table.Th>{t("statements.formats.meaning")}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {headers.map((header, index) => (
+              <Table.Tr key={index}>
+                <Table.Td>
+                  {header.trim() || t("statements.formats.column", { n: index + 1 })}
+                </Table.Td>
+                {rows && (
+                  <Table.Td maw={260}>
+                    <Text size="sm" c="dimmed" truncate>
+                      {samplesOf(rows, draft.headerRow, index).join(" · ")}
+                    </Text>
+                  </Table.Td>
+                )}
+                <Table.Td w={240}>
+                  <Select
+                    aria-label={t("statements.formats.meaning")}
+                    placeholder={t("statements.formats.ignored")}
+                    data={choices(index)}
+                    value={fieldOf(index)}
+                    clearable
+                    onChange={(value) => assign(index, value as StatementField | null)}
+                  />
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </DataTable>
+        {missing.length > 0 && (
+          <Text size="sm" c="red">
+            {t("statements.formats.missing", { fields: missing.join(", ") })}
+          </Text>
+        )}
+        {problems.includes("amountTwice") && (
+          <Text size="sm" c="red">
+            {t("statements.formats.amountTwice")}
+          </Text>
+        )}
+        <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
           <TextInput
             label={t("statements.formats.fields.counterpartyTag")}
             placeholder="NAME"
@@ -181,8 +214,6 @@ export function FormatEditor({
                 : undefined
             }
           />
-        </SimpleGrid>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
           <Select
             label={t("statements.formats.dateFormat")}
             data={dateFormats.map((f) => ({

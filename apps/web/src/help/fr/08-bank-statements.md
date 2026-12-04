@@ -6,11 +6,11 @@
 
 Choisissez le **compte** et le **fichier** exporté par la banque : CSV, ou Excel (`.xlsx`, `.xls`, la première feuille). Le séparateur et l'encodage d'un CSV sont devinés.
 
-Un **format d'import** dit quelle colonne du fichier est quoi. Quand les colonnes du fichier sont exactement celles d'un format du livre (majuscules et accents mis à part), il est reconnu et choisi tout seul ; la liste **Format** permet d'en prendre un autre. Sinon, l'écran du format s'ouvre avec une proposition, tirée des noms des colonnes et de leurs valeurs :
+Un **format d'import** dit quelle colonne du fichier est quoi. Un livre commence sans format : le premier fichier de chaque banque en crée un. Quand les colonnes du fichier sont exactement celles d'un format du livre (majuscules et accents mis à part), il est reconnu et choisi tout seul ; la liste **Format** permet d'en prendre un autre. Sinon, l'écran du format s'ouvre avec une proposition, tirée des noms des colonnes et de leurs valeurs :
 
 - la **ligne des en-têtes**, quand des lignes de titre la précèdent ;
-- pour chaque champ, la **colonne** du fichier (avec une valeur en exemple) : la date d'opération, le libellé et le montant sont obligatoires. Le montant est soit une colonne signée, soit une colonne de débit et une de crédit ;
-- plusieurs colonnes peuvent former le libellé, la contrepartie, le mémo ou la catégorie de la banque : leurs textes sont mis bout à bout ;
+- un tableau des **colonnes du fichier**, avec une valeur en exemple, où l'on choisit l'**interprétation** de chacune ; une colonne sans interprétation est ignorée. La date d'opération, le libellé et le montant sont obligatoires. Le montant est soit une colonne signée, soit une colonne de débit et une de crédit ;
+- le choix ne propose que ce qu'aucune autre colonne n'a déjà pris, sauf le libellé, la contrepartie, le mémo et la catégorie de la banque : plusieurs colonnes peuvent les former, et leurs textes sont mis bout à bout ;
 - la **balise du libellé** prend la contrepartie dans un libellé structuré, comme `NAME` dans `/TRTP/…/NAME/Acme/REMI/…` ;
 - le **format des dates** et le **séparateur décimal** des montants et du solde.
 

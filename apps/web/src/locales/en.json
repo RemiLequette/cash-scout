@@ -336,7 +336,12 @@
         "bankCategory": "Bank category",
         "balance": "Balance after the line",
         "accountNumber": "Account number"
-      }
+      },
+      "fileColumn": "File column",
+      "sample": "Sample",
+      "meaning": "Read as",
+      "ignored": "Ignored",
+      "missing": "Still to set: {fields}"
     }
   },
   "dashboard": {

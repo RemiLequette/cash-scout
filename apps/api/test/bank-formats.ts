@@ -1,8 +1,8 @@
 import type { ColumnMappingInput } from "@cash-scout/domain";
 
 /**
- * The formats of three banks, as the migration `0045_import_formats` creates them
- * in the books that existed then. Tests use them on the anonymised fixtures.
+ * The formats of three banks, as a user would make them from their files. Tests use
+ * them on the anonymised fixtures.
  */
 export interface BankFormat {
   name: string;
@@ -118,7 +118,7 @@ type Requester = {
   request: (method: string, path: string, body?: unknown) => Response | Promise<Response>;
 };
 
-/** Adds a bank's format to a book, as the migration did; returns its id. */
+/** Adds a bank's format to a book; returns its id. */
 export async function addFormat(
   user: Requester,
   bookId: string,

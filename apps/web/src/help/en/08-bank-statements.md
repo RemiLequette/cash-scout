@@ -6,11 +6,11 @@
 
 Choose the **account** and the **file** exported by the bank: CSV, or Excel (`.xlsx`, `.xls`, the first sheet). The separator and encoding of a CSV are guessed.
 
-An **import format** says which column of the file is what. When the columns of the file are exactly those of a format of the book (case and accents aside), it is recognised and chosen by itself; the **Format** list lets you take another one. Otherwise the format screen opens with a proposal, drawn from the names of the columns and their values:
+An **import format** says which column of the file is what. A book starts without formats: the first file of each bank makes one. When the columns of the file are exactly those of a format of the book (case and accents aside), it is recognised and chosen by itself; the **Format** list lets you take another one. Otherwise the format screen opens with a proposal, drawn from the names of the columns and their values:
 
 - the **header line**, when title lines come before it;
-- for each field, the **column** of the file (with a sample value): the operation date, the label and the amount are required. The amount is either one signed column, or a debit and a credit column;
-- several columns can make the label, the counterparty, the memo or the bank category: their texts are joined;
+- a table of the **file's columns**, with a sample value, where you choose what each one is **read as**; a column read as nothing is ignored. The operation date, the label and the amount are required. The amount is either one signed column, or a debit and a credit column;
+- the choice offers only what no other column has taken, except the label, the counterparty, the memo and the bank category: several columns can make them, and their texts are joined;
 - the **tag of the label** takes the counterparty from a structured label, such as `NAME` in `/TRTP/…/NAME/Acme/REMI/…`;
 - the **date format** and the **decimal separator** of the amounts and of the balance.
 

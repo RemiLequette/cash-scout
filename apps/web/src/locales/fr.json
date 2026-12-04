@@ -336,7 +336,12 @@
         "bankCategory": "Catégorie de la banque",
         "balance": "Solde après la ligne",
         "accountNumber": "Numéro de compte"
-      }
+      },
+      "fileColumn": "Colonne du fichier",
+      "sample": "Exemple",
+      "meaning": "Interprétation",
+      "ignored": "Ignorée",
+      "missing": "À indiquer : {fields}"
     }
   },
   "dashboard": {
