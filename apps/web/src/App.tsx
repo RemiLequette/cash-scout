@@ -31,7 +31,7 @@ import { Admin } from "./pages/Admin";
 import { Book, useBook, type BookView } from "./pages/Book";
 import type { WealthTab } from "./pages/Wealth";
 import { About } from "./pages/About";
-import { Books } from "./pages/Books";
+import { Books, useBooks } from "./pages/Books";
 import { Help } from "./pages/Help";
 import { ChangePassword } from "./pages/Password";
 import { SignIn } from "./pages/SignIn";
@@ -95,21 +95,49 @@ function useDocumentTitle(bookId: string | undefined, view: BookView) {
   }, [title]);
 }
 
-/** The name of the open book and of the part shown, next to the app title. */
+/**
+ * The open book, as a list of the user's books to switch to another one quickly,
+ * and the part shown, next to the app title. The other book opens on the same part.
+ */
 function BookTitle({ bookId, view }: { bookId: string; view: BookView }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   const book = useBook(bookId);
+  const books = useBooks();
   const viewName = useViewName(view);
   if (!book.data) return null;
+  const data = (books.data ?? [{ id: bookId, name: book.data.name }])
+    .map((b) => ({ value: b.id, label: b.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   return (
-    <Text fw={600} truncate>
-      {book.data.name}
+    <Group gap={4} wrap="nowrap" miw={0}>
+      <Select
+        aria-label={t("nav.switchBook")}
+        variant="unstyled"
+        allowDeselect={false}
+        searchable={data.length > 8}
+        data={data}
+        value={bookId}
+        onChange={(id) =>
+          id &&
+          id !== bookId &&
+          void navigate({
+            to: "/books/$bookId",
+            params: { bookId: id },
+            search: view === "journal" ? {} : { view },
+          })
+        }
+        comboboxProps={{ width: 280, position: "bottom-start" }}
+        w={`calc(${Math.min(book.data.name.length, 28)}ch + 40px)`}
+        styles={{ input: { fontWeight: 600, fontSize: "var(--mantine-font-size-md)" } }}
+      />
       {viewName && (
-        <Text span c="dimmed" fw={400}>
-          {" · "}
+        <Text c="dimmed" truncate>
+          {"· "}
           {viewName}
         </Text>
       )}
-    </Text>
+    </Group>
   );
 }
 

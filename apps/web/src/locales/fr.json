@@ -12,6 +12,7 @@
     "error": "Une erreur est survenue : {message}"
   },
   "nav": {
+    "switchBook": "Changer de livre",
     "books": "Livres",
     "admin": "Utilisateurs",
     "signOut": "Se déconnecter",

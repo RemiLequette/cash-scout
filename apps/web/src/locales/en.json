@@ -12,6 +12,7 @@
     "error": "Something went wrong: {message}"
   },
   "nav": {
+    "switchBook": "Switch book",
     "books": "Books",
     "admin": "Users",
     "signOut": "Sign out",
