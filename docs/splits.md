@@ -80,7 +80,7 @@ A payment is split into capital and interest, each an ordinary sub-category. The
 - A large change of a part can move the bank amount past the tolerance: the forecast is then chosen by hand.
 - Reconciling a forecast split gives the parts the bank's date, and the remainder the line's amount minus the other parts.
 - The statement line points to the remainder. Undo gives it back its former amount, as for any matched forecast, and gives all parts their former date and reconciled state.
-- A line cannot create a split directly. It is imported as one entry, which is then split.
+- A line can become a split: in the review, its fixed parts are given and its sub-category is the remainder's, or a rule proposes them (`import_line_part`, `import_rule_part`; decided on 2026-12-04). The import creates the split, reconciled; undo removes it whole while all its parts are still the import's and add up to the line.
 
 ## Other effects
 
@@ -100,6 +100,5 @@ A payment is split into capital and interest, each an ordinary sub-category. The
 - Following rental properties (leases, tenants, charge advances and their yearly settlement): a separate application.
 - Computing a loan's capital and interest from its terms: done by [loans](wealth.md#loan).
 - Loan accounts: a part that is a transfer, to follow the capital left to repay.
-- Import rules that create splits.
 - Remembered schedules.
 - Grouping existing entries into a split. The past stays as it is, or is grouped by hand, case by case, when asked. Coming months are planned again as splits.

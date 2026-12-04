@@ -1,5 +1,6 @@
 import {
   formatMoney,
+  money,
   normaliseHeader,
   parseAmount,
   ruleInputSchema,
@@ -13,6 +14,7 @@ import {
   Button,
   Checkbox,
   Group,
+  Modal,
   Pagination,
   Paper,
   Popover,
@@ -27,6 +29,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNameOf, useReference, useSubCategoryOptions, type Reference } from "../reference";
 import { QuickCreate, WithCreate, type Creatable } from "./QuickCreate";
+import { decimalInput } from "../journal";
+import { FixedParts, newFixedPart, type FixedPartDraft } from "./FixedParts";
 import { draftOf, RuleForm } from "./Rules";
 import {
   useApplyRules,
@@ -102,6 +106,13 @@ function Review({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const options = useSubCategoryOptions(reference);
   const nameOf = useNameOf(reference.defaultLanguage);
+  // A split counts in the totals: none of its parts is a transfer.
+  const transferNatures = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
+  const partOptions = useSubCategoryOptions(
+    reference,
+    undefined,
+    reference.categories.filter((c) => !transferNatures.has(c.natureId)).map((c) => c.id),
+  );
   // A transfer made from a line: the other accounts in its currency, and the sub-category to use.
   const transfers = {
     accounts: reference.accounts
@@ -144,9 +155,7 @@ function Review({
   const saveLine = (line: BatchLine, change: Omit<Change, "id">) =>
     review.mutate([{ id: line.id, ...change }], {
       onSuccess: () => {
-        // Not for a transfer: a rule cannot make one.
-        const filed = change.subCategoryId && !change.transferAccountId;
-        if (filed && !line.ruleId && (line.counterparty || line.label)) {
+        if (change.subCategoryId && !line.ruleId && (line.counterparty || line.label)) {
           setSuggested(line.id);
         }
       },
@@ -316,6 +325,7 @@ function Review({
                 headers={batch.headers}
                 currency={batch.currency}
                 options={options}
+                partOptions={partOptions}
                 transfers={transfers}
                 forecasts={batch.forecasts}
                 rule={ruleOf(line)}
@@ -355,6 +365,8 @@ function Review({
             text: ruleFor.counterparty || ruleFor.label,
             subCategoryId: ruleFor.subCategoryId,
             description: ruleFor.description,
+            transferAccountId: ruleFor.transferAccountId,
+            parts: ruleFor.parts,
           })}
           sample={{
             currency: batch.currency,
@@ -439,6 +451,7 @@ function Line({
   headers,
   currency,
   options,
+  partOptions,
   transfers,
   forecasts,
   rule,
@@ -452,6 +465,7 @@ function Line({
   headers: readonly string[];
   currency: string;
   options: ReturnType<typeof useSubCategoryOptions>;
+  partOptions: ReturnType<typeof useSubCategoryOptions>;
   transfers: Transfers;
   forecasts: MatchedEntry[];
   rule: Rule | undefined;
@@ -505,6 +519,7 @@ function Line({
           line={line}
           currency={currency}
           options={options}
+          partOptions={partOptions}
           transfers={transfers}
           forecasts={forecasts}
           rule={rule}
@@ -541,6 +556,7 @@ function Decision({
   line,
   currency,
   options,
+  partOptions,
   transfers,
   forecasts,
   rule,
@@ -551,6 +567,7 @@ function Decision({
   line: BatchLine;
   currency: string;
   options: ReturnType<typeof useSubCategoryOptions>;
+  partOptions: ReturnType<typeof useSubCategoryOptions>;
   transfers: Transfers;
   forecasts: MatchedEntry[];
   rule: Rule | undefined;
@@ -559,6 +576,7 @@ function Decision({
   onChange: (change: Omit<Change, "id">) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [splitting, setSplitting] = useState(false);
   const money = (amount: string) => formatMoney(parseAmount(amount, currency), i18n.language);
   /** Said after an entry whose amount the line would change. */
   const planned = (entry: MatchedEntry) =>
@@ -719,12 +737,152 @@ function Decision({
           }}
         />
       )}
+      {line.parts && line.subCategoryId && (
+        <Text size="xs">
+          {`⑂ ${[
+            ...line.parts.map((p) => `${subName.get(p.subCategoryId) ?? ""} ${money(p.amount)}`),
+            t("statements.review.remainderOf", {
+              name: subName.get(line.subCategoryId) ?? "",
+              amount: formatMoney(
+                {
+                  ...parseAmount(line.amount, currency),
+                  minor: line.parts.reduce(
+                    (rest, p) => rest - parseAmount(p.amount, currency).minor,
+                    parseAmount(line.amount, currency).minor,
+                  ),
+                },
+                i18n.language,
+              ),
+            }),
+          ].join(" ; ")}`}
+        </Text>
+      )}
       {line.subCategoryId && (
-        <Button variant="subtle" size="compact-xs" justify="flex-start" onClick={onCreateRule}>
-          {t("statements.review.createRule")}
-        </Button>
+        <Group gap={0}>
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            justify="flex-start"
+            onClick={() => setSplitting(true)}
+          >
+            {line.parts ? t("split.edit") : t("split.action")}
+          </Button>
+          <Button variant="subtle" size="compact-xs" justify="flex-start" onClick={onCreateRule}>
+            {t("statements.review.createRule")}
+          </Button>
+        </Group>
+      )}
+      {splitting && (
+        <SplitLine
+          line={line}
+          currency={currency}
+          options={partOptions}
+          onClose={() => setSplitting(false)}
+          onChange={onChange}
+        />
       )}
     </Stack>
+  );
+}
+
+/** The split a line is to become: fixed parts, the line's sub-category taking the rest. */
+function SplitLine({
+  line,
+  currency,
+  options,
+  onClose,
+  onChange,
+}: {
+  line: BatchLine;
+  currency: string;
+  options: ReturnType<typeof useSubCategoryOptions>;
+  onClose: () => void;
+  onChange: (change: Omit<Change, "id">) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [subCategoryId, setSubCategoryId] = useState(line.subCategoryId);
+  const [parts, setParts] = useState<FixedPartDraft[]>(
+    line.parts?.map((p) => ({ ...p })) ?? [newFixedPart()],
+  );
+  const subName = new Map(
+    options.flatMap((group) =>
+      "items" in group ? group.items.map((o) => [o.value, o.label] as const) : [],
+    ),
+  );
+  // The parts as the API takes them, or undefined while one is incomplete.
+  let rest = parseAmount(line.amount, currency).minor;
+  let body: { subCategoryId: string; description: string; amount: string }[] | undefined = [];
+  for (const part of parts) {
+    try {
+      const amount = parseAmount(decimalInput(part.amount), currency);
+      rest -= amount.minor;
+      if (!part.subCategoryId) throw new RangeError("No sub-category");
+      body?.push({
+        subCategoryId: part.subCategoryId,
+        description: part.description,
+        amount: decimalInput(part.amount),
+      });
+    } catch {
+      body = undefined;
+    }
+  }
+  const ready = body !== undefined && subCategoryId !== null && subName.has(subCategoryId);
+  return (
+    <Modal opened onClose={onClose} title={line.parts ? t("split.edit") : t("split.new")} size="lg">
+      <Stack>
+        <Text size="sm">
+          {t("split.movement", {
+            total: formatMoney(parseAmount(line.amount, currency), i18n.language),
+          })}
+        </Text>
+        <Select
+          label={t("statements.review.remainder")}
+          searchable
+          data={options}
+          value={subCategoryId}
+          onChange={setSubCategoryId}
+        />
+        <FixedParts
+          parts={parts}
+          onChange={setParts}
+          options={options}
+          remainder={subCategoryId ? subName.get(subCategoryId) : undefined}
+          remainderAmount={
+            body === undefined ? undefined : formatMoney(money(rest, currency), i18n.language)
+          }
+        />
+        <Group justify="space-between">
+          {line.parts ? (
+            <Button
+              variant="subtle"
+              color="red"
+              onClick={() => {
+                onChange({ parts: null });
+                onClose();
+              }}
+            >
+              {t("statements.review.unsplit")}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Group gap="xs">
+            <Button variant="default" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={!ready}
+              onClick={() => {
+                onChange({ subCategoryId, parts: body });
+                onClose();
+              }}
+            >
+              {t("common.save")}
+            </Button>
+          </Group>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
 

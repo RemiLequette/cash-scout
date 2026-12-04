@@ -269,11 +269,14 @@
       "makeTransfer": "Transfert avec le compte…",
       "transferTo": "Transfert vers {account} (l'autre côté sera à rapprocher)",
       "transferFrom": "Transfert depuis {account} (l'autre côté sera à rapprocher)",
+      "remainder": "Sous-catégorie du solde",
+      "remainderOf": "{name} {amount} (solde)",
+      "unsplit": "Retirer la ventilation",
       "cells": "Toutes les colonnes de la ligne"
     },
     "rules": {
       "title": "Règles",
-      "intro": "Une règle propose une sous-catégorie, une description ou d'ignorer les lignes d'un relevé qui répondent à ses conditions. Un relevé essaie d'abord les règles de son format, puis les règles communes, chaque groupe dans son ordre : la première qui convient l'emporte. Ce ne sont que des propositions, à accepter dans la revue.",
+      "intro": "Une règle propose une sous-catégorie (avec un transfert ou une ventilation), une description ou d'ignorer les lignes d'un relevé qui répondent à ses conditions. Un relevé essaie d'abord les règles de son format, puis les règles communes, chaque groupe dans son ordre : la première qui convient l'emporte. Ce ne sont que des propositions, à accepter dans la revue.",
       "new": "Nouvelle règle",
       "form": "Règle",
       "name": "Nom",
@@ -301,7 +304,10 @@
       "commonRules": "Règles communes",
       "column": "La colonne",
       "columnText": "contient",
-      "columnContains": "{column} contient « {text} »"
+      "columnContains": "{column} contient « {text} »",
+      "transferAccount": "Transfert avec le compte",
+      "transferWith": "transfert avec {account}",
+      "split": "Ventiler : des parts fixes, le solde dans cette sous-catégorie"
     },
     "formats": {
       "title": "Formats d'import",

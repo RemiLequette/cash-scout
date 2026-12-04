@@ -70,6 +70,8 @@ export interface BatchLine {
   ruleId: string | null;
   /** For a transfer to create: the other account. */
   transferAccountId: string | null;
+  /** The fixed parts of the split to create; the line's sub-category is the remainder's. */
+  parts: FixedPart[] | null;
   /** The entry of the journal the line is, chosen or created. */
   entry: MatchedEntry | null;
   /** The entries the line may be, the proposal first; only for a line to review. */
@@ -104,6 +106,13 @@ export interface BatchDetail {
     /** The account has no entry yet: setting it is the expected thing. */
     suggested: boolean;
   } | null;
+}
+
+/** A fixed part of a split, its amount signed, as decimal text. */
+export interface FixedPart {
+  subCategoryId: string;
+  description: string;
+  amount: string;
 }
 
 /** An import format of the book, as the API gives it. */
@@ -309,6 +318,10 @@ export interface Rule {
   subCategoryId: string | null;
   description: string | null;
   ignore: boolean;
+  /** With a sub-category of a transfer nature: the other account of the transfer. */
+  transferAccountId: string | null;
+  /** The fixed parts of a split; the sub-category is then the remainder's. */
+  parts: FixedPart[] | null;
 }
 
 const rulesKey = (bookId: string) => ["books", bookId, "statements", "rules"];

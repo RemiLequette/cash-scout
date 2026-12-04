@@ -33,6 +33,8 @@ import {
   type ImportFormat,
   type Rule,
 } from "../statements";
+import { decimalInput } from "../journal";
+import { FixedParts, newFixedPart, type FixedPartDraft } from "./FixedParts";
 import { QuickCreate, WithCreate } from "./QuickCreate";
 import { DataTable } from "../table";
 
@@ -64,6 +66,11 @@ interface Draft {
   subCategoryId: string | null;
   description: string;
   ignore: boolean;
+  /** For a sub-category of a transfer nature. */
+  transferAccountId: string | null;
+  /** Otherwise, the fixed parts of a split, the sub-category being the remainder's. */
+  splitting: boolean;
+  parts: FixedPartDraft[];
 }
 
 const blank: Draft = {
@@ -78,6 +85,9 @@ const blank: Draft = {
   subCategoryId: null,
   description: "",
   ignore: false,
+  transferAccountId: null,
+  splitting: false,
+  parts: [newFixedPart()],
 };
 
 export function draftOf(rule: Partial<Rule>): Draft {
@@ -93,10 +103,14 @@ export function draftOf(rule: Partial<Rule>): Draft {
     subCategoryId: rule.subCategoryId ?? null,
     description: rule.description ?? "",
     ignore: rule.ignore ?? false,
+    transferAccountId: rule.transferAccountId ?? null,
+    splitting: (rule.parts?.length ?? 0) > 0,
+    parts: rule.parts?.length ? rule.parts.map((p) => ({ ...p })) : [newFixedPart()],
   };
 }
 
-const input = (draft: Draft): RuleInput => ({
+/** The request body; `transfer` says the sub-category is of a transfer nature. */
+const input = (draft: Draft, transfer: boolean): RuleInput => ({
   name: draft.name.trim() || draft.text.trim() || draft.columnText.trim(),
   formatId: draft.formatId,
   text: draft.text,
@@ -109,6 +123,15 @@ const input = (draft: Draft): RuleInput => ({
   subCategoryId: draft.ignore ? null : draft.subCategoryId,
   description: draft.description,
   ignore: draft.ignore,
+  transferAccountId: !draft.ignore && transfer ? draft.transferAccountId : null,
+  parts:
+    !draft.ignore && !transfer && draft.splitting
+      ? draft.parts.map((part) => ({
+          subCategoryId: part.subCategoryId ?? "",
+          description: part.description,
+          amount: decimalInput(part.amount),
+        }))
+      : null,
 });
 
 /** Creates or changes a rule; with a sample of statement lines, says how many it fits. */
@@ -166,7 +189,23 @@ function RuleFormBody({
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
 
   const options = useSubCategoryOptions(reference, initial.subCategoryId ?? undefined);
-  const parsed = ruleInputSchema.safeParse(input(draft));
+  const nameOf = useNameOf(reference.defaultLanguage);
+  const transferNatures = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
+  // A split counts in the totals: none of its parts is a transfer.
+  const partOptions = useSubCategoryOptions(
+    reference,
+    undefined,
+    reference.categories.filter((c) => !transferNatures.has(c.natureId)).map((c) => c.id),
+  );
+  const chosenSub = reference.subCategories.find((s) => s.id === draft.subCategoryId);
+  const transfer = transferNatures.has(
+    reference.categories.find((c) => c.id === chosenSub?.categoryId)?.natureId ?? "",
+  );
+  const accounts = reference.accounts
+    .filter((a) => !a.archived || a.id === initial.transferAccountId)
+    .map((a) => ({ value: a.id, label: nameOf(a.names) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const parsed = ruleInputSchema.safeParse(input(draft, transfer));
   const format = formats.find((f) => f.id === draft.formatId);
   // A rule of another format never sees these lines.
   const touched =
@@ -277,6 +316,31 @@ function RuleFormBody({
             />
           </WithCreate>
         )}
+        {!draft.ignore && transfer && (
+          <Select
+            label={t("statements.rules.transferAccount")}
+            searchable
+            clearable
+            data={accounts}
+            value={draft.transferAccountId}
+            onChange={(value) => set({ transferAccountId: value })}
+          />
+        )}
+        {!draft.ignore && draft.subCategoryId && !transfer && (
+          <Checkbox
+            label={t("statements.rules.split")}
+            checked={draft.splitting}
+            onChange={(e) => set({ splitting: e.currentTarget.checked })}
+          />
+        )}
+        {!draft.ignore && draft.subCategoryId && !transfer && draft.splitting && (
+          <FixedParts
+            parts={draft.parts}
+            onChange={(parts) => set({ parts })}
+            options={partOptions}
+            remainder={chosenSub && nameOf(chosenSub.names)}
+          />
+        )}
         <TextInput
           label={t("statements.review.description")}
           maxLength={500}
@@ -303,7 +367,7 @@ function RuleFormBody({
             loading={save.isPending}
             onClick={() =>
               save.mutate(
-                { id: ruleId, rule: input(draft) },
+                { id: ruleId, rule: input(draft, transfer) },
                 {
                   onSuccess: () => {
                     onSaved?.();
@@ -450,6 +514,8 @@ export function RulesPanel({ bookId }: { bookId: string }) {
   ].filter((group) => group.rules.length > 0);
   const subName = (id: string) =>
     nameOf(reference.data?.subCategories.find((s) => s.id === id)?.names ?? {});
+  const accountName = (id: string) =>
+    nameOf(reference.data?.accounts.find((a) => a.id === id)?.names ?? {});
 
   const conditions = (rule: Rule) =>
     [
@@ -466,6 +532,10 @@ export function RulesPanel({ bookId }: { bookId: string }) {
     [
       rule.ignore && t("statements.rules.ignoreLine"),
       rule.subCategoryId && subName(rule.subCategoryId),
+      rule.transferAccountId &&
+        t("statements.rules.transferWith", { account: accountName(rule.transferAccountId) }),
+      rule.parts &&
+        `⑂ ${rule.parts.map((p) => `${subName(p.subCategoryId)} ${p.amount}`).join(" ; ")}`,
       rule.description && `« ${rule.description} »`,
     ]
       .filter(Boolean)
