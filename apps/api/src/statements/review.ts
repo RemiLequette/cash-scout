@@ -8,6 +8,7 @@ import {
   matchLines,
   money,
   openingFromBalance,
+  parseAmount,
   resolveRate,
   rulesForFormat,
   shiftToKeep,
@@ -15,7 +16,21 @@ import {
   type ImportRequest,
   type LineChange,
 } from "@cash-scout/domain";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { Tx } from "../db/client.js";
 import {
@@ -23,9 +38,12 @@ import {
   category,
   importBatch,
   importLine,
+  importLinePart,
   importRule,
+  importRulePart,
   journalEntry,
   nature,
+  split,
   subCategory,
   transfer,
 } from "../db/schema.js";
@@ -73,6 +91,44 @@ export function linesOf(tx: Tx, batchId: string) {
     .orderBy(desc(importLine.date), asc(importLine.row));
 }
 type Line = Awaited<ReturnType<typeof linesOf>>[number];
+
+/** A fixed part of the split a line is to create. */
+export interface LinePart {
+  subCategoryId: string;
+  description: string;
+  /** Signed, in minor units of the account currency. */
+  amount: bigint;
+}
+
+/** The fixed parts of the splits the lines are to create, by line, in their order. */
+export async function partsOf(tx: Tx, lineIds: readonly string[]) {
+  const parts = new Map<string, LinePart[]>();
+  if (lineIds.length === 0) return parts;
+  const rows = await tx
+    .select({
+      lineId: importLinePart.lineId,
+      subCategoryId: importLinePart.subCategoryId,
+      description: importLinePart.description,
+      amount: importLinePart.amount,
+    })
+    .from(importLinePart)
+    .where(inArray(importLinePart.lineId, [...lineIds]))
+    .orderBy(asc(importLinePart.position));
+  for (const { lineId, ...part } of rows) {
+    parts.set(lineId, [...(parts.get(lineId) ?? []), part]);
+  }
+  return parts;
+}
+
+/** Makes the fixed parts of a line the given ones; none leaves an ordinary entry. */
+async function writeLineParts(tx: Tx, bookId: string, lineId: string, parts: readonly LinePart[]) {
+  await tx.delete(importLinePart).where(eq(importLinePart.lineId, lineId));
+  if (parts.length > 0) {
+    await tx
+      .insert(importLinePart)
+      .values(parts.map((part, index) => ({ ...part, bookId, lineId, position: index + 1 })));
+  }
+}
 
 const entryColumns = {
   id: journalEntry.id,
@@ -247,8 +303,36 @@ async function usableTransferAccounts(
   return new Set(rows.map((r) => r.id));
 }
 
+/**
+ * Takes back what rules proposed to lines not yet accepted: `ofRules` says which
+ * lines, by their rule. Returns the lines it changed.
+ */
+export async function clearProposals(tx: Tx, bookId: string, ofRules: SQL) {
+  const lines = await tx
+    .update(importLine)
+    .set({ ruleId: null, subCategoryId: null, description: null, transferAccountId: null })
+    .where(
+      and(
+        eq(importLine.bookId, bookId),
+        eq(importLine.status, "review"),
+        isNull(importLine.entryId),
+        ofRules,
+      ),
+    )
+    .returning({ id: importLine.id });
+  if (lines.length > 0) {
+    await tx.delete(importLinePart).where(
+      inArray(
+        importLinePart.lineId,
+        lines.map((l) => l.id),
+      ),
+    );
+  }
+  return lines.map((l) => l.id);
+}
+
 /** The sub-categories whose category has a transfer nature. */
-async function transferSubCategories(tx: Tx, bookId: string) {
+export async function transferSubCategories(tx: Tx, bookId: string) {
   const rows = await tx
     .select({ id: subCategory.id })
     .from(subCategory)
@@ -308,11 +392,16 @@ export async function applyChanges(
 
   const transferAccounts = await usableTransferAccounts(tx, bookId, batch);
   const transferSubs = await transferSubCategories(tx, bookId);
+  const currentParts = await partsOf(
+    tx,
+    changes.map((c) => c.id),
+  );
 
   for (const change of changes) {
     const line = lines.get(change.id);
     if (!line) throw bad("Unknown line");
-    const next = checked(() => decide(line, change));
+    const had = currentParts.get(line.id) ?? [];
+    const { split, ...next } = checked(() => decide({ ...line, split: had.length > 0 }, change));
     if (next.transferAccountId) {
       if (!transferAccounts.has(next.transferAccountId)) {
         throw bad("A transfer goes to another account of the book, in the same currency");
@@ -320,6 +409,30 @@ export async function applyChanges(
       if (!next.subCategoryId || !transferSubs.has(next.subCategoryId)) {
         throw bad("A transfer needs a sub-category of a transfer category");
       }
+    }
+    let parts = split ? had : [];
+    if (split && change.parts) {
+      parts = change.parts.map((part) => ({
+        subCategoryId: part.subCategoryId,
+        description: part.description,
+        amount: checked(() => parseAmount(part.amount, batch.account.currency)).minor,
+      }));
+      const used = new Set(had.map((p) => p.subCategoryId));
+      const unknown = [...new Set(parts.map((p) => p.subCategoryId))].filter((id) => !used.has(id));
+      if (unknown.length > 0) {
+        const found = await tx
+          .select({ id: subCategory.id, archivedAt: subCategory.archivedAt })
+          .from(subCategory)
+          .where(and(eq(subCategory.bookId, bookId), inArray(subCategory.id, unknown)));
+        if (found.length !== unknown.length) throw bad("Unknown sub-category");
+        if (found.some((s) => s.archivedAt)) throw bad("The sub-category is archived");
+      }
+    }
+    if (
+      split &&
+      [next.subCategoryId!, ...parts.map((p) => p.subCategoryId)].some((id) => transferSubs.has(id))
+    ) {
+      throw bad("A split cannot use a sub-category of a transfer category");
     }
     if (change.entryId) {
       const found = entries.get(change.entryId);
@@ -345,6 +458,9 @@ export async function applyChanges(
     // What the user changes by hand is no longer a rule's proposal; accepting one is not a change.
     const touched =
       (change.subCategoryId !== undefined && change.subCategoryId !== line.subCategoryId) ||
+      (change.transferAccountId !== undefined &&
+        change.transferAccountId !== line.transferAccountId) ||
+      change.parts !== undefined ||
       description !== line.description;
     const ruleId = touched ? null : line.ruleId;
     Object.assign(line, next, { description, ruleId });
@@ -352,6 +468,9 @@ export async function applyChanges(
       .update(importLine)
       .set({ ...next, description, ruleId })
       .where(eq(importLine.id, line.id));
+    if (parts !== had && (parts.length > 0 || had.length > 0)) {
+      await writeLineParts(tx, bookId, line.id, parts);
+    }
   }
 }
 
@@ -465,6 +584,10 @@ export async function importBatchLines(
 
   let created = 0;
   let matched = 0;
+  const splits = await partsOf(
+    tx,
+    pending.map((l) => l.id),
+  );
   for (const line of pending) {
     let entryId = line.entryId;
     let previous: {
@@ -576,6 +699,31 @@ export async function importBatchLines(
           reconciled: false,
         });
       }
+      // A split: the fixed parts as chosen, the remainder takes what they leave of the bank amount.
+      const parts = splits.get(line.id) ?? [];
+      let splitId: string | null = null;
+      let amount = line.amount;
+      if (parts.length > 0) {
+        const [header] = await tx.insert(split).values({ bookId }).returning({ id: split.id });
+        splitId = header!.id;
+        for (const part of parts) {
+          await tx.insert(journalEntry).values({
+            bookId,
+            date: line.date,
+            accountId: batch.accountId,
+            subCategoryId: part.subCategoryId,
+            description: (part.description || description).slice(0, 500),
+            amount: part.amount,
+            plannedAmount: 0n,
+            exchangeRate: rate,
+            bookAmount: inBook(part.amount),
+            reconciled: true,
+            importBatchId: batch.id,
+            splitId,
+          });
+          amount -= part.amount;
+        }
+      }
       const [entry] = await tx
         .insert(journalEntry)
         .values({
@@ -584,12 +732,13 @@ export async function importBatchLines(
           accountId: batch.accountId,
           subCategoryId: line.subCategoryId,
           description: description.slice(0, 500),
-          amount: line.amount,
+          amount,
           plannedAmount: 0n,
           exchangeRate: rate,
-          bookAmount: inBook(line.amount),
+          bookAmount: inBook(amount),
           reconciled: true,
           importBatchId: batch.id,
+          ...(splitId ? { splitId, splitRemainder: true } : {}),
           ...(transferId
             ? {
                 transferId,
@@ -637,9 +786,39 @@ export async function undoImport(tx: Tx, bookId: string, batchId: string) {
     } else if (line.previousReconciled === null) {
       // Created by the import: only while it still is what the import wrote.
       const [side] = await tx
-        .select({ transferId: journalEntry.transferId })
+        .select({ transferId: journalEntry.transferId, splitId: journalEntry.splitId })
         .from(journalEntry)
         .where(and(eq(journalEntry.id, line.entryId), eq(journalEntry.bookId, bookId)));
+      if (side?.splitId) {
+        // A split goes whole, while its parts are all the import's and still make the line's amount.
+        const parts = (await splitParts(tx, bookId, [side.splitId])).get(side.splitId) ?? [];
+        const [foreign] = await tx
+          .select({ id: journalEntry.id })
+          .from(journalEntry)
+          .where(
+            and(
+              eq(journalEntry.splitId, side.splitId),
+              or(isNull(journalEntry.importBatchId), ne(journalEntry.importBatchId, batch.id)),
+            ),
+          );
+        const gone = foreign === undefined && total(parts) === line.amount;
+        if (gone) {
+          await tx.delete(split).where(eq(split.id, side.splitId));
+          removed++;
+        } else skipped++;
+        await tx
+          .update(importLine)
+          .set({
+            status: "validated",
+            previousDate: null,
+            previousReconciled: null,
+            previousAmount: null,
+            previousMonthShifted: null,
+            ...(gone ? { entryId: null } : {}),
+          })
+          .where(eq(importLine.id, line.id));
+        continue;
+      }
       if (side?.transferId) {
         // A transfer goes with its other side, unless the other statement reconciled it.
         const [other] = await tx
@@ -765,6 +944,7 @@ export async function undoImport(tx: Tx, bookId: string, batchId: string) {
  */
 export async function applyRules(tx: Tx, bookId: string, batchId: string) {
   const batch = await batchOf(tx, bookId, batchId);
+  const { currency } = batch.account;
   const archived = new Set(
     (
       await tx
@@ -773,6 +953,33 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
         .where(and(eq(subCategory.bookId, bookId), isNotNull(subCategory.archivedAt)))
     ).map((s) => s.id),
   );
+  const transferAccounts = await usableTransferAccounts(tx, bookId, batch);
+  const ruleParts = new Map<string, LinePart[] | null>();
+  for (const part of await tx
+    .select()
+    .from(importRulePart)
+    .where(eq(importRulePart.bookId, bookId))
+    .orderBy(asc(importRulePart.position))) {
+    const known = ruleParts.get(part.ruleId);
+    if (known === null) continue;
+    let amount: bigint;
+    try {
+      amount = parseAmount(part.amount, currency).minor;
+    } catch {
+      // More decimals than the account's currency has: the rule does not fit its lines.
+      ruleParts.set(part.ruleId, null);
+      continue;
+    }
+    if (archived.has(part.subCategoryId)) {
+      ruleParts.set(part.ruleId, null);
+      continue;
+    }
+    ruleParts.set(part.ruleId, [
+      ...(known ?? []),
+      { subCategoryId: part.subCategoryId, description: part.description, amount },
+    ]);
+  }
+  // A rule is left out when what it proposes cannot be done in this batch.
   const rules = rulesForFormat(
     await tx
       .select()
@@ -780,50 +987,58 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
       .where(eq(importRule.bookId, bookId))
       .orderBy(asc(importRule.position), asc(importRule.createdAt)),
     batch.formatId,
-  ).filter((rule) => !(rule.subCategoryId && archived.has(rule.subCategoryId)));
+  ).filter(
+    (rule) =>
+      !(rule.subCategoryId && archived.has(rule.subCategoryId)) &&
+      !(rule.transferAccountId && !transferAccounts.has(rule.transferAccountId)) &&
+      ruleParts.get(rule.id) !== null,
+  );
   const headers = batch.headers ?? [];
 
-  const same = (a: string | null, b: string | null) => a === b;
-  const hits = new Map<string, string[]>();
-  const cleared: string[] = [];
-  for (const line of await linesOf(tx, batchId)) {
-    if (line.status !== "review" || line.entryId) continue;
-    if (!line.ruleId && (line.subCategoryId || line.description)) continue;
-    const rule = firstRule(rules, {
-      currency: batch.account.currency,
-      amount: line.amount,
-      cells: line.raw,
-      headers,
-    });
-    if (!rule) {
-      if (line.ruleId) cleared.push(line.id);
-    } else if (
-      rule.id !== line.ruleId ||
-      !same(rule.subCategoryId, line.subCategoryId) ||
-      !same(rule.description, line.description)
-    ) {
-      hits.set(rule.id, [...(hits.get(rule.id) ?? []), line.id]);
-    }
-  }
+  const lines = (await linesOf(tx, batchId)).filter(
+    (line) =>
+      line.status === "review" &&
+      !line.entryId &&
+      (line.ruleId || (!line.subCategoryId && !line.description)),
+  );
+  const current = await partsOf(
+    tx,
+    lines.map((l) => l.id),
+  );
+  const key = (parts: readonly LinePart[] | undefined) =>
+    JSON.stringify((parts ?? []).map((p) => [p.subCategoryId, p.description, String(p.amount)]));
+
   let changed = 0;
-  for (const [ruleId, ids] of hits) {
-    const rule = rules.find((r) => r.id === ruleId)!;
+  for (const line of lines) {
+    const rule = firstRule(rules, { currency, amount: line.amount, cells: line.raw, headers });
+    if (!rule) {
+      if (line.ruleId) {
+        await clearProposals(tx, bookId, eq(importLine.id, line.id));
+        changed++;
+      }
+      continue;
+    }
+    const parts = ruleParts.get(rule.id) ?? [];
+    if (
+      rule.id === line.ruleId &&
+      rule.subCategoryId === line.subCategoryId &&
+      rule.description === line.description &&
+      rule.transferAccountId === line.transferAccountId &&
+      key(parts) === key(current.get(line.id))
+    ) {
+      continue;
+    }
     await tx
       .update(importLine)
       .set({
-        ruleId,
+        ruleId: rule.id,
         subCategoryId: rule.subCategoryId,
         description: rule.description,
+        transferAccountId: rule.transferAccountId,
       })
-      .where(inArray(importLine.id, ids));
-    changed += ids.length;
-  }
-  if (cleared.length > 0) {
-    await tx
-      .update(importLine)
-      .set({ ruleId: null, subCategoryId: null, description: null })
-      .where(inArray(importLine.id, cleared));
-    changed += cleared.length;
+      .where(eq(importLine.id, line.id));
+    await writeLineParts(tx, bookId, line.id, parts);
+    changed++;
   }
   return changed;
 }

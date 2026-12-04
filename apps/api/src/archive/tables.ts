@@ -20,7 +20,9 @@ import {
   importBatch,
   importFormat,
   importLine,
+  importLinePart,
   importRule,
+  importRulePart,
   journalEntry,
   loan,
   loanEvent,
@@ -85,7 +87,15 @@ export const ARCHIVED: readonly ArchivedTable[] = [
       loanId: loan,
     },
   },
-  { table: importRule, references: { subCategoryId: subCategory, formatId: importFormat } },
+  {
+    table: importRule,
+    references: {
+      subCategoryId: subCategory,
+      formatId: importFormat,
+      transferAccountId: bookAccount,
+    },
+  },
+  { table: importRulePart, references: { ruleId: importRule, subCategoryId: subCategory } },
   {
     table: importLine,
     references: {
@@ -96,6 +106,7 @@ export const ARCHIVED: readonly ArchivedTable[] = [
       entryId: journalEntry,
     },
   },
+  { table: importLinePart, references: { lineId: importLine, subCategoryId: subCategory } },
   { table: categoryBudget, references: { categoryId: category, accountId: bookAccount } },
   { table: budgetSettlement, references: { categoryId: category } },
 ];

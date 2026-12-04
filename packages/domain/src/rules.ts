@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseAmount } from "./money.js";
+import { fixedPartsSchema } from "./review.js";
 import { normaliseHeader } from "./statement.js";
 
 /**
@@ -59,6 +60,16 @@ export const ruleInputSchema = z
     description: optionalText(500),
     /** The line is proposed to be ignored. */
     ignore: z.boolean().default(false),
+    /** With a sub-category of a transfer nature: the other account of the transfer. */
+    transferAccountId: z
+      .uuid()
+      .nullish()
+      .transform((value) => value ?? null),
+    /**
+     * The fixed parts of a split; the sub-category and description are then the
+     * remainder's, which takes what the parts leave of the bank amount.
+     */
+    parts: fixedPartsSchema.nullish().transform((value) => value ?? null),
   })
   .refine(
     (r) =>
@@ -85,6 +96,18 @@ export const ruleInputSchema = z
     message: "A rule that ignores a line has no sub-category",
     path: ["ignore"],
   })
+  .refine((r) => r.transferAccountId === null || r.subCategoryId !== null, {
+    message: "A transfer needs a sub-category of a transfer category",
+    path: ["subCategoryId"],
+  })
+  .refine((r) => r.parts === null || r.subCategoryId !== null, {
+    message: "A split needs the sub-category of its remainder",
+    path: ["subCategoryId"],
+  })
+  .refine((r) => r.parts === null || r.transferAccountId === null, {
+    message: "A split is not a transfer",
+    path: ["parts"],
+  })
   .refine(
     (r) =>
       r.minAmount === null || r.maxAmount === null || Number(r.minAmount) <= Number(r.maxAmount),
@@ -106,8 +129,14 @@ export interface RuleTarget {
   headers: readonly string[];
 }
 
+/** What a rule tests of a line. */
+export type RuleConditions = Pick<
+  RuleFields,
+  "text" | "column" | "columnText" | "direction" | "minAmount" | "maxAmount"
+>;
+
 /** Does the line fit all the conditions of the rule? */
-export function ruleMatches(rule: RuleFields, line: RuleTarget): boolean {
+export function ruleMatches(rule: RuleConditions, line: RuleTarget): boolean {
   if (rule.direction === "in" && line.amount <= 0n) return false;
   if (rule.direction === "out" && line.amount >= 0n) return false;
   const size = line.amount < 0n ? -line.amount : line.amount;
@@ -148,7 +177,7 @@ export function rulesForFormat<T extends { formatId: string | null }>(
 }
 
 /** The first rule, in the order given, that fits the line. */
-export function firstRule<T extends RuleFields>(
+export function firstRule<T extends RuleConditions>(
   rules: readonly T[],
   line: RuleTarget,
 ): T | undefined {

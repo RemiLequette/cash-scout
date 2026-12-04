@@ -1,11 +1,12 @@
 import { zValidator } from "@hono/zod-validator";
 import { importFormatInputSchema } from "@cash-scout/domain";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { withUser, type Db, type Tx } from "../db/client.js";
 import { importFormat, importLine, importRule } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
+import { clearProposals } from "../statements/review.js";
 import { idOf, requireRole } from "./access.js";
 
 const columns = {
@@ -109,23 +110,17 @@ export function statementFormatRoutes(db: Db) {
       await withUser(db, me, async (tx) => {
         await requireRole(tx, bookId, me, "editor");
         // Its rules go with it, and the proposals they made to lines not yet accepted.
-        await tx
-          .update(importLine)
-          .set({ ruleId: null, subCategoryId: null, description: null })
-          .where(
-            and(
-              eq(importLine.bookId, bookId),
-              eq(importLine.status, "review"),
-              isNull(importLine.entryId),
-              inArray(
-                importLine.ruleId,
-                tx
-                  .select({ id: importRule.id })
-                  .from(importRule)
-                  .where(and(eq(importRule.bookId, bookId), eq(importRule.formatId, id))),
-              ),
-            ),
-          );
+        await clearProposals(
+          tx,
+          bookId,
+          inArray(
+            importLine.ruleId,
+            tx
+              .select({ id: importRule.id })
+              .from(importRule)
+              .where(and(eq(importRule.bookId, bookId), eq(importRule.formatId, id))),
+          ),
+        );
         const gone = await tx
           .delete(importFormat)
           .where(and(eq(importFormat.id, id), eq(importFormat.bookId, bookId)))

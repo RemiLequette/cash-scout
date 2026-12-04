@@ -27,6 +27,7 @@ import {
   importBatchLines,
   linesOf,
   openingOf,
+  partsOf,
   proposals,
   undoImport,
   type CandidateEntry,
@@ -273,6 +274,10 @@ export function statementRoutes(db: Db) {
           return {
             batch,
             lines,
+            parts: await partsOf(
+              tx,
+              lines.map((l) => l.id),
+            ),
             duplicates: new Set([...seen].map((r) => r.id)),
             ...(await proposals(tx, bookId, batch.accountId, lines)),
             opening: await openingOf(tx, batch.accountId, lines),
@@ -324,6 +329,13 @@ export function statementRoutes(db: Db) {
             description: l.description,
             ruleId: l.ruleId,
             transferAccountId: l.transferAccountId,
+            // The fixed parts of the split to create; the line's sub-category is the remainder's.
+            parts:
+              result.parts.get(l.id)?.map((part) => ({
+                subCategoryId: part.subCategoryId,
+                description: part.description,
+                amount: text(part.amount),
+              })) ?? null,
             entry: l.entryId && entries.has(l.entryId) ? entryOf(l.entryId) : null,
             candidates: (matches.get(l.id) ?? []).map(entryOf),
             duplicate: result.duplicates.has(l.id),

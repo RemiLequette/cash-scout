@@ -5,14 +5,15 @@ import {
   ruleOrderSchema,
   type RuleFields,
 } from "@cash-scout/domain";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { withUser, type Db, type Tx } from "../db/client.js";
-import { importFormat, importLine, importRule } from "../db/schema.js";
+import { bookAccount, importFormat, importLine, importRule, importRulePart } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { idOf, requireRole } from "./access.js";
-import { subCategoryOf, usable } from "./journal.js";
+import { clearProposals, transferSubCategories } from "../statements/review.js";
+import { refuseTransferSubCategory, subCategoryOf, usable } from "./journal.js";
 
 const columns = {
   id: importRule.id,
@@ -28,7 +29,60 @@ const columns = {
   subCategoryId: importRule.subCategoryId,
   description: importRule.description,
   ignore: importRule.ignore,
+  transferAccountId: importRule.transferAccountId,
 };
+
+/** The rules with the fixed parts of the splits they propose, null for none. */
+async function withParts<T extends { id: string }>(tx: Tx, bookId: string, rows: T[]) {
+  const parts =
+    rows.length === 0
+      ? []
+      : await tx
+          .select({
+            ruleId: importRulePart.ruleId,
+            subCategoryId: importRulePart.subCategoryId,
+            description: importRulePart.description,
+            amount: importRulePart.amount,
+          })
+          .from(importRulePart)
+          .where(
+            and(
+              eq(importRulePart.bookId, bookId),
+              inArray(
+                importRulePart.ruleId,
+                rows.map((r) => r.id),
+              ),
+            ),
+          )
+          .orderBy(asc(importRulePart.position));
+  return rows.map((row) => {
+    const own = parts
+      .filter((p) => p.ruleId === row.id)
+      .map((p) => ({
+        subCategoryId: p.subCategoryId,
+        description: p.description,
+        amount: p.amount,
+      }));
+    return { ...row, parts: own.length > 0 ? own : null };
+  });
+}
+
+/** Makes the fixed parts of a rule the given ones. */
+async function writeParts(tx: Tx, bookId: string, ruleId: string, rule: RuleFields) {
+  await tx.delete(importRulePart).where(eq(importRulePart.ruleId, ruleId));
+  if (rule.parts) {
+    await tx.insert(importRulePart).values(
+      rule.parts.map((part, index) => ({
+        bookId,
+        ruleId,
+        position: index + 1,
+        subCategoryId: part.subCategoryId,
+        description: part.description,
+        amount: part.amount.replace(/^\+/, ""),
+      })),
+    );
+  }
+}
 
 /**
  * The values to store: the sub-category must be of the book and usable, the
@@ -37,6 +91,27 @@ const columns = {
 async function values(tx: Tx, bookId: string, rule: RuleFields) {
   if (rule.subCategoryId) {
     await usable(subCategoryOf(tx, bookId, rule.subCategoryId), "sub-category");
+  }
+  if (rule.transferAccountId) {
+    await usable(
+      tx
+        .select({ archivedAt: bookAccount.archivedAt })
+        .from(bookAccount)
+        .where(and(eq(bookAccount.id, rule.transferAccountId), eq(bookAccount.bookId, bookId))),
+      "account",
+    );
+    if (!(await transferSubCategories(tx, bookId)).has(rule.subCategoryId!)) {
+      throw new HTTPException(400, {
+        message: "A transfer needs a sub-category of a transfer category",
+      });
+    }
+  }
+  if (rule.parts) {
+    await refuseTransferSubCategory(tx, bookId, rule.subCategoryId!);
+    for (const part of rule.parts) {
+      await usable(subCategoryOf(tx, bookId, part.subCategoryId), "sub-category");
+      await refuseTransferSubCategory(tx, bookId, part.subCategoryId);
+    }
   }
   if (rule.formatId) {
     const [format] = await tx
@@ -64,11 +139,15 @@ export function statementRuleRoutes(db: Db) {
         const bookId = idOf(c.req.param("bookId"));
         const rows = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
-          return tx
-            .select(columns)
-            .from(importRule)
-            .where(eq(importRule.bookId, bookId))
-            .orderBy(asc(importRule.position), asc(importRule.createdAt));
+          return withParts(
+            tx,
+            bookId,
+            await tx
+              .select(columns)
+              .from(importRule)
+              .where(eq(importRule.bookId, bookId))
+              .orderBy(asc(importRule.position), asc(importRule.createdAt)),
+          );
         });
         return c.json(rows);
       })
@@ -84,11 +163,14 @@ export function statementRuleRoutes(db: Db) {
             .select({ max: sql<number>`coalesce(max(${importRule.position}), 0)::int` })
             .from(importRule)
             .where(eq(importRule.bookId, bookId));
+          const { parts, ...fields } = rule;
+          void parts;
           const [row] = await tx
             .insert(importRule)
-            .values({ ...rule, bookId, position: last!.max + 1 })
+            .values({ ...fields, bookId, position: last!.max + 1 })
             .returning(columns);
-          return row!;
+          await writeParts(tx, bookId, row!.id, rule);
+          return (await withParts(tx, bookId, [row!]))[0]!;
         });
         return c.json(created, 201);
       })
@@ -129,13 +211,16 @@ export function statementRuleRoutes(db: Db) {
         const updated = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           await values(tx, bookId, rule);
+          const { parts, ...fields } = rule;
+          void parts;
           const [row] = await tx
             .update(importRule)
-            .set(rule)
+            .set(fields)
             .where(and(eq(importRule.id, id), eq(importRule.bookId, bookId)))
             .returning(columns);
           if (!row) throw new HTTPException(404, { message: "Rule not found" });
-          return row;
+          await writeParts(tx, bookId, id, rule);
+          return (await withParts(tx, bookId, [row]))[0]!;
         });
         return c.json(updated);
       })
@@ -147,17 +232,7 @@ export function statementRuleRoutes(db: Db) {
         await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           // The proposals it made to lines not yet accepted go with it.
-          await tx
-            .update(importLine)
-            .set({ ruleId: null, subCategoryId: null, description: null })
-            .where(
-              and(
-                eq(importLine.bookId, bookId),
-                eq(importLine.ruleId, id),
-                eq(importLine.status, "review"),
-                isNull(importLine.entryId),
-              ),
-            );
+          await clearProposals(tx, bookId, eq(importLine.ruleId, id));
           const gone = await tx
             .delete(importRule)
             .where(and(eq(importRule.id, id), eq(importRule.bookId, bookId)))

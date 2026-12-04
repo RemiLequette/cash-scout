@@ -857,6 +857,10 @@ export const importRule = pgTable(
     }),
     description: text("description"),
     ignore: boolean("ignore").notNull().default(false),
+    /** With a sub-category of a transfer nature: the other account of the transfer. */
+    transferAccountId: uuid("transfer_account_id").references(() => bookAccount.id, {
+      onDelete: "set null",
+    }),
     ...timestamps,
     version: version(),
   },
@@ -867,6 +871,35 @@ export const importRule = pgTable(
       foreignColumns: [importFormat.id, importFormat.bookId],
     }).onDelete("cascade"),
     index("import_rule_book_idx").on(t.bookId, t.position),
+  ],
+);
+
+/**
+ * The fixed parts of the split a rule proposes; its sub-category and description
+ * are those of the remainder, which takes what the parts leave of the bank amount.
+ */
+export const importRulePart = pgTable(
+  "import_rule_part",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    ruleId: uuid("rule_id").notNull(),
+    position: integer("position").notNull(),
+    subCategoryId: uuid("sub_category_id")
+      .notNull()
+      .references(() => subCategory.id, { onDelete: "cascade" }),
+    description: text("description").notNull().default(""),
+    /** Signed, as decimal text in the account's currency. */
+    amount: numeric("amount").notNull(),
+    ...timestamps,
+    version: version(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.ruleId, t.bookId],
+      foreignColumns: [importRule.id, importRule.bookId],
+    }).onDelete("cascade"),
+    index("import_rule_part_rule_idx").on(t.ruleId),
   ],
 );
 
@@ -972,6 +1005,7 @@ export const importLine = pgTable(
     version: version(),
   },
   (t) => [
+    unique().on(t.id, t.bookId),
     foreignKey({
       columns: [t.batchId, t.bookId],
       foreignColumns: [importBatch.id, importBatch.bookId],
@@ -979,6 +1013,35 @@ export const importLine = pgTable(
     index("import_line_batch_idx").on(t.batchId),
     index("import_line_entry_idx").on(t.entryId),
     index("import_line_fingerprint_idx").on(t.bookId, t.fingerprint),
+  ],
+);
+
+/**
+ * The fixed parts of the split a line is to create, chosen in the review or proposed
+ * by a rule; the line's sub-category and description are those of the remainder.
+ */
+export const importLinePart = pgTable(
+  "import_line_part",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    lineId: uuid("line_id").notNull(),
+    position: integer("position").notNull(),
+    subCategoryId: uuid("sub_category_id")
+      .notNull()
+      .references(() => subCategory.id, { onDelete: "cascade" }),
+    description: text("description").notNull().default(""),
+    /** Signed, in minor units of the account currency. */
+    amount: bigint("amount", { mode: "bigint" }).notNull(),
+    ...timestamps,
+    version: version(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.lineId, t.bookId],
+      foreignColumns: [importLine.id, importLine.bookId],
+    }).onDelete("cascade"),
+    index("import_line_part_line_idx").on(t.lineId),
   ],
 );
 
