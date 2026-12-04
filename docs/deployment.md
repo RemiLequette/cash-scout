@@ -51,6 +51,8 @@ It fetches the tags, dumps the database as `backups/<date>-pre-deploy.dump`, che
 
 `scripts/deploy.sh v0.2.0` installs a given release. Going back to an earlier one does not undo the migrations made since: [restore](#restoring) the dump taken before them too.
 
+When [`deploy/Caddyfile.snippet`](../deploy/Caddyfile.snippet) changed in the release (for example its security headers), copy its new block over the old one in the Caddyfile of the server, then validate and reload Caddy as in step 4 of the first installation. `scripts/deploy.sh` does not touch Caddy.
+
 **Once, on an instance installed before releases existed**: run `git pull` before `scripts/deploy.sh`, so that the script that runs is the new one.
 
 ## Moving the data from dev to prod

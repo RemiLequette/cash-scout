@@ -13,6 +13,7 @@ import {
 } from "@cash-scout/domain";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { withUser, type Db, type Tx } from "../db/client.js";
 import { importBatch, importFormat, importLine } from "../db/schema.js";
@@ -37,6 +38,12 @@ import { accountOf, bookCurrencyOf, usable } from "./journal.js";
 
 /** A statement is a few hundred lines: a megabyte is far more than a year of them. */
 const MAX_BYTES = 5 * 1024 * 1024;
+
+/** Stops reading an upload past MAX_BYTES, before it is held in memory. */
+const uploadLimit = bodyLimit({
+  maxSize: MAX_BYTES,
+  onError: (c) => c.json({ error: "The file is too large" }, 413),
+});
 
 /** Lines go into the database a few hundred at a time, within the parameter limit. */
 const CHUNK = 500;
@@ -124,7 +131,7 @@ export function statementRoutes(db: Db) {
       // Reads a file without a format: its first lines, the format of the book
       // whose headers are exactly the file's, and a mapping to start from when
       // none is. Nothing is saved.
-      .post("/analyse", async (c) => {
+      .post("/analyse", uploadLimit, async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
         const file = readUpload(c.req.query(), await c.req.arrayBuffer());
@@ -148,7 +155,7 @@ export function statementRoutes(db: Db) {
 
       // The body is the file itself; the query names the format (or a mapping being
       // made) and the account, whose currency the amounts are read in.
-      .post("/preview", async (c) => {
+      .post("/preview", uploadLimit, async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
         const query = c.req.query();
@@ -166,7 +173,7 @@ export function statementRoutes(db: Db) {
       })
 
       // Keeps a statement file as an import batch to review, with its lines.
-      .post("/batches", async (c) => {
+      .post("/batches", uploadLimit, async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
         const query = c.req.query();
