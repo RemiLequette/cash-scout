@@ -24,7 +24,7 @@ Copy one book, to the same instance or another one. This also restores one book 
 | Journal        | `journal_entry`, `transfer`, `compensation`, `split`                                                               |
 | Loans          | `loan`, `loan_event`                                                                                               |
 | Budgets        | `category_budget`, `budget_settlement`                                                                             |
-| Import         | `import_rule`, `import_batch`, `import_line`                                                                       |
+| Import         | `import_rule`, `import_format`, `import_batch`, `import_line`                                                      |
 
 Archived items are included.
 
@@ -42,6 +42,7 @@ Schedules are not built yet. When they are, they join the export.
 - **Format version:** a file newer than the application is refused. A column added later takes its default when the file does not have it; a change that cannot be read this way raises the version and converts older files.
 - **Payment types**, removed since, are left out of the files that hold them: their table, the entries' and lines' values, and the rules whose only action was one.
 - **Virtual accounts**, removed since: an unused one is left out of the files that hold it; a file where one holds something is refused.
+- **Statement presets**, replaced since by the book's import formats: a statement of a file that names its preset takes the preset's name as the name of its format, and no format.
 - **Compensations without an account**, from before they had one: they go to the account in the book currency that holds the most entries, open accounts first; a file with no such account is refused.
 - **Safety:** the shape of the file is checked, and the database constraints apply; it is written in one transaction, so a failure leaves no partial book. The other business rules of the application are not checked again: a file edited by hand only affects the book it creates.
 - **Exact values:** amounts and exchange rates are written as text, to lose no precision.

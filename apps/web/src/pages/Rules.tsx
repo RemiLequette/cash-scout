@@ -1,4 +1,5 @@
 import {
+  normaliseHeader,
   parseAmount,
   ruleInputSchema,
   ruleMatches,
@@ -23,7 +24,15 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNameOf, useReference, useSubCategoryOptions, type Reference } from "../reference";
-import { useDeleteRule, useOrderRules, useRules, useSaveRule, type Rule } from "../statements";
+import {
+  useDeleteRule,
+  useFormats,
+  useOrderRules,
+  useRules,
+  useSaveRule,
+  type ImportFormat,
+  type Rule,
+} from "../statements";
 import { QuickCreate, WithCreate } from "./QuickCreate";
 import { DataTable } from "../table";
 
@@ -35,21 +44,20 @@ function ErrorAlert({ error }: { error: Error | null }) {
 /** The statement lines a rule form shows how many it would touch. */
 export interface RuleSample {
   currency: string;
+  /** The format of the batch the lines come from, and the headers of its file. */
+  formatId: string | null;
+  headers: string[];
   /** A name to start a new sub-category from. */
   suggestedName?: string;
-  lines: {
-    amount: string;
-    counterparty: string;
-    label: string;
-    memo: string;
-    bankCategory: string;
-  }[];
+  lines: { amount: string; cells: string[] }[];
 }
 
 interface Draft {
   name: string;
+  formatId: string | null;
   text: string;
-  bankCategory: string;
+  column: string | null;
+  columnText: string;
   direction: "any" | "in" | "out";
   minAmount: string;
   maxAmount: string;
@@ -60,8 +68,10 @@ interface Draft {
 
 const blank: Draft = {
   name: "",
+  formatId: null,
   text: "",
-  bankCategory: "",
+  column: null,
+  columnText: "",
   direction: "any",
   minAmount: "",
   maxAmount: "",
@@ -73,8 +83,10 @@ const blank: Draft = {
 export function draftOf(rule: Partial<Rule>): Draft {
   return {
     name: rule.name ?? "",
+    formatId: rule.formatId ?? null,
     text: rule.text ?? "",
-    bankCategory: rule.bankCategory ?? "",
+    column: rule.column ?? null,
+    columnText: rule.columnText ?? "",
     direction: rule.direction ?? "any",
     minAmount: rule.minAmount ?? "",
     maxAmount: rule.maxAmount ?? "",
@@ -85,9 +97,12 @@ export function draftOf(rule: Partial<Rule>): Draft {
 }
 
 const input = (draft: Draft): RuleInput => ({
-  name: draft.name.trim() || draft.text.trim() || draft.bankCategory.trim(),
+  name: draft.name.trim() || draft.text.trim() || draft.columnText.trim(),
+  formatId: draft.formatId,
   text: draft.text,
-  bankCategory: draft.bankCategory,
+  // A common rule looks at no column.
+  column: draft.formatId ? draft.column : null,
+  columnText: draft.formatId ? draft.columnText : null,
   direction: draft.direction,
   minAmount: draft.minAmount.trim().replace(",", ".") || null,
   maxAmount: draft.maxAmount.trim().replace(",", ".") || null,
@@ -106,8 +121,24 @@ export function RuleForm(props: {
   onSaved?: () => void;
 }) {
   const reference = useReference(props.bookId);
-  return reference.data ? <RuleFormBody {...props} reference={reference.data} /> : null;
+  const formats = useFormats(props.bookId);
+  return reference.data && formats.data ? (
+    <RuleFormBody {...props} reference={reference.data} formats={formats.data} />
+  ) : null;
 }
+
+/** The headers of a format, each name once (Boursorama has two "Solde"). */
+function columnsOf(format: ImportFormat | undefined): string[] {
+  const seen = new Set<string>();
+  return (format?.headers ?? []).filter((header) => {
+    const name = normaliseHeader(header);
+    if (name === "" || seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
+}
+
+const COMMON = "common";
 
 function RuleFormBody({
   bookId,
@@ -117,6 +148,7 @@ function RuleFormBody({
   onClose,
   onSaved,
   reference,
+  formats,
 }: {
   bookId: string;
   ruleId?: string;
@@ -125,6 +157,7 @@ function RuleFormBody({
   onClose: () => void;
   onSaved?: () => void;
   reference: Reference;
+  formats: ImportFormat[];
 }) {
   const { t } = useTranslation();
   const save = useSaveRule(bookId);
@@ -134,16 +167,16 @@ function RuleFormBody({
 
   const options = useSubCategoryOptions(reference, initial.subCategoryId ?? undefined);
   const parsed = ruleInputSchema.safeParse(input(draft));
+  const format = formats.find((f) => f.id === draft.formatId);
+  // A rule of another format never sees these lines.
   const touched =
-    parsed.success && sample
+    parsed.success && sample && (draft.formatId === null || draft.formatId === sample.formatId)
       ? sample.lines.filter((line) => {
           const target: RuleTarget = {
             currency: sample.currency,
             amount: parseAmount(line.amount, sample.currency).minor,
-            counterparty: line.counterparty,
-            label: line.label,
-            memo: line.memo,
-            bankCategory: line.bankCategory,
+            cells: line.cells,
+            headers: sample.headers,
           };
           return ruleMatches(parsed.data, target);
         }).length
@@ -154,7 +187,7 @@ function RuleFormBody({
       <Stack>
         <TextInput
           label={t("statements.rules.name")}
-          placeholder={draft.text || draft.bankCategory}
+          placeholder={draft.text || draft.columnText}
           maxLength={100}
           value={draft.name}
           onChange={(e) => set({ name: e.currentTarget.value })}
@@ -163,6 +196,18 @@ function RuleFormBody({
           {t("statements.rules.conditions")}
         </Text>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <Select
+            label={t("statements.rules.format")}
+            allowDeselect={false}
+            data={[
+              { value: COMMON, label: t("statements.rules.common") },
+              ...formats.map((f) => ({ value: f.id, label: f.name })),
+            ]}
+            value={draft.formatId ?? COMMON}
+            onChange={(value) =>
+              set({ formatId: !value || value === COMMON ? null : value, column: null })
+            }
+          />
           <TextInput
             label={t("statements.rules.text")}
             maxLength={100}
@@ -170,12 +215,24 @@ function RuleFormBody({
             onChange={(e) => set({ text: e.currentTarget.value })}
             data-autofocus
           />
-          <TextInput
-            label={t("statements.rules.bankCategory")}
-            maxLength={100}
-            value={draft.bankCategory}
-            onChange={(e) => set({ bankCategory: e.currentTarget.value })}
-          />
+          {format && (
+            <>
+              <Select
+                label={t("statements.rules.column")}
+                clearable
+                data={columnsOf(format)}
+                value={draft.column}
+                onChange={(value) => set({ column: value })}
+              />
+              <TextInput
+                label={t("statements.rules.columnText")}
+                maxLength={100}
+                disabled={!draft.column}
+                value={draft.columnText}
+                onChange={(e) => set({ columnText: e.currentTarget.value })}
+              />
+            </>
+          )}
           <Select
             label={t("statements.rules.direction")}
             allowDeselect={false}
@@ -273,24 +330,132 @@ function RuleFormBody({
   );
 }
 
-/** The rules of the book, in the order they are tried. */
+/** One group of rules: those of a format, or the common ones, in the order they are tried. */
+function RuleTable({
+  title,
+  rules,
+  moving,
+  onMove,
+  conditions,
+  actions,
+  onEdit,
+  onDelete,
+}: {
+  title: string;
+  rules: Rule[];
+  moving: boolean;
+  onMove: (index: number, by: -1 | 1) => void;
+  conditions: (rule: Rule) => string;
+  actions: (rule: Rule) => string;
+  onEdit: (rule: Rule) => void;
+  onDelete: (rule: Rule) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Stack gap="xs">
+      <Text fw={600} size="sm">
+        {title}
+      </Text>
+      <DataTable minWidth={620} highlightOnHover>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th w={70} />
+            <Table.Th>{t("statements.rules.name")}</Table.Th>
+            <Table.Th>{t("statements.rules.conditions")}</Table.Th>
+            <Table.Th>{t("statements.rules.actions")}</Table.Th>
+            <Table.Th />
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {rules.map((rule, index) => (
+            <Table.Tr key={rule.id}>
+              <Table.Td>
+                <Group gap={2} wrap="nowrap">
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    disabled={index === 0 || moving}
+                    aria-label={t("statements.rules.up")}
+                    onClick={() => onMove(index, -1)}
+                  >
+                    ↑
+                  </ActionIcon>
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    disabled={index === rules.length - 1 || moving}
+                    aria-label={t("statements.rules.down")}
+                    onClick={() => onMove(index, 1)}
+                  >
+                    ↓
+                  </ActionIcon>
+                </Group>
+              </Table.Td>
+              <Table.Td>{rule.name}</Table.Td>
+              <Table.Td>
+                <Text size="sm">{conditions(rule)}</Text>
+              </Table.Td>
+              <Table.Td>
+                <Text size="sm">{actions(rule)}</Text>
+              </Table.Td>
+              <Table.Td>
+                <Group gap="xs" justify="flex-end" wrap="nowrap">
+                  <Button size="compact-sm" variant="light" onClick={() => onEdit(rule)}>
+                    {t("statements.rules.edit")}
+                  </Button>
+                  <ActionIcon
+                    variant="subtle"
+                    color="red"
+                    aria-label={t("common.delete")}
+                    onClick={() => onDelete(rule)}
+                  >
+                    ✕
+                  </ActionIcon>
+                </Group>
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </DataTable>
+    </Stack>
+  );
+}
+
+/**
+ * The rules of the book: those of each format, then the common ones. A batch
+ * tries its format's rules first, then the common ones, each group in its order.
+ */
 export function RulesPanel({ bookId }: { bookId: string }) {
   const { t } = useTranslation();
   const reference = useReference(bookId);
   const nameOf = useNameOf(reference.data?.defaultLanguage);
   const rules = useRules(bookId);
+  const formats = useFormats(bookId);
   const remove = useDeleteRule(bookId);
   const order = useOrderRules(bookId);
   const [editing, setEditing] = useState<{ id?: string; draft: Draft } | null>(null);
 
   const list = rules.data ?? [];
+  const groups = [
+    ...(formats.data ?? []).map((format) => ({
+      key: format.id,
+      title: format.name,
+      rules: list.filter((rule) => rule.formatId === format.id),
+    })),
+    {
+      key: COMMON,
+      title: t("statements.rules.commonRules"),
+      rules: list.filter((rule) => rule.formatId === null),
+    },
+  ].filter((group) => group.rules.length > 0);
   const subName = (id: string) =>
     nameOf(reference.data?.subCategories.find((s) => s.id === id)?.names ?? {});
 
   const conditions = (rule: Rule) =>
     [
       rule.text && t("statements.rules.contains", { text: rule.text }),
-      rule.bankCategory && t("statements.rules.bankIs", { text: rule.bankCategory }),
+      rule.column &&
+        t("statements.rules.columnContains", { column: rule.column, text: rule.columnText }),
       rule.direction !== "any" && t(`statements.rules.${rule.direction}`),
       rule.minAmount && t("statements.rules.atLeast", { amount: rule.minAmount }),
       rule.maxAmount && t("statements.rules.atMost", { amount: rule.maxAmount }),
@@ -306,10 +471,15 @@ export function RulesPanel({ bookId }: { bookId: string }) {
       .filter(Boolean)
       .join(" · ");
 
-  const move = (index: number, by: -1 | 1) => {
-    const ids = list.map((r) => r.id);
-    const [moved] = ids.splice(index, 1);
-    ids.splice(index + by, 0, moved!);
+  /** Moves a rule within its group; the order of every rule is sent. */
+  const move = (key: string, index: number, by: -1 | 1) => {
+    const ids = groups.flatMap((group) => {
+      const own = group.rules.map((r) => r.id);
+      if (group.key !== key) return own;
+      const [moved] = own.splice(index, 1);
+      own.splice(index + by, 0, moved!);
+      return own;
+    });
     order.mutate(ids);
   };
 
@@ -324,80 +494,24 @@ export function RulesPanel({ bookId }: { bookId: string }) {
       <Text size="sm" c="dimmed">
         {t("statements.rules.intro")}
       </Text>
-      <ErrorAlert error={rules.error ?? remove.error ?? order.error} />
-      {list.length > 0 && (
-        <DataTable minWidth={620} highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th w={70} />
-              <Table.Th>{t("statements.rules.name")}</Table.Th>
-              <Table.Th>{t("statements.rules.conditions")}</Table.Th>
-              <Table.Th>{t("statements.rules.actions")}</Table.Th>
-              <Table.Th />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {list.map((rule, index) => (
-              <Table.Tr key={rule.id}>
-                <Table.Td>
-                  <Group gap={2} wrap="nowrap">
-                    <ActionIcon
-                      variant="subtle"
-                      color="gray"
-                      disabled={index === 0 || order.isPending}
-                      aria-label={t("statements.rules.up")}
-                      onClick={() => move(index, -1)}
-                    >
-                      ↑
-                    </ActionIcon>
-                    <ActionIcon
-                      variant="subtle"
-                      color="gray"
-                      disabled={index === list.length - 1 || order.isPending}
-                      aria-label={t("statements.rules.down")}
-                      onClick={() => move(index, 1)}
-                    >
-                      ↓
-                    </ActionIcon>
-                  </Group>
-                </Table.Td>
-                <Table.Td>{rule.name}</Table.Td>
-                <Table.Td>
-                  <Text size="sm">{conditions(rule)}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{actions(rule)}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Group gap="xs" justify="flex-end" wrap="nowrap">
-                    <Button
-                      size="compact-sm"
-                      variant="light"
-                      onClick={() => setEditing({ id: rule.id, draft: draftOf(rule) })}
-                    >
-                      {t("statements.rules.edit")}
-                    </Button>
-                    <ActionIcon
-                      variant="subtle"
-                      color="red"
-                      aria-label={t("common.delete")}
-                      onClick={() => {
-                        if (
-                          window.confirm(t("statements.rules.deleteConfirm", { name: rule.name }))
-                        ) {
-                          remove.mutate(rule.id);
-                        }
-                      }}
-                    >
-                      ✕
-                    </ActionIcon>
-                  </Group>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </DataTable>
-      )}
+      <ErrorAlert error={rules.error ?? formats.error ?? remove.error ?? order.error} />
+      {groups.map((group) => (
+        <RuleTable
+          key={group.key}
+          title={group.title}
+          rules={group.rules}
+          moving={order.isPending}
+          onMove={(index, by) => move(group.key, index, by)}
+          conditions={conditions}
+          actions={actions}
+          onEdit={(rule) => setEditing({ id: rule.id, draft: draftOf(rule) })}
+          onDelete={(rule) => {
+            if (window.confirm(t("statements.rules.deleteConfirm", { name: rule.name }))) {
+              remove.mutate(rule.id);
+            }
+          }}
+        />
+      ))}
       {editing && (
         <RuleForm
           bookId={bookId}

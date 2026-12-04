@@ -316,6 +316,41 @@
       "when": 1796377144875,
       "tag": "0044_undo",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796377145875,
+      "tag": "0045_import_formats",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796377146875,
+      "tag": "0046_import_formats_fill",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796377147875,
+      "tag": "0047_import_batch_format",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796381708604,
+      "tag": "0048_raw_statement_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796381720945,
+      "tag": "0049_rule_without_bank_category",
+      "breakpoints": true
     }
   ]
 }

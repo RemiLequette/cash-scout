@@ -9,6 +9,7 @@ import {
   money,
   openingFromBalance,
   resolveRate,
+  rulesForFormat,
   shiftToKeep,
   takesAmount,
   type ImportRequest,
@@ -40,7 +41,9 @@ export async function batchOf(tx: Tx, bookId: string, id: string, lock = false) 
     .select({
       id: importBatch.id,
       accountId: importBatch.accountId,
-      preset: importBatch.preset,
+      formatId: importBatch.formatId,
+      formatName: importBatch.formatName,
+      headers: importBatch.headers,
       fileName: importBatch.fileName,
       createdAt: importBatch.createdAt,
     })
@@ -770,13 +773,15 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
         .where(and(eq(subCategory.bookId, bookId), isNotNull(subCategory.archivedAt)))
     ).map((s) => s.id),
   );
-  const rules = (
+  const rules = rulesForFormat(
     await tx
       .select()
       .from(importRule)
       .where(eq(importRule.bookId, bookId))
-      .orderBy(asc(importRule.position), asc(importRule.createdAt))
+      .orderBy(asc(importRule.position), asc(importRule.createdAt)),
+    batch.formatId,
   ).filter((rule) => !(rule.subCategoryId && archived.has(rule.subCategoryId)));
+  const headers = batch.headers ?? [];
 
   const same = (a: string | null, b: string | null) => a === b;
   const hits = new Map<string, string[]>();
@@ -787,10 +792,8 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
     const rule = firstRule(rules, {
       currency: batch.account.currency,
       amount: line.amount,
-      counterparty: line.counterparty,
-      label: line.label,
-      memo: line.memo,
-      bankCategory: line.bankCategory,
+      cells: line.raw,
+      headers,
     });
     if (!rule) {
       if (line.ruleId) cleared.push(line.id);

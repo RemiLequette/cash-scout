@@ -6,7 +6,17 @@ import { money, parseAmount, toDecimalString } from "./money.js";
  * a column mapping give statement lines. Pure: the file is read elsewhere.
  */
 
-/** A column, by its header text (case ignored) or by its position (0 is the first). */
+/** A header text as compared: no accents, no case, spaces collapsed. */
+export function normaliseHeader(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+}
+
+/** A column, by its header text (case and accents ignored) or by its position (0 is the first). */
 const columnRef = z.union([z.string().min(1), z.number().int().min(0)]);
 /** One column, or several whose texts are joined with a space. */
 const field = z.union([columnRef, z.array(columnRef).min(1)]);
@@ -14,37 +24,32 @@ const field = z.union([columnRef, z.array(columnRef).min(1)]);
 export const dateFormats = ["iso", "dmy", "yyyymmdd"] as const;
 
 /**
- * Where the fields of a statement line are in the table. The amount is either
- * one signed column, or a debit and a credit column (a debit is money out
- * whatever its sign).
+ * Where the fields the application needs are in the table; every other column is
+ * kept as it is, in the line's cells. The amount is either one signed column, or
+ * a debit and a credit column (a debit is money out whatever its sign).
  */
 export const columnMappingSchema = z
   .object({
     /** Index of the header line, from 0; the lines before it are ignored. */
     headerRow: z.number().int().min(0).default(0),
     date: columnRef,
-    valueDate: columnRef.optional(),
     amount: columnRef.optional(),
     debit: columnRef.optional(),
     credit: columnRef.optional(),
+    /** The description of the line: one column, or several joined. */
     label: field,
-    /** The bank's cleaned counterparty, when it gives one. */
-    counterparty: field.optional(),
     /**
-     * When the bank gives no counterparty column but a structured label such as
-     * `/TRTP/SEPA/NAME/Acme/REMI/…`, the tag whose value is the counterparty (`NAME`).
+     * When the description is structured, such as `/TRTP/SEPA/NAME/Acme/REMI/…`,
+     * the tag whose value describes the entry better (`NAME`), when the line has it.
      */
     counterpartyTag: z
       .string()
       .regex(/^[A-Z]{2,8}$/)
       .optional(),
-    memo: field.optional(),
-    reference: columnRef.optional(),
-    bankCategory: field.optional(),
     /** The balance after the line, when the bank gives one. */
     balance: columnRef.optional(),
     accountNumber: columnRef.optional(),
-    /** `iso` 2026-10-30, `dmy` 30/10/2026, `yyyymmdd` 20261030. */
+    /** `iso` 2026-10-30, `dmy` 30/10/2026 (or 30-10-2026, 30.10.2026), `yyyymmdd` 20261030. */
     dateFormat: z.enum(dateFormats),
     /** The decimal separator of the amounts. */
     decimal: z.enum([",", "."]),
@@ -63,14 +68,12 @@ export interface StatementLine {
   row: number;
   /** The operation date, `2026-10-30`. */
   date: string;
-  valueDate: string | null;
   /** Signed, in minor units of the statement's currency. */
   amount: bigint;
+  /** The description columns, joined. */
   label: string;
+  /** The value of the mapping's tag in the description, when it has one. */
   counterparty: string;
-  memo: string;
-  reference: string;
-  bankCategory: string;
   /** The balance after the line, in minor units, when the statement gives it. */
   balance: bigint | null;
   accountNumber: string;
@@ -102,8 +105,18 @@ const SPACES = new RegExp(`[\\s${String.fromCharCode(0xa0, 0x202f)}]`, "g");
 /** "+1 234,56" or "541.8" as an exact decimal text "1234.56", or undefined. */
 function decimalText(raw: string, decimal: "," | "."): string | undefined {
   const compact = raw.replace(SPACES, "").replace(/^\+/, "");
-  const text =
-    decimal === "," ? compact.replace(/\./g, "").replace(",", ".") : compact.replace(/,/g, "");
+  const thousands = decimal === "," ? "." : ",";
+  const [whole = "", fraction, ...more] = compact.split(decimal);
+  if (more.length > 0) return undefined;
+  // A thousands separator groups three digits: "1.234,5" read with a point is refused, not 12345.
+  const digits = whole.replace(/^-/, "");
+  if (
+    digits.includes(thousands) &&
+    !/^\d{1,3}(\.\d{3})+$/.test(digits.replaceAll(thousands, "."))
+  ) {
+    return undefined;
+  }
+  const text = whole.replaceAll(thousands, "") + (fraction === undefined ? "" : `.${fraction}`);
   return /^-?\d+(\.\d+)?$/.test(text) ? text : undefined;
 }
 
@@ -117,12 +130,12 @@ export function statementDate(
     format === "iso"
       ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
       : format === "dmy"
-        ? /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text)
+        ? /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/.exec(text)
         : /^(\d{4})(\d{2})(\d{2})$/.exec(text);
   if (!match) return undefined;
   const [year, month, day] =
     format === "dmy"
-      ? [match[3]!, match[2]!.padStart(2, "0"), match[1]!.padStart(2, "0")]
+      ? [match[4]!, match[3]!.padStart(2, "0"), match[1]!.padStart(2, "0")]
       : [match[1]!, match[2]!, match[3]!];
   const iso = `${year}-${month}-${day}`;
   const date = new Date(`${iso}T00:00:00Z`);
@@ -142,9 +155,9 @@ export function readStatement(
 ): ParsedStatement {
   const header = table[mapping.headerRow];
   if (!header) throw new RangeError("The file has no header line");
-  const names = header.map((cell) => cell.trim().toLocaleLowerCase());
+  const names = header.map(normaliseHeader);
   const indexOf = (ref: string | number): number => {
-    const index = typeof ref === "number" ? ref : names.indexOf(ref.trim().toLocaleLowerCase());
+    const index = typeof ref === "number" ? ref : names.indexOf(normaliseHeader(ref));
     if (index < 0 || index >= header.length) {
       throw new RangeError(`Column "${ref}" is not in the file`);
     }
@@ -156,15 +169,10 @@ export function readStatement(
 
   const col = {
     date: indexOf(mapping.date),
-    valueDate: one(mapping.valueDate),
     amount: one(mapping.amount),
     debit: one(mapping.debit),
     credit: one(mapping.credit),
     label: many(mapping.label),
-    counterparty: many(mapping.counterparty),
-    memo: many(mapping.memo),
-    reference: one(mapping.reference),
-    bankCategory: many(mapping.bankCategory),
     balance: one(mapping.balance),
     accountNumber: one(mapping.accountNumber),
   };
@@ -189,11 +197,6 @@ export function readStatement(
       fail(`Unreadable date "${cell(col.date)}"`);
       continue;
     }
-    let valueDate: string | null = null;
-    if (col.valueDate !== undefined && cell(col.valueDate) !== "") {
-      valueDate = statementDate(cell(col.valueDate), mapping.dateFormat) ?? null;
-    }
-
     let amount: bigint;
     try {
       amount = lineAmount(cell, col, mapping, currency);
@@ -215,15 +218,11 @@ export function readStatement(
     lines.push({
       row,
       date,
-      valueDate,
       amount,
       label: text(col.label),
-      counterparty:
-        text(col.counterparty) ||
-        (mapping.counterpartyTag ? taggedValue(text(col.label), mapping.counterpartyTag) : ""),
-      memo: text(col.memo),
-      reference: cell(col.reference),
-      bankCategory: text(col.bankCategory),
+      counterparty: mapping.counterpartyTag
+        ? taggedValue(text(col.label), mapping.counterpartyTag)
+        : "",
       balance,
       accountNumber: cell(col.accountNumber),
       raw: [...cells],
@@ -259,13 +258,9 @@ function lineAmount(
 export interface PreviewLine {
   row: number;
   date: string;
-  valueDate: string | null;
   amount: string;
   label: string;
   counterparty: string;
-  memo: string;
-  reference: string;
-  bankCategory: string;
   balance: string | null;
 }
 
@@ -329,13 +324,9 @@ export function previewOf(parsed: ParsedStatement, currency: string): StatementP
     lines: parsed.lines.map((line) => ({
       row: line.row,
       date: line.date,
-      valueDate: line.valueDate,
       amount: text(line.amount),
       label: line.label,
       counterparty: line.counterparty,
-      memo: line.memo,
-      reference: line.reference,
-      bankCategory: line.bankCategory,
       balance: line.balance === null ? null : text(line.balance),
     })),
     errors: parsed.errors,

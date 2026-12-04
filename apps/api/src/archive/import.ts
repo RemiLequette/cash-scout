@@ -1,11 +1,17 @@
-import { currencySchema, languageSchema } from "@cash-scout/domain";
+import { columnMappingSchema, currencySchema, languageSchema } from "@cash-scout/domain";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { Tx } from "../db/client.js";
 import { book, bookLanguage, bookMember } from "../db/schema.js";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "./export.js";
-import { withCompensationAccounts, withoutAccountKinds, withoutPaymentTypes } from "./legacy.js";
+import {
+  withBatchFormats,
+  withRawStatementColumns,
+  withCompensationAccounts,
+  withoutAccountKinds,
+  withoutPaymentTypes,
+} from "./legacy.js";
 import { ARCHIVED, archivedColumns, tableName, type ArchivedTable } from "./tables.js";
 
 /** Rows written by one statement: the database limits its parameters. */
@@ -36,9 +42,12 @@ function valueOf(column: PgColumn): z.ZodType {
   if (type === "numeric") return z.string().regex(/^\d{1,30}(\.\d{1,30})?$/);
   if (type === "date") return z.iso.date();
   if (type.startsWith("timestamp")) return timestamp;
-  // The two JSON columns: names per language, and the cells of a statement line.
+  // The JSON columns: the cells of a statement line, the headers and mapping of an
+  // import format, and names per language.
   if (type === "jsonb") {
-    return column.name === "raw" ? z.array(z.string()) : z.record(z.string(), z.string());
+    if (column.name === "raw" || column.name === "headers") return z.array(z.string());
+    if (column.name === "mapping") return columnMappingSchema;
+    return z.record(z.string(), z.string());
   }
   // A new type of column must be read here before a book holding one can be imported.
   throw new Error(`No reading of the column type ${type}`);
@@ -82,7 +91,10 @@ export function readArchive(content: unknown) {
   if (!parsed.success) return refuse(`Invalid file: ${parsed.error.issues[0]!.path.join(".")}`);
 
   const tables = withCompensationAccounts(
-    withoutAccountKinds(withoutPaymentTypes(parsed.data.tables), refuse),
+    withoutAccountKinds(
+      withRawStatementColumns(withBatchFormats(withoutPaymentTypes(parsed.data.tables))),
+      refuse,
+    ),
     parsed.data.book.currency,
     refuse,
   );

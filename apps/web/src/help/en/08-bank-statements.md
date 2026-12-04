@@ -4,7 +4,21 @@
 
 ## 1. Read the file
 
-Choose the **account**, the **format of the bank** and the exported **CSV file**. ABN AMRO gives an `.xls` file: open it in a spreadsheet and save it as CSV first (separator `;`, decimal comma). The file is read and shown line by line, with the sum of the lines and a warning when the balances of the bank do not follow. Nothing is saved yet.
+Choose the **account** and the **file** exported by the bank: CSV, or Excel (`.xlsx`, `.xls`, the first sheet). The separator and encoding of a CSV are guessed.
+
+An **import format** says where the file holds what the application needs: the date, the amount, the description, and the balance and account number when there are any. Every other column is **kept as it is**: the review shows it and the rules can use it. A book starts without formats: the first file of each bank makes one. When the columns of the file are exactly those of a format of the book (case and accents aside), it is recognised and chosen by itself; the **Format** list lets you take another one. Otherwise the format screen opens with a proposal, drawn from the names of the columns and their values:
+
+- the **header line**, when title lines come before it;
+- a table of the **file's columns**, with a sample value, where you choose what each one is **read as**; read as nothing, a column is kept as it is. The operation date, the description and the amount are required. The amount is either one signed column, or a debit and a credit column;
+- the choice offers only what no other column has taken, except the description: several columns can make it, and their texts are joined. It becomes the description of the entries created;
+- when the description is a structured text, such as ABN AMRO's `/TRTP/SEPA/NAME/Acme/REMI/…`, the **tag to take out** (`NAME`) gives its value (`Acme`) as the description. The field shows only for such a description;
+- the **date format** and the **decimal separator** of the amounts and of the balance.
+
+The preview follows the changes. **Save** keeps the format under its name, in the book: the next files of the same bank are recognised. **Edit the format** and **New format** open this screen again.
+
+The **Import formats** section, at the bottom of the page, lists the formats of the book: rename a format or change its columns with **Edit the format**, or delete it. Statements already kept keep the name of their format.
+
+The file is read and shown line by line, with the sum of the lines and a warning when the balances of the bank do not follow. Nothing is saved yet.
 
 **Keep for review** saves the lines as a statement in the list below, so the review can take several sittings. A line that an earlier statement of the same account already holds is marked **Seen before**: two exports that overlap do not count twice what they share.
 
@@ -29,22 +43,22 @@ There is no detection: **you create the transfer from one side**. On the line, *
 
 ## Rules
 
-The **Rules** section of the import screen lists the rules of the book, in the order they are tried: the first that fits a line wins. A rule has **conditions** (the label contains a text, the bank's category, money in or out, a minimum or maximum amount) and **actions** (a sub-category, a new description, or ignore the line). Rules are kept with the book: edit, reorder or delete them there at any time. Deleting a rule takes back what it proposed to lines not yet accepted.
+The **Rules** section of the import screen lists the rules of the book. A rule is **common** to every bank, or belongs to one **format**. A statement tries the rules of its format first, then the common rules, each group in its order: the first that fits a line wins. Deleting a format deletes its rules. A rule has **conditions** (a cell of the line contains a text; for a rule of a format, one given column contains a text; money in or out; a minimum or maximum amount) and **actions** (a sub-category, a new description, or ignore the line). Rules are kept with the book: edit, reorder or delete them there at any time. Deleting a rule takes back what it proposed to lines not yet accepted.
 
 Rules are tried on a statement when it is kept, and again with **Try the rules**, which follows the rules as they are now for the proposals you have not changed by hand. They only propose: the line keeps its sub-category in the list, tagged with the rule's name, and stays to review until you accept it. A line that could be reconciled with an entry of the journal is not accepted in bulk.
 
-When you classify a line by hand, a note offers to **create a rule** for it, and says how many other lines to review of the statement it would reach. You can also use **Create a rule** on any line with a sub-category. The form is filled with the line's counterparty, so the next statements need less work. The form says how many lines to review of the statement the rule fits.
+When you classify a line by hand, a note offers to **create a rule** for it, and says how many other lines to review of the statement it would reach. You can also use **Create a rule** on any line with a sub-category. The form is filled with the line's description, so the next statements need less work. The form says how many lines to review of the statement the rule fits.
 
 ## Creating what is missing
 
 The **+** beside a list creates the item without leaving the screen, and selects it:
 
 - an **account**, on the import screen and in a rule (a bank account, in the book's currency unless you choose another);
-- a **sub-category**, on a line, for the selected lines and in a rule. Pick its category, or create it with a code, a nature and a group, which can be new too. From a line, the name starts from the bank's category;
+- a **sub-category**, on a line, for the selected lines and in a rule. Pick its category, or create it with a code, a nature and a group, which can be new too. From a line, the name starts from the bank's category column, when there is one;
 
 The item is named in the book's default language. Other names, colours and order are set in the reference data.
 
-In a rule, **the label contains** looks in the counterparty, the label and the memo, ignoring case and accents. A **description** replaces the bank's counterparty in the entry.
+In a rule, texts are looked for ignoring case and accents. A **description** replaces the line's own in the entry.
 
 ## 3. Import
 

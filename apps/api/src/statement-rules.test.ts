@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
+import { addFormat, caisseEpargne } from "../test/bank-formats.js";
 import { createHarness, defaultNature, household } from "../test/harness.js";
 
 const h = createHarness();
@@ -20,7 +21,7 @@ interface Rule {
 }
 interface Line {
   id: string;
-  counterparty: string;
+  label: string;
   status: string;
   subCategoryId: string | null;
   description: string | null;
@@ -51,11 +52,12 @@ async function setup() {
     created(`${ref}/sub-categories`, { categoryId, names: { fr: name } });
   const rules = `/books/${bookId}/statements/rules`;
   const batches = `/books/${bookId}/statements/batches`;
+  const formatId = await addFormat(owner, bookId);
   const keep = async () =>
     (await (
       await owner.request(
         "POST",
-        `${batches}?preset=boursorama&account=${accountId}&name=a.csv`,
+        `${batches}?format=${formatId}&account=${accountId}&name=a.csv`,
         statement,
       )
     ).json()) as { id: string; proposed: number };
@@ -72,6 +74,7 @@ async function setup() {
     keep,
     lines,
     listed,
+    formatId,
     add: (body: unknown) => owner.request("POST", rules, body),
   };
 }
@@ -153,7 +156,7 @@ describe("import rules", () => {
     const batch = await b.keep();
     expect(batch.proposed).toBe(3);
     const find = async (name: string) =>
-      (await b.lines(batch.id)).find((l) => l.counterparty.startsWith(name))!;
+      (await b.lines(batch.id)).find((l) => l.label.startsWith(name))!;
     expect(await find("Supermarche")).toMatchObject({
       status: "review",
       subCategoryId: energy,
@@ -173,7 +176,7 @@ describe("import rules", () => {
     expect(await again.json()).toEqual({ applied: 1 });
     expect(await find("Supermarche")).toMatchObject({ subCategoryId: food, ruleId: super_.id });
     const second = await b.keep();
-    const line = (await b.lines(second.id)).find((l) => l.counterparty.startsWith("Supermarche"))!;
+    const line = (await b.lines(second.id)).find((l) => l.label.startsWith("Supermarche"))!;
     expect(line).toMatchObject({ subCategoryId: food, description: "Courses", ruleId: super_.id });
 
     // Accepting a proposal is choosing its sub-category: the line is validated.
@@ -218,7 +221,7 @@ describe("import rules", () => {
 
     const batch = await b.keep();
     const line = async (name: string) =>
-      (await b.lines(batch.id)).find((l) => l.counterparty.startsWith(name))!;
+      (await b.lines(batch.id)).find((l) => l.label.startsWith(name))!;
     const retry = () => b.owner.request("POST", `${b.batches}/${batch.id}/rules`, {});
     expect(await line("Supermarche")).toMatchObject({ subCategoryId: food, ruleId: rule.id });
 
@@ -259,6 +262,74 @@ describe("import rules", () => {
       entries: { description: string }[];
     };
     expect(journal.entries.map((e) => e.description)).toEqual(["Courses"]);
+  });
+
+  it("tries the rules of the batch's format first, on a column of its files", async () => {
+    const b = await setup();
+    const food = await b.sub("Alimentation");
+    const other = await b.sub("Autre");
+    const common = (await (
+      await b.add({ name: "Commune", text: "test", subCategoryId: other })
+    ).json()) as Rule;
+    const mine = (await (
+      await b.add({
+        name: "Catégorie",
+        formatId: b.formatId,
+        column: "catégorie",
+        columnText: "alimentation",
+        subCategoryId: food,
+      })
+    ).json()) as Rule;
+    // Another bank's rule never applies to this batch.
+    const elsewhere = await addFormat(b.owner, b.bookId, caisseEpargne);
+    expect(
+      (
+        await b.add({
+          name: "Ailleurs",
+          formatId: elsewhere,
+          text: "supermarche",
+          subCategoryId: other,
+        })
+      ).status,
+    ).toBe(201);
+    // The rule of the format comes after the common one, but is tried first.
+    const batch = await b.keep();
+    const find = async (name: string) =>
+      (await b.lines(batch.id)).find((l) => l.label.startsWith(name))!;
+    expect(await find("Supermarche")).toMatchObject({ subCategoryId: food, ruleId: mine.id });
+    expect(await find("Energie")).toMatchObject({ subCategoryId: other, ruleId: common.id });
+
+    // Deleting the format deletes its rules and takes back their proposals.
+    expect(
+      (await b.owner.request("DELETE", `/books/${b.bookId}/statements/formats/${b.formatId}`))
+        .status,
+    ).toBe(204);
+    expect((await b.listed()).map((r) => r.id).sort()).toEqual(
+      [common.id, (await b.listed()).find((r) => r.name === "Ailleurs")!.id].sort(),
+    );
+    expect(await find("Supermarche")).toMatchObject({ subCategoryId: null, ruleId: null });
+  });
+
+  it("refuses a column condition without a format, or on a column the format lacks", async () => {
+    const b = await setup();
+    const food = await b.sub("Alimentation");
+    const column = { name: "c", column: "Catégorie", columnText: "alim", subCategoryId: food };
+    expect((await b.add(column)).status).toBe(400);
+    expect((await b.add({ ...column, formatId: b.formatId, column: "Absente" })).status).toBe(400);
+    expect((await b.add({ ...column, formatId: b.formatId })).status).toBe(201);
+  });
+
+  it("shows each line's cells with the file's headers", async () => {
+    const b = await setup();
+    const batch = await b.keep();
+    const detail = (await (await b.owner.request("GET", `${b.batches}/${batch.id}`)).json()) as {
+      headers: string[];
+      lines: { label: string; cells: string[] }[];
+    };
+    expect(detail.headers[0]).toBe("Date Opération");
+    const line = detail.lines.find((l) => l.label.startsWith("Supermarche"))!;
+    expect(line.cells).toHaveLength(detail.headers.length);
+    expect(line.cells[detail.headers.indexOf("Catégorie")]).toBe("Alimentation");
   });
 
   it("is closed to a stranger", async () => {

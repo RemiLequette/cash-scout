@@ -120,3 +120,59 @@ export function withCompensationAccounts(
     ),
   };
 }
+
+/** The names of the presets statements were read with before import formats. */
+const presetNames: Record<string, string> = {
+  boursorama: "Boursorama",
+  "caisse-epargne": "Caisse d'Epargne",
+  "abn-amro": "ABN AMRO",
+};
+
+/**
+ * Files exported before import formats name the preset of each statement: it
+ * becomes the name of its format, and the statement has no format of the book.
+ */
+export function withBatchFormats(tables: Record<string, unknown[]>): Record<string, unknown[]> {
+  if (!tables.import_batch) return tables;
+  return {
+    ...tables,
+    import_batch: tables.import_batch.map((row) => {
+      if (!isRow(row) || !("preset" in row)) return row;
+      const { preset, ...rest } = row;
+      return {
+        ...rest,
+        formatName: rest.formatName ?? presetNames[String(preset)] ?? String(preset),
+      };
+    }),
+  };
+}
+
+/** The fields statement lines no longer read: their cells hold them. */
+const formerLineFields = ["valueDate", "memo", "reference", "bankCategory"];
+
+/**
+ * Files exported before lines kept only their cells: the fields read from the
+ * cells are left out, and a rule's condition on the bank category becomes its
+ * text when it has none, as the database migration did.
+ */
+export function withRawStatementColumns(
+  tables: Record<string, unknown[]>,
+): Record<string, unknown[]> {
+  const kept = { ...tables };
+  if (kept.import_line) {
+    kept.import_line = kept.import_line.map((row) => {
+      if (!isRow(row)) return row;
+      const copy = { ...row };
+      for (const field of formerLineFields) delete copy[field];
+      return copy;
+    });
+  }
+  if (kept.import_rule) {
+    kept.import_rule = kept.import_rule.map((row) => {
+      if (!isRow(row) || !("bankCategory" in row)) return row;
+      const { bankCategory, ...rest } = row;
+      return { ...rest, text: rest.text ?? bankCategory ?? null };
+    });
+  }
+  return kept;
+}

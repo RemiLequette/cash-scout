@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { getTableColumns, is } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import { afterAll, describe, expect, it } from "vitest";
+import { addFormat } from "../test/bank-formats.js";
 import { createHarness, defaultNature, household } from "../test/harness.js";
 import type { BookArchive } from "./archive/export.js";
 import { APART, ARCHIVED, OMITTED, tableName } from "./archive/tables.js";
@@ -84,8 +85,9 @@ async function filledBook() {
     accountId: current,
   });
   await create("/statements/rules", { name: "Tout", direction: "out", subCategoryId: sub });
+  const formatId = await addFormat(owner, bookId);
   const batch = await create(
-    `/statements/batches?preset=boursorama&account=${current}&name=a.csv`,
+    `/statements/batches?format=${formatId}&account=${current}&name=a.csv`,
     statement,
   );
   const { lines } = await json<{ lines: { id: string; amount: string }[] }>(
@@ -223,6 +225,29 @@ describe("book export and import", () => {
     expect(copy.tables.import_line!.filter((l) => l.ruleId).length).toBe(
       lines.slice(1).filter((l) => l.ruleId).length,
     );
+  });
+
+  it("reads a file of before import formats, whose statements name a preset", async () => {
+    const { owner, bookId } = await filledBook();
+    const archive = await exportOf(owner, bookId);
+    const old = {
+      ...archive,
+      tables: {
+        ...archive.tables,
+        import_format: undefined,
+        import_batch: archive.tables.import_batch!.map((b) => {
+          const old: Record<string, unknown> = { ...b, preset: "caisse-epargne" };
+          delete old.formatId;
+          delete old.formatName;
+          return old;
+        }),
+      },
+    };
+    const { id } = await json<{ id: string }>(importFile(owner, old, "?name=Ancien"), 201);
+    const copy = await exportOf(owner, id);
+    expect(copy.tables.import_batch!.map((b) => [b.formatId, b.formatName])).toEqual([
+      [null, "Caisse d'Epargne"],
+    ]);
   });
 
   it("reads a file with account kinds, leaving an unused virtual account out", async () => {
