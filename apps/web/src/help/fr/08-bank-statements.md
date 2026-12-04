@@ -6,12 +6,12 @@
 
 Choisissez le **compte** et le **fichier** exporté par la banque : CSV, ou Excel (`.xlsx`, `.xls`, la première feuille). Le séparateur et l'encodage d'un CSV sont devinés.
 
-Un **format d'import** dit quelle colonne du fichier est quoi. Un livre commence sans format : le premier fichier de chaque banque en crée un. Quand les colonnes du fichier sont exactement celles d'un format du livre (majuscules et accents mis à part), il est reconnu et choisi tout seul ; la liste **Format** permet d'en prendre un autre. Sinon, l'écran du format s'ouvre avec une proposition, tirée des noms des colonnes et de leurs valeurs :
+Un **format d'import** dit où sont, dans le fichier, ce dont l'application a besoin : la date, le montant, la description, et le solde et le numéro de compte s'il y en a. Toutes les autres colonnes sont **conservées telles quelles** : la revue les montre et les règles peuvent s'en servir. Un livre commence sans format : le premier fichier de chaque banque en crée un. Quand les colonnes du fichier sont exactement celles d'un format du livre (majuscules et accents mis à part), il est reconnu et choisi tout seul ; la liste **Format** permet d'en prendre un autre. Sinon, l'écran du format s'ouvre avec une proposition, tirée des noms des colonnes et de leurs valeurs :
 
 - la **ligne des en-têtes**, quand des lignes de titre la précèdent ;
-- un tableau des **colonnes du fichier**, avec une valeur en exemple, où l'on choisit l'**interprétation** de chacune ; une colonne sans interprétation est ignorée. La date d'opération, le libellé et le montant sont obligatoires. Le montant est soit une colonne signée, soit une colonne de débit et une de crédit ;
-- le choix ne propose que ce qu'aucune autre colonne n'a déjà pris, sauf le libellé, la contrepartie, le mémo et la catégorie de la banque : plusieurs colonnes peuvent les former, et leurs textes sont mis bout à bout ;
-- la **balise du libellé** prend la contrepartie dans un libellé structuré, comme `NAME` dans `/TRTP/…/NAME/Acme/REMI/…` ;
+- un tableau des **colonnes du fichier**, avec une valeur en exemple, où l'on choisit l'**interprétation** de chacune ; sans interprétation, une colonne est conservée telle quelle. La date d'opération, la description et le montant sont obligatoires. Le montant est soit une colonne signée, soit une colonne de débit et une de crédit ;
+- le choix ne propose que ce qu'aucune autre colonne n'a déjà pris, sauf la description : plusieurs colonnes peuvent la former, et leurs textes sont mis bout à bout. Elle devient la description des écritures créées ;
+- la **balise du texte** prend la description dans un texte structuré, comme `NAME` dans `/TRTP/…/NAME/Acme/REMI/…` ;
 - le **format des dates** et le **séparateur décimal** des montants et du solde.
 
 L'aperçu suit les changements. **Enregistrer** garde le format sous son nom, dans le livre : les fichiers suivants de la même banque seront reconnus. **Modifier le format** et **Nouveau format** rouvrent cet écran.
@@ -43,22 +43,22 @@ Il n'y a pas de détection : **vous créez le transfert depuis un côté**. Sur 
 
 ## Les règles
 
-La section **Règles** de l'écran d'import liste les règles du livre, dans l'ordre où elles sont essayées : la première qui convient à une ligne l'emporte. Une règle a des **conditions** (le libellé contient un texte, la catégorie de la banque, entrées ou sorties d'argent, un montant minimum ou maximum) et des **actions** (une sous-catégorie, une nouvelle description, ou ignorer la ligne). Les règles sont conservées avec le livre : vous pouvez les modifier, les réordonner ou les supprimer à tout moment. Supprimer une règle retire ce qu'elle proposait aux lignes pas encore acceptées.
+La section **Règles** de l'écran d'import liste les règles du livre. Une règle est **commune** à toutes les banques, ou propre à un **format**. Un relevé essaie d'abord les règles de son format, puis les règles communes, chaque groupe dans son ordre : la première qui convient à une ligne l'emporte. Supprimer un format supprime ses règles. Une règle a des **conditions** (une cellule de la ligne contient un texte ; pour une règle d'un format, une colonne précise contient un texte ; entrées ou sorties d'argent ; un montant minimum ou maximum) et des **actions** (une sous-catégorie, une nouvelle description, ou ignorer la ligne). Les règles sont conservées avec le livre : vous pouvez les modifier, les réordonner ou les supprimer à tout moment. Supprimer une règle retire ce qu'elle proposait aux lignes pas encore acceptées.
 
 Les règles sont essayées sur un relevé quand il est gardé, puis à nouveau avec **Essayer les règles**, qui suit les règles telles qu'elles sont pour les propositions que vous n'avez pas modifiées à la main. Elles ne font que proposer : la ligne montre sa sous-catégorie, avec le nom de la règle, et reste à revoir jusqu'à ce que vous l'acceptiez. Une ligne qui peut être rapprochée d'une écriture du journal n'est pas acceptée en bloc.
 
-Quand vous classez une ligne à la main, une note propose de **créer une règle** pour elle, et dit combien d'autres lignes à revoir du relevé elle concernerait. **Créer une règle** reste disponible sur toute ligne qui a une sous-catégorie. Le formulaire est rempli avec la contrepartie de la ligne, pour que les relevés suivants demandent moins de travail. Le formulaire dit combien de lignes à revoir du relevé la règle concerne.
+Quand vous classez une ligne à la main, une note propose de **créer une règle** pour elle, et dit combien d'autres lignes à revoir du relevé elle concernerait. **Créer une règle** reste disponible sur toute ligne qui a une sous-catégorie. Le formulaire est rempli avec la description de la ligne, pour que les relevés suivants demandent moins de travail. Le formulaire dit combien de lignes à revoir du relevé la règle concerne.
 
 ## Créer ce qui manque
 
 Le **+** à côté d'une liste crée l'élément sans quitter l'écran, et le sélectionne :
 
 - un **compte**, sur l'écran d'import et dans une règle (un compte bancaire, dans la devise du livre sauf si vous en choisissez une autre) ;
-- une **sous-catégorie**, sur une ligne, pour les lignes cochées et dans une règle. Choisissez sa catégorie, ou créez-la avec un code, une nature et un groupe, qui peut être nouveau lui aussi. Depuis une ligne, le nom part de la catégorie de la banque ;
+- une **sous-catégorie**, sur une ligne, pour les lignes cochées et dans une règle. Choisissez sa catégorie, ou créez-la avec un code, une nature et un groupe, qui peut être nouveau lui aussi. Depuis une ligne, le nom part de la colonne de catégorie de la banque, s'il y en a une ;
 
 L'élément est nommé dans la langue par défaut du livre. Les autres noms, les couleurs et l'ordre se règlent dans les données de référence.
 
-Dans une règle, **le libellé contient** cherche dans la contrepartie, le libellé et le mémo, sans tenir compte des majuscules ni des accents. Une **description** remplace la contrepartie de la banque dans l'écriture.
+Dans une règle, le texte est cherché sans tenir compte des majuscules ni des accents. Une **description** remplace celle de la ligne dans l'écriture.
 
 ## 3. Importer
 

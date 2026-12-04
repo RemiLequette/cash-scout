@@ -36,16 +36,16 @@ describe("Boursorama", () => {
     ]);
   });
 
-  it("keeps the label, the cleaned counterparty, the bank category and the account", () => {
+  it("reads the description and the account, and keeps every cell", () => {
     expect(lines[0]).toMatchObject({
       row: 2,
       date: "2026-10-30",
-      valueDate: "2026-10-30",
-      label: "CARTE 28/10/26 BOULANGERIE DUPONT CB*0000",
-      counterparty: "Boulangerie Dupont",
-      bankCategory: "Alimentation",
+      label: "Boulangerie Dupont",
       accountNumber: "00000000001",
     });
+    expect(lines[0]!.raw).toEqual(
+      expect.arrayContaining(["CARTE 28/10/26 BOULANGERIE DUPONT CB*0000", "Alimentation"]),
+    );
   });
 });
 
@@ -61,13 +61,11 @@ describe("Caisse d'Epargne", () => {
     ]);
   });
 
-  it("keeps the memo, the reference and the two category levels", () => {
-    expect(lines[1]).toMatchObject({
-      counterparty: "AGENCE TEST",
-      reference: "0000000B00000002",
-      bankCategory: "A categoriser - sortie d'argent Virement emis - a categoriser",
-    });
-    expect(lines[2]!.reference).toBe("");
+  it("keeps every cell of the line, the reference and the two category levels among them", () => {
+    expect(lines[1]!.label).toBe("AGENCE TEST");
+    expect(lines[1]!.raw).toEqual(
+      expect.arrayContaining(["0000000B00000002", "A categoriser - sortie d'argent"]),
+    );
   });
 });
 

@@ -33,10 +33,7 @@ export const boursorama: BankFormat = {
   mapping: {
     headerRow: 0,
     date: "Date Opération",
-    valueDate: "Date Valeur",
-    label: "Libellé",
-    counterparty: "Libellé Suggéré",
-    bankCategory: "Catégorie",
+    label: "Libellé Suggéré",
     amount: 6,
     balance: 10,
     accountNumber: "Numéro Compte",
@@ -68,12 +65,7 @@ export const caisseEpargne: BankFormat = {
   mapping: {
     headerRow: 0,
     date: "Date operation",
-    valueDate: "Date de valeur",
-    label: "Libelle operation",
-    counterparty: "Libelle simplifie",
-    memo: "Informations complementaires",
-    reference: "Reference",
-    bankCategory: ["Categorie", "Sous categorie"],
+    label: "Libelle simplifie",
     debit: "Debit",
     credit: "Credit",
     dateFormat: "dmy",
@@ -101,7 +93,6 @@ export const abnAmro: BankFormat = {
   mapping: {
     headerRow: 0,
     date: "transactiondate",
-    valueDate: "valuedate",
     label: "description",
     counterpartyTag: "NAME",
     amount: "amount",

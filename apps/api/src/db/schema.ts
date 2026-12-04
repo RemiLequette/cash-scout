@@ -840,9 +840,13 @@ export const importRule = pgTable(
     bookId: bookId(),
     position: integer("position").notNull(),
     name: text("name").notNull(),
-    /** Conditions: all that are set must hold. */
+    /** The format the rule belongs to (deleted with it); none for a common rule. */
+    formatId: uuid("format_id"),
+    /** Conditions: all that are set must hold. Any cell of the line contains the text. */
     text: text("text"),
-    bankCategory: text("bank_category"),
+    /** For a rule of a format: the header of a column, and the text it contains. */
+    column: text("column"),
+    columnText: text("column_text"),
     direction: ruleDirection("direction").notNull().default("any"),
     /** Bounds on the size of the amount, as decimal text in the account's currency. */
     minAmount: numeric("min_amount"),
@@ -856,7 +860,14 @@ export const importRule = pgTable(
     ...timestamps,
     version: version(),
   },
-  (t) => [unique().on(t.id, t.bookId), index("import_rule_book_idx").on(t.bookId, t.position)],
+  (t) => [
+    unique().on(t.id, t.bookId),
+    foreignKey({
+      columns: [t.formatId, t.bookId],
+      foreignColumns: [importFormat.id, importFormat.bookId],
+    }).onDelete("cascade"),
+    index("import_rule_book_idx").on(t.bookId, t.position),
+  ],
 );
 
 /**
@@ -889,6 +900,8 @@ export const importBatch = pgTable(
     /** The format the file was read with; its name stays when the format is deleted. */
     formatId: uuid("format_id").references(() => importFormat.id, { onDelete: "set null" }),
     formatName: text("format_name").notNull(),
+    /** The header texts of the file, naming the cells of its lines. */
+    headers: jsonb("headers").$type<string[]>(),
     fileName: text("file_name").notNull(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
@@ -922,14 +935,11 @@ export const importLine = pgTable(
     /** The line's number in the file, from 1. */
     row: integer("row").notNull(),
     date: date("date", { mode: "string" }).notNull(),
-    valueDate: date("value_date", { mode: "string" }),
     /** Signed, in minor units of the account currency. */
     amount: bigint("amount", { mode: "bigint" }).notNull(),
+    /** The description columns, joined; the tag's value in it, when the format names one. */
     label: text("label").notNull().default(""),
     counterparty: text("counterparty").notNull().default(""),
-    memo: text("memo").notNull().default(""),
-    reference: text("reference").notNull().default(""),
-    bankCategory: text("bank_category").notNull().default(""),
     /** The balance after the line (end of day for some banks), when the statement gives it. */
     balance: bigint("balance", { mode: "bigint" }),
     accountNumber: text("account_number").notNull().default(""),

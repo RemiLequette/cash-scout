@@ -1,10 +1,15 @@
 import { zValidator } from "@hono/zod-validator";
-import { ruleInputSchema, ruleOrderSchema, type RuleFields } from "@cash-scout/domain";
+import {
+  normaliseHeader,
+  ruleInputSchema,
+  ruleOrderSchema,
+  type RuleFields,
+} from "@cash-scout/domain";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { withUser, type Db, type Tx } from "../db/client.js";
-import { importLine, importRule } from "../db/schema.js";
+import { importFormat, importLine, importRule } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { idOf, requireRole } from "./access.js";
 import { subCategoryOf, usable } from "./journal.js";
@@ -13,8 +18,10 @@ const columns = {
   id: importRule.id,
   position: importRule.position,
   name: importRule.name,
+  formatId: importRule.formatId,
   text: importRule.text,
-  bankCategory: importRule.bankCategory,
+  column: importRule.column,
+  columnText: importRule.columnText,
   direction: importRule.direction,
   minAmount: importRule.minAmount,
   maxAmount: importRule.maxAmount,
@@ -23,10 +30,24 @@ const columns = {
   ignore: importRule.ignore,
 };
 
-/** The values to store: the account and sub-category must be of the book, and usable. */
+/**
+ * The values to store: the sub-category must be of the book and usable, the
+ * format of the book, and the column one of the format's.
+ */
 async function values(tx: Tx, bookId: string, rule: RuleFields) {
   if (rule.subCategoryId) {
     await usable(subCategoryOf(tx, bookId, rule.subCategoryId), "sub-category");
+  }
+  if (rule.formatId) {
+    const [format] = await tx
+      .select({ headers: importFormat.headers })
+      .from(importFormat)
+      .where(and(eq(importFormat.id, rule.formatId), eq(importFormat.bookId, bookId)));
+    if (!format) throw new HTTPException(400, { message: "Unknown import format" });
+    const column = rule.column === null ? null : normaliseHeader(rule.column);
+    if (column !== null && !format.headers.some((h) => normaliseHeader(h) === column)) {
+      throw new HTTPException(400, { message: "The format has no such column" });
+    }
   }
   return rule;
 }

@@ -55,10 +55,12 @@ export interface BatchLine {
   row: number;
   date: string;
   amount: string;
+  /** The description columns, joined. */
   label: string;
+  /** The value of the format's tag in the description, when it has one. */
   counterparty: string;
-  memo: string;
-  bankCategory: string;
+  /** Every cell of the source line, named by the batch's headers. */
+  cells: string[];
   balance: string | null;
   status: "review" | "validated" | "ignored" | "imported";
   /** Chosen in the review: the sub-category of the entry to create. */
@@ -79,7 +81,11 @@ export interface BatchLine {
 export interface BatchDetail {
   id: string;
   accountId: string;
+  /** The format the file was read with, unless it was deleted since. */
+  formatId: string | null;
   formatName: string;
+  /** The header texts of the file. */
+  headers: string[];
   fileName: string;
   createdAt: string;
   currency: string;
@@ -292,8 +298,11 @@ export interface Rule {
   id: string;
   position: number;
   name: string;
+  /** The format the rule belongs to; none for a common rule. */
+  formatId: string | null;
   text: string | null;
-  bankCategory: string | null;
+  column: string | null;
+  columnText: string | null;
   direction: "any" | "in" | "out";
   minAmount: string | null;
   maxAmount: string | null;

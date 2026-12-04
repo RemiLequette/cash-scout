@@ -4,6 +4,7 @@ import {
   normaliseText,
   ruleInputSchema,
   ruleMatches,
+  rulesForFormat,
   type RuleTarget,
 } from "./rules.js";
 
@@ -13,11 +14,18 @@ const uuid = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, "0"
 const line: RuleTarget = {
   currency: "EUR",
   amount: -1915n,
-  counterparty: "Supermarché Test",
-  label: "CARTE 29/10/26 SUPERMARCHE TEST CB*0000",
-  memo: "",
-  bankCategory: "Alimentation",
+  headers: ["Date", "Libellé", "Libellé suggéré", "Catégorie", "Commentaire", "Solde", "Solde"],
+  cells: [
+    "2026-10-29",
+    "CARTE 29/10/26 SUPERMARCHE TEST CB*0000",
+    "Supermarché Test",
+    "Alimentation",
+    "",
+    "-19,15",
+    "1 200,00",
+  ],
 };
+const format = uuid();
 
 const rule = (fields: Record<string, unknown>) =>
   ruleInputSchema.parse({ name: "r", subCategoryId: uuid(), ...fields });
@@ -29,13 +37,22 @@ describe("normaliseText", () => {
 });
 
 describe("ruleMatches", () => {
-  it("finds the text in the counterparty, the label or the memo, ignoring accents", () => {
+  it("finds the text in any cell of the line, ignoring accents", () => {
     expect(ruleMatches(rule({ text: "supermarche" }), line)).toBe(true);
     expect(ruleMatches(rule({ text: "CB*0000" }), line)).toBe(true);
+    expect(ruleMatches(rule({ text: "alimentation" }), line)).toBe(true);
     expect(ruleMatches(rule({ text: "boulangerie" }), line)).toBe(false);
-    expect(ruleMatches(rule({ text: "paiement" }), { ...line, memo: "Paiement du mois" })).toBe(
-      true,
-    );
+  });
+
+  it("finds a column's text by the column's header, case and accents aside", () => {
+    const inColumn = (column: string, columnText: string) =>
+      rule({ formatId: format, column, columnText });
+    expect(ruleMatches(inColumn("categorie", "alim"), line)).toBe(true);
+    expect(ruleMatches(inColumn("Catégorie", "loisirs"), line)).toBe(false);
+    expect(ruleMatches(inColumn("Libellé", "alimentation"), line)).toBe(false);
+    // A header twice: either column.
+    expect(ruleMatches(inColumn("Solde", "1 200"), line)).toBe(true);
+    expect(ruleMatches(inColumn("Absente", "x"), line)).toBe(false);
   });
 
   it("needs every condition", () => {
@@ -44,8 +61,9 @@ describe("ruleMatches", () => {
     expect(ruleMatches(fits, { ...line, amount: 1915n })).toBe(false);
     expect(ruleMatches(fits, { ...line, amount: -2001n })).toBe(false);
     expect(ruleMatches(fits, { ...line, amount: -999n })).toBe(false);
-    expect(ruleMatches(rule({ bankCategory: "alimentation" }), line)).toBe(true);
-    expect(ruleMatches(rule({ bankCategory: "loisirs" }), line)).toBe(false);
+    const both = rule({ formatId: format, text: "super", column: "Catégorie", columnText: "alim" });
+    expect(ruleMatches(both, line)).toBe(true);
+    expect(ruleMatches({ ...both, text: "boulangerie" }, line)).toBe(false);
   });
 
   it("reads the amounts in the line's currency", () => {
@@ -59,6 +77,26 @@ describe("firstRule", () => {
     const rules = [rule({ text: "boulangerie" }), rule({ text: "super" }), rule({ text: "test" })];
     expect(firstRule(rules, line)).toBe(rules[1]);
     expect(firstRule([rules[0]!], line)).toBeUndefined();
+  });
+});
+
+describe("rulesForFormat", () => {
+  it("tries the format's rules, then the common ones, each in order", () => {
+    const other = uuid();
+    const rules = [
+      { id: "common 1", formatId: null },
+      { id: "mine 1", formatId: format },
+      { id: "other", formatId: other },
+      { id: "common 2", formatId: null },
+      { id: "mine 2", formatId: format },
+    ];
+    expect(rulesForFormat(rules, format).map((r) => r.id)).toEqual([
+      "mine 1",
+      "mine 2",
+      "common 1",
+      "common 2",
+    ]);
+    expect(rulesForFormat(rules, null).map((r) => r.id)).toEqual(["common 1", "common 2"]);
   });
 });
 
@@ -84,5 +122,23 @@ describe("ruleInputSchema", () => {
       false,
     );
     expect(ruleInputSchema.safeParse({ ...base, minAmount: "-5" }).success).toBe(false);
+  });
+
+  it("names a column only in a rule of a format, with a text", () => {
+    const column = { ...base, column: "Catégorie", columnText: "alim" };
+    expect(ruleInputSchema.safeParse(column).success).toBe(false);
+    expect(ruleInputSchema.safeParse({ ...column, formatId: format }).success).toBe(true);
+    expect(ruleInputSchema.safeParse({ ...column, formatId: format, columnText: "" }).success).toBe(
+      false,
+    );
+    expect(
+      ruleInputSchema.safeParse({
+        ...base,
+        text: null,
+        formatId: format,
+        column: "Catégorie",
+        columnText: "alim",
+      }).success,
+    ).toBe(true);
   });
 });

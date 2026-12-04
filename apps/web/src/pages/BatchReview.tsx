@@ -1,5 +1,6 @@
 import {
   formatMoney,
+  normaliseHeader,
   parseAmount,
   ruleInputSchema,
   ruleMatches,
@@ -14,6 +15,7 @@ import {
   Group,
   Pagination,
   Paper,
+  Popover,
   SegmentedControl,
   Select,
   Stack,
@@ -311,6 +313,7 @@ function Review({
               <Line
                 key={line.id}
                 line={line}
+                headers={batch.headers}
                 currency={batch.currency}
                 options={options}
                 transfers={transfers}
@@ -320,11 +323,8 @@ function Review({
                 onCreate={(kind) =>
                   setCreating({
                     kind,
-                    // The bank's category is often the name wanted; "to categorise" is not.
                     initialName:
-                      kind === "subCategory" && !/categori/i.test(line.bankCategory)
-                        ? line.bankCategory
-                        : undefined,
+                      kind === "subCategory" ? bankCategoryOf(batch.headers, line) : undefined,
                     use: (id) => saveLine(line, { subCategoryId: id }),
                   })
                 }
@@ -358,7 +358,9 @@ function Review({
           })}
           sample={{
             currency: batch.currency,
-            suggestedName: ruleFor.bankCategory,
+            formatId: batch.formatId,
+            headers: batch.headers,
+            suggestedName: bankCategoryOf(batch.headers, ruleFor),
             lines: batch.lines.filter((l) => l.status === "review"),
           }}
           onClose={() => setRuleFor(null)}
@@ -382,8 +384,59 @@ function Review({
   );
 }
 
+/**
+ * The bank's own category of a line, from a column whose header says so: often
+ * the name wanted for a new sub-category; "to categorise" is not.
+ */
+function bankCategoryOf(headers: readonly string[], line: BatchLine): string | undefined {
+  return headers
+    .map((header, i) => ({ header: normaliseHeader(header), value: line.cells[i]?.trim() ?? "" }))
+    .find(({ header, value }) => /categor/.test(header) && value !== "" && !/categori/i.test(value))
+    ?.value;
+}
+
+/** Every cell of the line, named by the file's headers: what the format does not read. */
+function Cells({ headers, line }: { headers: readonly string[]; line: BatchLine }) {
+  const { t } = useTranslation();
+  const filled = line.cells
+    .map((value, i) => ({
+      header: headers[i] ?? t("statements.formats.column", { n: i + 1 }),
+      value,
+    }))
+    .filter(({ value }) => value.trim() !== "");
+  return (
+    <Popover position="bottom-start" withArrow shadow="md">
+      <Popover.Target>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size="sm"
+          aria-label={t("statements.review.cells")}
+        >
+          ⋯
+        </ActionIcon>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Table withRowBorders={false} verticalSpacing={2} fz="xs">
+          <Table.Tbody>
+            {filled.map(({ header, value }, i) => (
+              <Table.Tr key={i}>
+                <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                  {header}
+                </Table.Td>
+                <Table.Td>{value}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
 function Line({
   line,
+  headers,
   currency,
   options,
   transfers,
@@ -396,6 +449,7 @@ function Line({
   onChange,
 }: {
   line: BatchLine;
+  headers: readonly string[];
   currency: string;
   options: ReturnType<typeof useSubCategoryOptions>;
   transfers: Transfers;
@@ -422,22 +476,20 @@ function Line({
       </Table.Td>
       <Table.Td style={{ whiteSpace: "nowrap" }}>{line.date}</Table.Td>
       <Table.Td>
-        <Group gap={6} wrap="wrap">
+        <Group gap={6} wrap="nowrap" align="flex-start">
           <Text size="sm" fw={500}>
-            {line.counterparty}
+            {line.counterparty || line.label}
           </Text>
+          <Cells headers={headers} line={line} />
           {line.duplicate && (
             <Badge size="xs" color="orange" variant="light">
               {t("statements.duplicate")}
             </Badge>
           )}
         </Group>
-        <Text size="xs" c="dimmed" title={line.memo || undefined}>
-          {line.label}
-        </Text>
-        {line.bankCategory && (
-          <Text size="xs" c="dimmed" fs="italic">
-            {line.bankCategory}
+        {line.counterparty && (
+          <Text size="xs" c="dimmed">
+            {line.label}
           </Text>
         )}
       </Table.Td>
@@ -830,10 +882,8 @@ function RuleSuggestion({
           ruleMatches(rule.data, {
             currency: batch.currency,
             amount: parseAmount(l.amount, batch.currency).minor,
-            counterparty: l.counterparty,
-            label: l.label,
-            memo: l.memo,
-            bankCategory: l.bankCategory,
+            cells: l.cells,
+            headers: batch.headers,
           }),
       ).length
     : 0;

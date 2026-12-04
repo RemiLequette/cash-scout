@@ -7,6 +7,7 @@ import { book, bookLanguage, bookMember } from "../db/schema.js";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "./export.js";
 import {
   withBatchFormats,
+  withRawStatementColumns,
   withCompensationAccounts,
   withoutAccountKinds,
   withoutPaymentTypes,
@@ -90,7 +91,10 @@ export function readArchive(content: unknown) {
   if (!parsed.success) return refuse(`Invalid file: ${parsed.error.issues[0]!.path.join(".")}`);
 
   const tables = withCompensationAccounts(
-    withoutAccountKinds(withBatchFormats(withoutPaymentTypes(parsed.data.tables)), refuse),
+    withoutAccountKinds(
+      withRawStatementColumns(withBatchFormats(withoutPaymentTypes(parsed.data.tables))),
+      refuse,
+    ),
     parsed.data.book.currency,
     refuse,
   );

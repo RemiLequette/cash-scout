@@ -431,9 +431,7 @@ function LinesTable({
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("statements.date")}</Table.Th>
-            <Table.Th>{t("statements.counterparty")}</Table.Th>
             <Table.Th>{t("statements.label")}</Table.Th>
-            <Table.Th>{t("statements.bankCategory")}</Table.Th>
             <Table.Th ta="right">{t("statements.amount")}</Table.Th>
             <Table.Th ta="right">{t("statements.balance")}</Table.Th>
           </Table.Tr>
@@ -442,16 +440,13 @@ function LinesTable({
           {lines.map((line) => (
             <Table.Tr key={line.row}>
               <Table.Td style={{ whiteSpace: "nowrap" }}>{line.date}</Table.Td>
-              <Table.Td>{line.counterparty}</Table.Td>
               <Table.Td>
-                <Text size="sm" title={line.memo || undefined}>
-                  {line.label}
-                </Text>
-              </Table.Td>
-              <Table.Td>
-                <Text size="xs" c="dimmed">
-                  {line.bankCategory}
-                </Text>
+                <Text size="sm">{line.counterparty || line.label}</Text>
+                {line.counterparty && (
+                  <Text size="xs" c="dimmed">
+                    {line.label}
+                  </Text>
+                )}
               </Table.Td>
               <Table.Td
                 ta="right"

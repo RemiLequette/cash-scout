@@ -85,7 +85,7 @@ export const ARCHIVED: readonly ArchivedTable[] = [
       loanId: loan,
     },
   },
-  { table: importRule, references: { subCategoryId: subCategory } },
+  { table: importRule, references: { subCategoryId: subCategory, formatId: importFormat } },
   {
     table: importLine,
     references: {

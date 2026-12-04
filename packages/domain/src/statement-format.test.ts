@@ -104,7 +104,8 @@ describe("proposeMapping", () => {
     const draft = proposeMapping(caisseEpargne);
     expect(draft).toMatchObject({
       headerRow: 2,
-      columns: { date: [0], counterparty: [1], label: [2], debit: [3], credit: [4] },
+      // The bank's simplified label describes an entry better than the full one.
+      columns: { date: [0], label: [1], debit: [3], credit: [4] },
       dateFormat: "dmy",
       decimal: ",",
     });
@@ -112,7 +113,11 @@ describe("proposeMapping", () => {
     expect(draftProblems(draft)).toEqual([]);
   });
 
-  it("proposes the NAME tag of a structured label as the counterparty", () => {
+  it("takes Boursorama's first Solde as the amount and the last as the balance", () => {
+    expect(proposeMapping(boursorama).columns).toMatchObject({ amount: [6], balance: [10] });
+  });
+
+  it("proposes the NAME tag of a structured label as the description", () => {
     const table = [
       ["transactiondate", "amount", "description"],
       ["20260820", "1500.5", "/TRTP/SEPA/NAME/ACME/REMI/x"],
@@ -132,9 +137,7 @@ describe("drafts and mappings", () => {
     headerRow: 0,
     columns: {
       date: [0],
-      valueDate: [1],
-      label: [2],
-      counterparty: [3],
+      label: [3],
       amount: [6],
       balance: [10],
     },
@@ -148,7 +151,7 @@ describe("drafts and mappings", () => {
     expect(mapping).toMatchObject({ date: "Date Opération", amount: 6, balance: 10 });
     const { lines, errors } = readStatement(boursorama, mapping, "EUR");
     expect(errors).toEqual([]);
-    expect(lines[0]).toMatchObject({ amount: -720n, balance: 54180n, counterparty: "Boulangerie" });
+    expect(lines[0]).toMatchObject({ amount: -720n, balance: 54180n, label: "Boulangerie" });
   });
 
   it("goes back to the same draft", () => {

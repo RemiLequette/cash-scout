@@ -88,9 +88,7 @@ describe("analysis", () => {
       headerRow: 0,
       columns: {
         date: [10],
-        valueDate: [11],
-        label: [2],
-        counterparty: [1],
+        label: [1],
         debit: [8],
         credit: [9],
       },

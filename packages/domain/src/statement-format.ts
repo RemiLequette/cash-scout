@@ -14,29 +14,20 @@ import {
  */
 
 /** The fields of a statement line, in the order the mapping screen shows them. */
+/** The fields a format names; every other column of the file is kept as it is. */
 export const statementFields = [
   "date",
-  "valueDate",
   "amount",
   "debit",
   "credit",
   "label",
-  "counterparty",
-  "memo",
-  "reference",
-  "bankCategory",
   "balance",
   "accountNumber",
 ] as const;
 export type StatementField = (typeof statementFields)[number];
 
 /** The fields that can join several columns. */
-export const multiColumnFields: readonly StatementField[] = [
-  "label",
-  "counterparty",
-  "memo",
-  "bankCategory",
-];
+export const multiColumnFields: readonly StatementField[] = ["label"];
 
 export const importFormatInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -162,10 +153,6 @@ export interface MappingDraft {
 
 /** Header names that say which field a column is, exact names first. */
 const known: Record<StatementField, { exact: string[]; contains: string[] }> = {
-  valueDate: {
-    exact: ["date valeur", "date de valeur", "valuedate", "value date", "rentedatum"],
-    contains: ["valeur", "value"],
-  },
   date: {
     exact: [
       "date operation",
@@ -182,28 +169,24 @@ const known: Record<StatementField, { exact: string[]; contains: string[] }> = {
   amount: { exact: ["montant", "amount", "bedrag", "montant (eur)"], contains: ["montant"] },
   debit: { exact: ["debit", "debit euros"], contains: ["debit"] },
   credit: { exact: ["credit", "credit euros"], contains: ["credit"] },
-  counterparty: {
+  // The bank's cleaned name of the other party describes an entry best.
+  label: {
     exact: [
       "libelle suggere",
       "libelle simplifie",
       "beneficiaire",
-      "tiers",
       "counterparty",
       "payee",
       "naam",
+      "libelle operation",
+      "libelle",
+      "description",
+      "omschrijving",
+      "label",
+      "wording",
     ],
-    contains: ["beneficiaire", "tiers"],
-  },
-  label: {
-    exact: ["libelle operation", "libelle", "description", "omschrijving", "label", "wording"],
     contains: ["libelle", "description"],
   },
-  memo: {
-    exact: ["informations complementaires", "commentaire", "memo", "mededelingen"],
-    contains: ["complementaire", "commentaire"],
-  },
-  reference: { exact: ["reference", "ref"], contains: [] },
-  bankCategory: { exact: [], contains: ["categorie", "category"] },
   balance: { exact: ["solde", "balance", "endsaldo", "saldo"], contains: ["solde", "saldo"] },
   accountNumber: {
     exact: ["numero compte", "numero de compte", "accountnumber", "account number", "iban"],
@@ -213,16 +196,11 @@ const known: Record<StatementField, { exact: string[]; contains: string[] }> = {
 
 /** The order fields pick their column in: the specific ones before the general ones. */
 const proposalOrder: StatementField[] = [
-  "valueDate",
   "date",
   "debit",
   "credit",
   "amount",
-  "counterparty",
   "label",
-  "memo",
-  "reference",
-  "bankCategory",
   "accountNumber",
   "balance",
 ];
@@ -241,21 +219,26 @@ export function proposeMapping(table: readonly (readonly string[])[]): MappingDr
 
   for (const field of proposalOrder) {
     const { exact, contains } = known[field];
-    let found: number[] = [];
-    if (field === "bankCategory") {
-      found = names.flatMap((n, i) => (free(i) && contains.some((c) => n.includes(c)) ? [i] : []));
-    } else {
-      const byExact = exact.map((e) => names.findIndex((n, i) => free(i) && n === e));
-      let index = byExact.find((i) => i >= 0) ?? -1;
-      if (index < 0)
-        index = names.findIndex((n, i) => free(i) && contains.some((c) => n.includes(c)));
-      if (index >= 0) found = [index];
-    }
-    if (found.length === 0) continue;
+    const byExact = exact.map((e) => names.findIndex((n, i) => free(i) && n === e));
+    let index = byExact.find((i) => i >= 0) ?? -1;
+    if (index < 0)
+      index = names.findIndex((n, i) => free(i) && contains.some((c) => n.includes(c)));
+    if (index < 0) continue;
+    const found = [index];
     // A debit and a credit column replace one amount column.
     if (field === "amount" && (columns.debit || columns.credit)) continue;
     columns[field] = found;
     found.forEach((i) => taken.add(i));
+  }
+
+  // No amount column, but the balance's name twice (Boursorama): the first is the
+  // amount of the line, the last the balance after it.
+  if (!columns.amount && !columns.debit && !columns.credit) {
+    const twins = names.flatMap((n, i) => (known.balance.exact.includes(n) ? [i] : []));
+    if (twins.length >= 2) {
+      columns.amount = [twins[0]!];
+      columns.balance = [twins[twins.length - 1]!];
+    }
   }
 
   const samplesOf = (field: StatementField) =>
@@ -264,10 +247,7 @@ export function proposeMapping(table: readonly (readonly string[])[]): MappingDr
   const decimal = detectDecimal(amounts);
   const balances = samplesOf("balance");
   const balanceDecimal = balances.length > 0 ? detectDecimal(balances) : decimal;
-  const counterpartyTag =
-    !columns.counterparty && samplesOf("label").some((s) => s.includes("/NAME/"))
-      ? "NAME"
-      : undefined;
+  const counterpartyTag = samplesOf("label").some((s) => s.includes("/NAME/")) ? "NAME" : undefined;
   return {
     headerRow,
     columns,
@@ -323,16 +303,11 @@ export function mappingFromDraft(headers: readonly string[], draft: MappingDraft
   const mapping = {
     headerRow: draft.headerRow,
     date: one("date"),
-    valueDate: one("valueDate"),
     amount: one("amount"),
     debit: one("debit"),
     credit: one("credit"),
     label: many("label"),
-    counterparty: many("counterparty"),
     counterpartyTag: draft.counterpartyTag || undefined,
-    memo: many("memo"),
-    reference: one("reference"),
-    bankCategory: many("bankCategory"),
     balance: one("balance"),
     accountNumber: one("accountNumber"),
     dateFormat: draft.dateFormat,
