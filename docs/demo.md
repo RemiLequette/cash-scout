@@ -11,7 +11,7 @@ A fictitious household book that uses every feature of the app, to show cash-sco
 2. Optional, to show sharing: in **Settings and members** of the book, add a second user as a member (editor or viewer). Members are not part of a book file.
 3. Better for a public demo: use a user of its own, so that the list of books shows nothing else.
 
-The story is told **as of 29 November 2026**: the journal is reconciled up to the 20th, and the year ahead is planned. Shown later, the planned entries become past forecasts and the journal warns about them, which is itself something to explain, but the figures below shift. Import again from the file for a fresh copy.
+The story is told **as of 29 November 2026**: the journal is reconciled up to the 20th, and the year ahead is planned. The file makes it a **demo book** at that date (the book's _demo date_, in its settings), so the app shows it as of that day whenever it is shown, and the figures below hold. Changes made during a demo stay: import again from the file for a fresh copy.
 
 ## What is in it
 

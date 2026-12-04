@@ -17,7 +17,7 @@ Copy one book, to the same instance or another one. This also restores one book 
 
 | Part           | Tables                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Book           | `book` (name, currency, default language), `book_language`                                                         |
+| Book           | `book` (name, currency, default language, demo date), `book_language`                                              |
 | Reference data | `category_group`, `nature`, `balance`, `balance_nature`, `category`, `sub_category`                                |
 | Accounts       | `book_account`, with opening balances and holding types                                                            |
 | Holdings       | `holding_type`, `holding`, `holding_category`, `valuation`, `allocation`, `allocation_holding`, `allocation_share` |

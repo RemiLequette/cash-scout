@@ -1,6 +1,7 @@
 import {
   Alert,
   AppShell,
+  Badge,
   Burger,
   Center,
   Container,
@@ -27,6 +28,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "./api";
 import { authClient, useSession } from "./auth";
 import { languages, type Language } from "./i18n";
+import { formatDate } from "./journal";
 import { Admin } from "./pages/Admin";
 import { Book, useBook, type BookView } from "./pages/Book";
 import type { WealthTab } from "./pages/Wealth";
@@ -100,7 +102,7 @@ function useDocumentTitle(bookId: string | undefined, view: BookView) {
  * and the part shown, next to the app title. The other book opens on the same part.
  */
 function BookTitle({ bookId, view }: { bookId: string; view: BookView }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const book = useBook(bookId);
   const books = useBooks();
@@ -136,6 +138,11 @@ function BookTitle({ bookId, view }: { bookId: string; view: BookView }) {
           {"· "}
           {viewName}
         </Text>
+      )}
+      {book.data.demoDate && (
+        <Badge color="orange" variant="light" style={{ flexShrink: 0 }}>
+          {t("book.demoBadge", { date: formatDate(book.data.demoDate, i18n.language) })}
+        </Badge>
       )}
     </Group>
   );

@@ -36,15 +36,13 @@ import {
 import type { AppEnv } from "../http.js";
 import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
 import { requireUnused } from "./in-use.js";
-import { bookCurrencyOf } from "./journal.js";
+import { bookCurrencyOf, bookTodayOf } from "./journal.js";
 import { checkHoldingType, mergedNames, validNames } from "./reference.js";
 import { loanEntryOf, returnsOf } from "./returns.js";
 
 type HoldingRow = typeof holding.$inferSelect;
 type ValuationRow = typeof valuation.$inferSelect;
 type Values = z.output<typeof holdingInputSchema>;
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** An amount in the book currency, as the minor units stored. */
 const minorOf = (text: string, currency: string) =>
@@ -138,7 +136,7 @@ async function checkDate(tx: Tx, bookId: string, id: string, date: string, excep
 }
 
 async function respond(tx: Tx, bookId: string, id: string) {
-  const [found] = await loadHoldings(tx, bookId, today(), id);
+  const [found] = await loadHoldings(tx, bookId, await bookTodayOf(tx, bookId), id);
   if (!found) {
     throw new HTTPException(404, { message: "Holding not found" });
   }
@@ -366,10 +364,10 @@ export function holdingRoutes(db: Db) {
       .get("/", zValidator("query", holdingQuerySchema), async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        const { date = today() } = c.req.valid("query");
+        const { date } = c.req.valid("query");
         const result = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "viewer");
-          return loadHoldings(tx, bookId, date);
+          return loadHoldings(tx, bookId, date ?? (await bookTodayOf(tx, bookId)));
         });
         return c.json(result);
       })

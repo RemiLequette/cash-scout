@@ -48,6 +48,7 @@ export async function exportBook(tx: Tx, bookId: string) {
       name: header!.name,
       currency: header!.currency,
       defaultLanguage: header!.defaultLanguage,
+      demoDate: header!.demoDate,
       createdAt: header!.createdAt.toISOString(),
     },
     languages: languages.map((l) => l.language),

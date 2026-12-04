@@ -22,10 +22,22 @@ Ouvrez **Paramètres et membres** dans le menu du livre. Un propriétaire peut :
 
 - **renommer** le livre ;
 - choisir les **langues** du livre. Les catégories et comptes ont un nom dans chacune ; chaque membre les lit dans sa langue, ou dans la langue par défaut du livre quand une traduction manque ;
+- en faire un **livre de démo** (voir plus bas) ;
 - **ajouter ou retirer des membres**. Les utilisateurs sont créés par le super utilisateur, sur la page **Utilisateurs** ;
 - supprimer le livre.
 
 Un membre peut quitter un livre.
+
+## Livre de démo
+
+Un livre de démo sert à montrer l'application sans montrer de vrais comptes. Il est **montré à une date fixe**, sa **date de démo**, au lieu d'aujourd'hui : son histoire reste la même quel que soit le jour où on le montre.
+
+- Partout dans ce livre, « aujourd'hui » est la date de démo : la ligne _aujourd'hui_ du journal, les prévisions passées, la projection de trésorerie, le mois en cours du tableau de bord et du budget, les rendements, les emprunts et la date proposée pour une nouvelle opération.
+- Un badge **Démo** avec cette date s'affiche à côté du nom du livre.
+- Le livre reste modifiable, pour la démonstration.
+- La date de démo fait partie du fichier exporté : un livre de démo importé est prêt à montrer.
+
+Pour en faire un vrai livre, videz la date de démo dans **Paramètres et membres**.
 
 ## Annuler et rétablir
 

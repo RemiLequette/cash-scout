@@ -297,11 +297,28 @@ export function useJournalChange(bookId: string) {
   });
 }
 
-/** Today's date in the user's time zone, as "2026-11-22". */
+/** The demo date of the book on screen, or null for a real book: see `today`. */
+let demoDate: string | null = null;
+
+/** Called by the book page: a demo book is shown at its demo date (docs/demo.md). */
+export function showAt(date: string | null): void {
+  demoDate = date;
+}
+
+/**
+ * Today's date in the user's time zone, as "2026-11-22"; in a demo book, its
+ * demo date instead.
+ */
 export function today(): string {
+  if (demoDate !== null) return demoDate;
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** The year of `today`. */
+export function currentYear(): number {
+  return Number(today().slice(0, 4));
 }
 
 /** Formats a calendar date ("2026-11-22") for a locale, without time zone shifts. */

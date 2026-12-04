@@ -71,7 +71,10 @@
     "memberUserHint": "Search by name or email",
     "noOtherUser": "No other user. The super user creates users on the Users page.",
     "loans": "Loans",
-    "wealth": "Wealth"
+    "wealth": "Wealth",
+    "demoDate": "Demo date",
+    "demoDateHint": "Demo book: it is shown at this date instead of today. Empty for a real book.",
+    "demoBadge": "Demo · {date}"
   },
   "admin": {
     "title": "Users",

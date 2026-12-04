@@ -57,6 +57,15 @@ export async function bookCurrencyOf(tx: Tx, bookId: string): Promise<string> {
 }
 
 /**
+ * Today's date for a book: the demo date of a demo book, else the server's date
+ * (the clients send their own date where it matters: `?today=`).
+ */
+export async function bookTodayOf(tx: Tx, bookId: string): Promise<string> {
+  const [row] = await tx.select({ demoDate: book.demoDate }).from(book).where(eq(book.id, bookId));
+  return row?.demoDate ?? new Date().toISOString().slice(0, 10);
+}
+
+/**
  * An account or sub-category of the book, for an entry.
  * Archived items are refused, unless the entry already uses the item.
  */
@@ -528,6 +537,7 @@ export function journalRoutes(db: Db) {
         const key = sql<string>`lower(btrim(${journalEntry.description}))`;
         const result = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "viewer");
+          const today = await bookTodayOf(tx, bookId);
           const top = await tx
             .select({ key, uses: count() })
             .from(journalEntry)
@@ -540,7 +550,7 @@ export function journalRoutes(db: Db) {
                 isNull(journalEntry.compensationId),
                 isNull(journalEntry.splitId),
                 sql`${key} <> ''`,
-                gte(journalEntry.date, sql`current_date - interval '12 months'`),
+                gte(journalEntry.date, sql`${today}::date - interval '12 months'`),
               ),
             )
             .groupBy(key)

@@ -29,7 +29,7 @@ import {
 } from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { decimalInput, formatDate, formatDay, today } from "../journal";
+import { currentYear, decimalInput, formatDate, formatDay, today } from "../journal";
 import { useLoanChange, useLoans, useSchedule, type Loan, type LoanEventRow } from "../loans";
 import { useNameOf, useReference, useSubCategoryOptions, type Reference } from "../reference";
 import { DataTable } from "../table";
@@ -780,7 +780,7 @@ function Schedule({
   const change = useLoanChange(bookId);
   const first = Number(loan.start.slice(0, 4));
   const last = Number((loan.end ?? loan.start).slice(0, 4));
-  const now = new Date().getFullYear();
+  const now = currentYear();
   const [year, setYear] = useState(String(Math.min(Math.max(now, first), last)));
   const [rate, setRate] = useState("");
   const years = Array.from({ length: Math.max(last - first + 1, 1) }, (_, i) => String(first + i));

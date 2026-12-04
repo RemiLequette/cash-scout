@@ -14,10 +14,11 @@ import {
 } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api";
 import { useSession } from "../auth";
+import { showAt } from "../journal";
 import { languageOptions } from "../options";
 import { useBookEvents } from "../sync";
 import { BudgetPage } from "./Budget";
@@ -38,6 +39,7 @@ interface BookData {
   name: string;
   currency: string;
   defaultLanguage: string;
+  demoDate: string | null;
   languages: string[];
   role: BookRole;
   version: number;
@@ -68,6 +70,9 @@ function BookView({
 }) {
   useBookEvents(bookId);
   const book = useBook(bookId);
+  // Before the parts render: a demo book is shown at its demo date.
+  showAt(book.data?.demoDate ?? null);
+  useEffect(() => () => showAt(null), []);
   if (book.error) return <ErrorAlert error={book.error} />;
   if (!book.data) return null;
   const { role } = book.data;
@@ -100,7 +105,7 @@ function BookView({
         <Stack>
           {/* Keyed so the form restarts from the saved values when they change. */}
           <SettingsForm
-            key={`${book.data.name}|${book.data.defaultLanguage}|${book.data.languages.join()}`}
+            key={`${book.data.name}|${book.data.defaultLanguage}|${book.data.languages.join()}|${book.data.demoDate}`}
             book={book.data}
           />
           <Members bookId={bookId} isOwner={role === "owner"} bookName={book.data.name} />
@@ -116,6 +121,7 @@ function SettingsForm({ book }: { book: BookData }) {
   const [name, setName] = useState(book.name);
   const [defaultLanguage, setDefaultLanguage] = useState<string | null>(book.defaultLanguage);
   const [languages, setLanguages] = useState<string[]>(book.languages);
+  const [demoDate, setDemoDate] = useState(book.demoDate ?? "");
   const isOwner = book.role === "owner";
   const options = languageOptions(i18n.language);
 
@@ -124,7 +130,13 @@ function SettingsForm({ book }: { book: BookData }) {
       unwrap(
         api.books[":bookId"].$patch({
           param: { bookId },
-          json: { name, defaultLanguage: defaultLanguage ?? "", languages, version: book.version },
+          json: {
+            name,
+            defaultLanguage: defaultLanguage ?? "",
+            languages,
+            demoDate: demoDate === "" ? null : demoDate,
+            version: book.version,
+          },
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["books"] }),
@@ -171,6 +183,14 @@ function SettingsForm({ book }: { book: BookData }) {
             data={options.filter((o) => languages.includes(o.value))}
             value={defaultLanguage}
             onChange={setDefaultLanguage}
+          />
+          <TextInput
+            type="date"
+            label={t("book.demoDate")}
+            description={t("book.demoDateHint")}
+            disabled={!isOwner}
+            value={demoDate}
+            onChange={(e) => setDemoDate(e.currentTarget.value)}
           />
           {isOwner && (
             <Group justify="flex-end">

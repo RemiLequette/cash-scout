@@ -22,10 +22,22 @@ Open **Settings and members** in the book's menu. An owner can:
 
 - **rename** the book;
 - choose the **languages** of the book. Categories and accounts get a name in each; every member reads them in their own language, or in the book's default one when a translation is missing;
+- make it a **demo book** (see below);
 - **add or remove members**. Users are created by the super user, on the **Users** page;
 - delete the book.
 
 A member can leave a book.
+
+## Demo book
+
+A demo book shows the app without showing real accounts. It is **shown at a fixed date**, its **demo date**, instead of today: its story stays the same whatever day it is shown.
+
+- Everywhere in this book, "today" is the demo date: the _today_ line of the journal, past forecasts, the cash projection, the current month of the dashboard and the budget, returns, loans and the date proposed for a new entry.
+- A **Demo** badge with that date shows beside the book's name.
+- The book can still be changed, for the demonstration.
+- The demo date is part of the exported file: an imported demo book is ready to show.
+
+To make it a real book, clear the demo date in **Settings and members**.
 
 ## Undo and redo
 

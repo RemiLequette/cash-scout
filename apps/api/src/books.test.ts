@@ -128,7 +128,7 @@ describe("books", () => {
     const { id } = await createBook(alice);
 
     const list = await (await alice.request("GET", "/books")).json();
-    expect(list).toEqual([{ id, ...household, role: "owner", version: 1 }]);
+    expect(list).toEqual([{ id, ...household, demoDate: null, role: "owner", version: 1 }]);
   });
 
   it("rejects invalid input", async () => {
@@ -162,6 +162,39 @@ describe("books", () => {
     expect(await renamed.json()).toMatchObject({ name: "Home", defaultLanguage: "en" });
     expect((await alice.request("DELETE", `/books/${id}`)).status).toBe(204);
     expect((await alice.request("GET", `/books/${id}`)).status).toBe(404);
+  });
+
+  it("marks a demo book, whose date goes with its file", async () => {
+    const alice = await h.signedInUser();
+    const { id } = await createBook(alice);
+    const settings = { name: "Demo", defaultLanguage: "fr", languages: ["fr"] };
+    const demo = await alice.request("PATCH", `/books/${id}`, {
+      ...settings,
+      demoDate: "2026-11-29",
+    });
+    expect(await demo.json()).toMatchObject({ demoDate: "2026-11-29" });
+    // Left out, it is kept.
+    await alice.request("PATCH", `/books/${id}`, settings);
+    const read = await alice.request("GET", `/books/${id}`);
+    expect(await read.json()).toMatchObject({ demoDate: "2026-11-29" });
+
+    const file = (await (await alice.request("GET", `/books/${id}/export`)).json()) as {
+      book: { demoDate: string | null };
+    };
+    expect(file.book.demoDate).toBe("2026-11-29");
+    const copy = (await (await alice.request("POST", "/books/import", file)).json()) as {
+      id: string;
+    };
+    const copied = await alice.request("GET", `/books/${copy.id}`);
+    expect(await copied.json()).toMatchObject({ demoDate: "2026-11-29" });
+
+    const real = await alice.request("PATCH", `/books/${id}`, { ...settings, demoDate: null });
+    expect(await real.json()).toMatchObject({ demoDate: null });
+    const invalid = await alice.request("PATCH", `/books/${id}`, {
+      ...settings,
+      demoDate: "29/11/2026",
+    });
+    expect(invalid.status).toBe(400);
   });
 });
 

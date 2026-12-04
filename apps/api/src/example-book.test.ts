@@ -22,6 +22,10 @@ describe("the example book", () => {
     const { id } = await json<{ id: string }>(owner.request("POST", "/books/import", example), 201);
     const at = (path: string) => `/books/${id}${path}`;
 
+    // A demo book: it is shown at the date its story is told.
+    const book = await json<{ demoDate: string | null }>(owner.request("GET", at("")));
+    expect(book.demoDate).toBe("2026-11-29");
+
     const journal = await json<{ total: number }>(owner.request("GET", at("/journal?limit=1")));
     expect(journal.total).toBeGreaterThan(1000);
 
