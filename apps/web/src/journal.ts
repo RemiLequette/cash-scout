@@ -283,7 +283,9 @@ export function useJournalChange(bookId: string) {
           (change.action === "updateSplit" && change.body.parts.length === 1))
           ? change.id
           : undefined;
-      return Promise.all([
+      // Not awaited: a form closes once its change is saved, without waiting for
+      // the reload (the book's events reload a deleted item anyway, and fail).
+      void Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["books", bookId, "journal"],
           predicate: (query) => gone === undefined || !query.queryKey.includes(gone),

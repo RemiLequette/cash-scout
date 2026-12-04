@@ -125,8 +125,10 @@ export function useHoldingChange(bookId: string) {
           );
       }
     },
-    onSettled: async () => {
-      await Promise.all([
+    // Not awaited: a page closes once its change is saved, without waiting for
+    // the reload, where a deleted holding would show as not found.
+    onSettled: () => {
+      void Promise.all([
         queryClient.invalidateQueries({ queryKey: ["books", bookId, "holdings"] }),
         queryClient.invalidateQueries({ queryKey: ["books", bookId, "loans"] }),
       ]);

@@ -27,6 +27,16 @@ Ouvrez **Paramètres et membres** dans le menu du livre. Un propriétaire peut :
 
 Un membre peut quitter un livre.
 
+## Annuler et rétablir
+
+Les flèches **↶** et **↷**, en haut à droite, annulent et rétablissent vos dernières modifications dans le livre ouvert ; **Ctrl+Z** et **Ctrl+Y** (ou **Ctrl+Maj+Z**) font de même, sauf dans un champ en cours de saisie, où ils agissent sur le texte.
+
+- Une modification est tout ce qu'un enregistrement a changé : un virement et ses deux écritures, un plan d'emprunt et ses échéances, l'import d'un relevé s'annulent d'un coup.
+- Les **20 dernières** modifications de chaque membre sont gardées, d'une session à l'autre et quelle que soit la fenêtre qui les a faites.
+- Vous n'annulez que les vôtres. Si quelqu'un a changé depuis ce que vous voulez annuler, ou utilisé ce que vous aviez créé, l'annulation est refusée et rien ne bouge.
+- Une nouvelle modification efface ce qui pouvait être rétabli.
+- Les paramètres du livre, ses langues et ses membres ne s'annulent pas. Un lecteur n'a pas les flèches.
+
 ## Exporter et importer un livre
 
 **Exporter le livre**, dans le menu du livre (propriétaires seulement), télécharge tout le livre dans un fichier : données de référence, comptes, journal, emprunts, actifs et leurs valorisations, budgets, règles et relevés importés. Les membres n'en font pas partie.

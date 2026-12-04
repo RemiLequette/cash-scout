@@ -5,10 +5,16 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { router } from "./App";
+import { ApiError } from "./api";
 import "./i18n";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1 } },
+  defaultOptions: {
+    // An answer of the API (not found, refused) stays the same: only a failure is retried.
+    queries: {
+      retry: (count, error) => count < 1 && !(error instanceof ApiError && error.status < 500),
+    },
+  },
 });
 
 createRoot(document.getElementById("root")!).render(

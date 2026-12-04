@@ -3,6 +3,8 @@ import { useEffect } from "react";
 
 /** Reloads what a change of the given scope can have touched, as announced by the API. */
 function reload(queryClient: QueryClient, bookId: string, scope: string) {
+  // Any change can be one more to undo, or end what could be redone.
+  void queryClient.invalidateQueries({ queryKey: ["books", bookId, "undo"] });
   const keys: string[][] =
     scope === "reference"
       ? // Merging sub-categories moves entries; names and archiving show in the journal.

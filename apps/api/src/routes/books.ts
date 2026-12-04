@@ -30,6 +30,7 @@ import { netWorthRoutes } from "./net-worth.js";
 import { statementRoutes } from "./statements.js";
 import { transferRoutes } from "./transfers.js";
 import { referenceRoutes } from "./reference.js";
+import { undoRoutes, withoutUndo } from "./undo.js";
 
 async function ownerCount(tx: Tx, bookId: string): Promise<number> {
   const owners = await tx
@@ -89,6 +90,7 @@ export function booksRoutes(db: Db, events: BookEvents) {
         const input = c.req.valid("json");
         const id = crypto.randomUUID();
         await withUser(db, me, async (tx) => {
+          await withoutUndo(tx);
           await tx.insert(book).values({ id, ...input });
           await tx.insert(bookMember).values({ bookId: id, userId: me, role: "owner" });
           await tx.insert(bookLanguage).values({ bookId: id, language: input.defaultLanguage });
@@ -119,15 +121,16 @@ export function booksRoutes(db: Db, events: BookEvents) {
           if (!name.success) throw new HTTPException(400, { message: "Invalid name" });
           const content: unknown = await c.req.json().catch(() => null);
           const archive = readArchive(content);
-          const id = await withUser(db, me, (tx) => importBook(tx, me, archive, name.data)).catch(
-            (error: unknown) => {
-              // Data and integrity errors: the file does not hold together.
-              if (/^2[23]/.test(databaseCode(error) ?? "")) {
-                throw new HTTPException(400, { message: "Invalid file: inconsistent data" });
-              }
-              throw error;
-            },
-          );
+          const id = await withUser(db, me, async (tx) => {
+            await withoutUndo(tx);
+            return importBook(tx, me, archive, name.data);
+          }).catch((error: unknown) => {
+            // Data and integrity errors: the file does not hold together.
+            if (/^2[23]/.test(databaseCode(error) ?? "")) {
+              throw new HTTPException(400, { message: "Invalid file: inconsistent data" });
+            }
+            throw error;
+          });
           return c.json({ id }, 201);
         },
       )
@@ -203,6 +206,7 @@ export function booksRoutes(db: Db, events: BookEvents) {
       .route("/:bookId/splits", splitRoutes(db))
       .route("/:bookId/reference", referenceRoutes(db))
       .route("/:bookId/statements", statementRoutes(db))
+      .route("/:bookId", undoRoutes(db))
 
       .delete("/:bookId", async (c) => {
         const me = c.var.user.id;

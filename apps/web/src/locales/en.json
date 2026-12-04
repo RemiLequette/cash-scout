@@ -802,5 +802,12 @@
     "ownMoney": "Own money put in",
     "netClosing": "Net value at end",
     "since": "Return since"
+  },
+  "undo": {
+    "undo": "Undo",
+    "redo": "Redo",
+    "undoKeys": "Undo (Ctrl+Z)",
+    "redoKeys": "Redo (Ctrl+Y)",
+    "conflict": "Changed since by someone else: it can no longer be undone"
   }
 }

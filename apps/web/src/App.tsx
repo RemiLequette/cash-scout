@@ -35,6 +35,7 @@ import { Books } from "./pages/Books";
 import { Help } from "./pages/Help";
 import { ChangePassword } from "./pages/Password";
 import { SignIn } from "./pages/SignIn";
+import { UndoButtons } from "./undo";
 
 function LanguageSelect() {
   const { t, i18n } = useTranslation();
@@ -231,6 +232,11 @@ function NavMenu({
   );
 }
 
+function BookUndo({ bookId }: { bookId: string }) {
+  const book = useBook(bookId);
+  return book.data ? <UndoButtons bookId={bookId} role={book.data.role} /> : null;
+}
+
 /** Shown only when the API cannot reach the database. */
 function HealthAlert() {
   const { t } = useTranslation();
@@ -289,6 +295,7 @@ function Layout() {
               {session && bookId && <BookTitle bookId={bookId} view={view} />}
             </Group>
             {!session && <LanguageSelect />}
+            {session && bookId && <BookUndo bookId={bookId} />}
           </Group>
         </Container>
       </AppShell.Header>
