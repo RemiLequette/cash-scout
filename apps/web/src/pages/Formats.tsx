@@ -125,9 +125,22 @@ export function FormatEditor({
         return true;
       })
       .map((field) => ({ value: field, label: t(`statements.formats.fields.${field}`) }));
-  const missing = (["date", "amount", "label"] as const)
-    .filter((field) => problems.includes(field))
-    .map((field) => t(`statements.formats.fields.${field}`));
+  const tagInvalid = Boolean(draft.counterpartyTag && !/^[A-Z]{2,8}$/.test(draft.counterpartyTag));
+  /** Everything that keeps the format from being saved, said beside the button. */
+  const missing = [
+    name.trim() === "" ? t("statements.formats.name") : null,
+    ...(["date", "amount", "label"] as const)
+      .filter((field) => problems.includes(field))
+      .map((field) => t(`statements.formats.fields.${field}`)),
+    problems.includes("dateFormat") ? t("statements.formats.dateFormat") : null,
+  ].filter((item): item is string => item !== null);
+  // The tag only helps a structured description, such as ABN AMRO's /TRTP/…/NAME/…/.
+  const structured =
+    draft.counterpartyTag !== undefined ||
+    (rows !== null &&
+      (draft.columns.label ?? []).some((column) =>
+        samplesOf(rows, draft.headerRow, column).some((v) => /\/[A-Z]{2,8}\//.test(v)),
+      ));
 
   return (
     <Paper withBorder p="md">
@@ -189,31 +202,19 @@ export function FormatEditor({
             ))}
           </Table.Tbody>
         </DataTable>
-        {missing.length > 0 && (
-          <Text size="sm" c="red">
-            {t("statements.formats.missing", { fields: missing.join(", ") })}
-          </Text>
-        )}
-        {problems.includes("amountTwice") && (
-          <Text size="sm" c="red">
-            {t("statements.formats.amountTwice")}
-          </Text>
-        )}
         <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
-          <TextInput
-            label={t("statements.formats.fields.counterpartyTag")}
-            placeholder="NAME"
-            value={draft.counterpartyTag ?? ""}
-            onChange={(e) => {
-              const value = e.currentTarget.value.toUpperCase();
-              setDraft((d) => ({ ...d, counterpartyTag: value || undefined }));
-            }}
-            error={
-              draft.counterpartyTag && !/^[A-Z]{2,8}$/.test(draft.counterpartyTag)
-                ? t("statements.formats.tagInvalid")
-                : undefined
-            }
-          />
+          {structured && (
+            <TextInput
+              label={t("statements.formats.fields.counterpartyTag")}
+              placeholder="NAME"
+              value={draft.counterpartyTag ?? ""}
+              onChange={(e) => {
+                const value = e.currentTarget.value.toUpperCase();
+                setDraft((d) => ({ ...d, counterpartyTag: value || undefined }));
+              }}
+              error={tagInvalid ? t("statements.formats.tagInvalid") : undefined}
+            />
+          )}
           <Select
             label={t("statements.formats.dateFormat")}
             data={dateFormats.map((f) => ({
@@ -254,16 +255,22 @@ export function FormatEditor({
         </SimpleGrid>
         <ErrorAlert error={error} />
         <Group justify="flex-end">
+          {missing.length > 0 && (
+            <Text size="sm" c="red" mr="auto">
+              {t("statements.formats.missing", { fields: missing.join(", ") })}
+            </Text>
+          )}
+          {problems.includes("amountTwice") && (
+            <Text size="sm" c="red" mr="auto">
+              {t("statements.formats.amountTwice")}
+            </Text>
+          )}
           <Button variant="default" onClick={onCancel}>
             {t("common.cancel")}
           </Button>
           <Button
             loading={saving}
-            disabled={
-              !mapping ||
-              name.trim() === "" ||
-              Boolean(draft.counterpartyTag && !/^[A-Z]{2,8}$/.test(draft.counterpartyTag))
-            }
+            disabled={!mapping || name.trim() === "" || tagInvalid}
             onClick={() => mapping && onSave({ name: name.trim(), headers, mapping })}
           >
             {t("common.save")}

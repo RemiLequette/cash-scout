@@ -11,7 +11,7 @@ Un **format d'import** dit où sont, dans le fichier, ce dont l'application a be
 - la **ligne des en-têtes**, quand des lignes de titre la précèdent ;
 - un tableau des **colonnes du fichier**, avec une valeur en exemple, où l'on choisit l'**interprétation** de chacune ; sans interprétation, une colonne est conservée telle quelle. La date d'opération, la description et le montant sont obligatoires. Le montant est soit une colonne signée, soit une colonne de débit et une de crédit ;
 - le choix ne propose que ce qu'aucune autre colonne n'a déjà pris, sauf la description : plusieurs colonnes peuvent la former, et leurs textes sont mis bout à bout. Elle devient la description des écritures créées ;
-- la **balise du texte** prend la description dans un texte structuré, comme `NAME` dans `/TRTP/…/NAME/Acme/REMI/…` ;
+- quand la description est un texte structuré, comme `/TRTP/SEPA/NAME/Acme/REMI/…` chez ABN AMRO, la **balise à extraire** (`NAME`) en prend la valeur (`Acme`) comme description. Ce champ n'apparaît que pour une telle description ;
 - le **format des dates** et le **séparateur décimal** des montants et du solde.
 
 L'aperçu suit les changements. **Enregistrer** garde le format sous son nom, dans le livre : les fichiers suivants de la même banque seront reconnus. **Modifier le format** et **Nouveau format** rouvrent cet écran.

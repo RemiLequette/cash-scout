@@ -331,7 +331,7 @@
         "debit": "Débit",
         "credit": "Crédit",
         "label": "Description",
-        "counterpartyTag": "Description : balise du texte",
+        "counterpartyTag": "Description : balise à extraire (ex. NAME)",
         "balance": "Solde après la ligne",
         "accountNumber": "Numéro de compte"
       },

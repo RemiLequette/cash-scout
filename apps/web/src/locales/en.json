@@ -331,7 +331,7 @@
         "debit": "Debit",
         "credit": "Credit",
         "label": "Description",
-        "counterpartyTag": "Description: tag of the text",
+        "counterpartyTag": "Description: tag to take out (e.g. NAME)",
         "balance": "Balance after the line",
         "accountNumber": "Account number"
       },

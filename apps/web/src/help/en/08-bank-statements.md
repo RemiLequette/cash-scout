@@ -11,7 +11,7 @@ An **import format** says where the file holds what the application needs: the d
 - the **header line**, when title lines come before it;
 - a table of the **file's columns**, with a sample value, where you choose what each one is **read as**; read as nothing, a column is kept as it is. The operation date, the description and the amount are required. The amount is either one signed column, or a debit and a credit column;
 - the choice offers only what no other column has taken, except the description: several columns can make it, and their texts are joined. It becomes the description of the entries created;
-- the **tag of the text** takes the description from a structured text, such as `NAME` in `/TRTP/…/NAME/Acme/REMI/…`;
+- when the description is a structured text, such as ABN AMRO's `/TRTP/SEPA/NAME/Acme/REMI/…`, the **tag to take out** (`NAME`) gives its value (`Acme`) as the description. The field shows only for such a description;
 - the **date format** and the **decimal separator** of the amounts and of the balance.
 
 The preview follows the changes. **Save** keeps the format under its name, in the book: the next files of the same bank are recognised. **Edit the format** and **New format** open this screen again.
