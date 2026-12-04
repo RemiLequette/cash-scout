@@ -3,5 +3,17 @@
 # "cash-scout" is the network alias of the app container on the Caddy network.
 cash.smith.lequette.eu {
 	encode zstd gzip
+	# Browser protections: HTTPS only, no framing by other sites (clickjacking),
+	# and scripts, styles, images and requests from the app itself only.
+	# Mantine sets inline styles, hence 'unsafe-inline' for styles (never for scripts).
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
 	reverse_proxy cash-scout:3000
 }

@@ -101,6 +101,12 @@ describe("analysis", () => {
     const b = await bookWithAccount();
     expect((await b.analyse(new Uint8Array())).status).toBe(400);
   });
+
+  it("refuses a file over 5 MB", async () => {
+    const b = await bookWithAccount();
+    const res = await b.analyse(new Uint8Array(5 * 1024 * 1024 + 1));
+    expect(res.status).toBe(413);
+  });
 });
 
 describe("statement preview", () => {
