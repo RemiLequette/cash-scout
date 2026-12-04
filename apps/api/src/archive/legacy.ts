@@ -120,3 +120,29 @@ export function withCompensationAccounts(
     ),
   };
 }
+
+/** The names of the presets statements were read with before import formats. */
+const presetNames: Record<string, string> = {
+  boursorama: "Boursorama",
+  "caisse-epargne": "Caisse d'Epargne",
+  "abn-amro": "ABN AMRO",
+};
+
+/**
+ * Files exported before import formats name the preset of each statement: it
+ * becomes the name of its format, and the statement has no format of the book.
+ */
+export function withBatchFormats(tables: Record<string, unknown[]>): Record<string, unknown[]> {
+  if (!tables.import_batch) return tables;
+  return {
+    ...tables,
+    import_batch: tables.import_batch.map((row) => {
+      if (!isRow(row) || !("preset" in row)) return row;
+      const { preset, ...rest } = row;
+      return {
+        ...rest,
+        formatName: rest.formatName ?? presetNames[String(preset)] ?? String(preset),
+      };
+    }),
+  };
+}

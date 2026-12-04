@@ -18,6 +18,7 @@ import {
   holdingCategory,
   holdingType,
   importBatch,
+  importFormat,
   importLine,
   importRule,
   journalEntry,
@@ -57,7 +58,8 @@ export const ARCHIVED: readonly ArchivedTable[] = [
   { table: transfer, references: {} },
   { table: compensation, references: {} },
   { table: split, references: {} },
-  { table: importBatch, references: { accountId: bookAccount } },
+  { table: importFormat, references: {} },
+  { table: importBatch, references: { accountId: bookAccount, formatId: importFormat } },
   {
     table: loan,
     references: {

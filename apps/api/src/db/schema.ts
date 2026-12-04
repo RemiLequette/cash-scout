@@ -1,4 +1,4 @@
-import type { Names } from "@cash-scout/domain";
+import type { ColumnMappingInput, Names } from "@cash-scout/domain";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -859,6 +859,26 @@ export const importRule = pgTable(
   (t) => [unique().on(t.id, t.bookId), index("import_rule_book_idx").on(t.bookId, t.position)],
 );
 
+/**
+ * How a bank's statement files are read: a column mapping, and the header texts of
+ * the file it was made from, by which a new file is recognised.
+ */
+export const importFormat = pgTable(
+  "import_format",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    name: text("name").notNull(),
+    headers: jsonb("headers").$type<string[]>().notNull(),
+    mapping: jsonb("mapping").$type<ColumnMappingInput>().notNull(),
+    /** When a batch was last kept with it: the most recent wins when several fit a file. */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    ...timestamps,
+    version: version(),
+  },
+  (t) => [unique().on(t.id, t.bookId), unique().on(t.bookId, t.name)],
+);
+
 /** A statement file read for one account. */
 export const importBatch = pgTable(
   "import_batch",
@@ -866,8 +886,9 @@ export const importBatch = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     bookId: bookId(),
     accountId: uuid("account_id").notNull(),
-    /** The bank format the file was read with. */
-    preset: text("preset").notNull(),
+    /** The format the file was read with; its name stays when the format is deleted. */
+    formatId: uuid("format_id").references(() => importFormat.id, { onDelete: "set null" }),
+    formatName: text("format_name").notNull(),
     fileName: text("file_name").notNull(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,

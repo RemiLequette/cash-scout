@@ -6,7 +6,17 @@ import { money, parseAmount, toDecimalString } from "./money.js";
  * a column mapping give statement lines. Pure: the file is read elsewhere.
  */
 
-/** A column, by its header text (case ignored) or by its position (0 is the first). */
+/** A header text as compared: no accents, no case, spaces collapsed. */
+export function normaliseHeader(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+}
+
+/** A column, by its header text (case and accents ignored) or by its position (0 is the first). */
 const columnRef = z.union([z.string().min(1), z.number().int().min(0)]);
 /** One column, or several whose texts are joined with a space. */
 const field = z.union([columnRef, z.array(columnRef).min(1)]);
@@ -44,7 +54,7 @@ export const columnMappingSchema = z
     /** The balance after the line, when the bank gives one. */
     balance: columnRef.optional(),
     accountNumber: columnRef.optional(),
-    /** `iso` 2026-10-30, `dmy` 30/10/2026, `yyyymmdd` 20261030. */
+    /** `iso` 2026-10-30, `dmy` 30/10/2026 (or 30-10-2026, 30.10.2026), `yyyymmdd` 20261030. */
     dateFormat: z.enum(dateFormats),
     /** The decimal separator of the amounts. */
     decimal: z.enum([",", "."]),
@@ -102,8 +112,18 @@ const SPACES = new RegExp(`[\\s${String.fromCharCode(0xa0, 0x202f)}]`, "g");
 /** "+1 234,56" or "541.8" as an exact decimal text "1234.56", or undefined. */
 function decimalText(raw: string, decimal: "," | "."): string | undefined {
   const compact = raw.replace(SPACES, "").replace(/^\+/, "");
-  const text =
-    decimal === "," ? compact.replace(/\./g, "").replace(",", ".") : compact.replace(/,/g, "");
+  const thousands = decimal === "," ? "." : ",";
+  const [whole = "", fraction, ...more] = compact.split(decimal);
+  if (more.length > 0) return undefined;
+  // A thousands separator groups three digits: "1.234,5" read with a point is refused, not 12345.
+  const digits = whole.replace(/^-/, "");
+  if (
+    digits.includes(thousands) &&
+    !/^\d{1,3}(\.\d{3})+$/.test(digits.replaceAll(thousands, "."))
+  ) {
+    return undefined;
+  }
+  const text = whole.replaceAll(thousands, "") + (fraction === undefined ? "" : `.${fraction}`);
   return /^-?\d+(\.\d+)?$/.test(text) ? text : undefined;
 }
 
@@ -117,12 +137,12 @@ export function statementDate(
     format === "iso"
       ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
       : format === "dmy"
-        ? /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text)
+        ? /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})$/.exec(text)
         : /^(\d{4})(\d{2})(\d{2})$/.exec(text);
   if (!match) return undefined;
   const [year, month, day] =
     format === "dmy"
-      ? [match[3]!, match[2]!.padStart(2, "0"), match[1]!.padStart(2, "0")]
+      ? [match[4]!, match[3]!.padStart(2, "0"), match[1]!.padStart(2, "0")]
       : [match[1]!, match[2]!, match[3]!];
   const iso = `${year}-${month}-${day}`;
   const date = new Date(`${iso}T00:00:00Z`);
@@ -142,9 +162,9 @@ export function readStatement(
 ): ParsedStatement {
   const header = table[mapping.headerRow];
   if (!header) throw new RangeError("The file has no header line");
-  const names = header.map((cell) => cell.trim().toLocaleLowerCase());
+  const names = header.map(normaliseHeader);
   const indexOf = (ref: string | number): number => {
-    const index = typeof ref === "number" ? ref : names.indexOf(ref.trim().toLocaleLowerCase());
+    const index = typeof ref === "number" ? ref : names.indexOf(normaliseHeader(ref));
     if (index < 0 || index >= header.length) {
       throw new RangeError(`Column "${ref}" is not in the file`);
     }

@@ -4,7 +4,21 @@
 
 ## 1. Lire le fichier
 
-Choisissez le **compte**, le **format de la banque** et le **fichier CSV** exporté. ABN AMRO fournit un fichier `.xls` : ouvrez-le dans un tableur et enregistrez-le d'abord en CSV (séparateur `;`, virgule décimale). Le fichier est lu et affiché ligne par ligne, avec la somme des lignes et un avertissement quand les soldes de la banque ne se raccordent pas. Rien n'est encore enregistré.
+Choisissez le **compte** et le **fichier** exporté par la banque : CSV, ou Excel (`.xlsx`, `.xls`, la première feuille). Le séparateur et l'encodage d'un CSV sont devinés.
+
+Un **format d'import** dit quelle colonne du fichier est quoi. Quand les colonnes du fichier sont exactement celles d'un format du livre (majuscules et accents mis à part), il est reconnu et choisi tout seul ; la liste **Format** permet d'en prendre un autre. Sinon, l'écran du format s'ouvre avec une proposition, tirée des noms des colonnes et de leurs valeurs :
+
+- la **ligne des en-têtes**, quand des lignes de titre la précèdent ;
+- pour chaque champ, la **colonne** du fichier (avec une valeur en exemple) : la date d'opération, le libellé et le montant sont obligatoires. Le montant est soit une colonne signée, soit une colonne de débit et une de crédit ;
+- plusieurs colonnes peuvent former le libellé, la contrepartie, le mémo ou la catégorie de la banque : leurs textes sont mis bout à bout ;
+- la **balise du libellé** prend la contrepartie dans un libellé structuré, comme `NAME` dans `/TRTP/…/NAME/Acme/REMI/…` ;
+- le **format des dates** et le **séparateur décimal** des montants et du solde.
+
+L'aperçu suit les changements. **Enregistrer** garde le format sous son nom, dans le livre : les fichiers suivants de la même banque seront reconnus. **Modifier le format** et **Nouveau format** rouvrent cet écran.
+
+La section **Formats d'import**, en bas de la page, liste les formats du livre : on y renomme un format et on change ses colonnes avec **Modifier le format**, ou on le supprime. Les relevés déjà gardés gardent le nom de leur format.
+
+Le fichier est lu et affiché ligne par ligne, avec la somme des lignes et un avertissement quand les soldes de la banque ne se raccordent pas. Rien n'est encore enregistré.
 
 **Garder pour la revue** enregistre les lignes comme un relevé dans la liste en dessous : la revue peut durer plusieurs séances. Une ligne qu'un relevé plus ancien du même compte contient déjà est marquée **Déjà vue** : deux exports qui se chevauchent ne comptent pas deux fois ce qu'ils ont en commun.
 

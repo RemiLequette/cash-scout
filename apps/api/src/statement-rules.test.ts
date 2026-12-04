@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
+import { addFormat } from "../test/bank-formats.js";
 import { createHarness, defaultNature, household } from "../test/harness.js";
 
 const h = createHarness();
@@ -51,11 +52,12 @@ async function setup() {
     created(`${ref}/sub-categories`, { categoryId, names: { fr: name } });
   const rules = `/books/${bookId}/statements/rules`;
   const batches = `/books/${bookId}/statements/batches`;
+  const formatId = await addFormat(owner, bookId);
   const keep = async () =>
     (await (
       await owner.request(
         "POST",
-        `${batches}?preset=boursorama&account=${accountId}&name=a.csv`,
+        `${batches}?format=${formatId}&account=${accountId}&name=a.csv`,
         statement,
       )
     ).json()) as { id: string; proposed: number };

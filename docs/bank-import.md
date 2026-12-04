@@ -26,9 +26,9 @@ Consequences: one parser per bank layout, a spreadsheet reader for `.xls`, no re
 A file is read in two layers, so the same code serves any bank:
 
 - `packages/domain/src/statement.ts`: a **column mapping** (the columns by header text or position, the date format, the decimal separator, one signed amount or debit and credit columns) turns a table of cells into statement lines. A line that cannot be read is reported and left out; a file that lacks a mapped column is refused, which catches a file given to the wrong preset.
-- `apps/api/src/statements/`: reads a CSV file into that table (encoding, delimiter, byte order mark), and holds the **presets** of the banks (Boursorama, Caisse d'Epargne and ABN AMRO). ABN AMRO gives a `.xls` file: there is no spreadsheet reader, the file is saved as CSV from a spreadsheet first (French settings, `;` and decimal comma, UTF-8 or ANSI: the encoding is detected). The counterparty is the `NAME` of the structured description (`counterpartyTag`); card payments have none.
+- `apps/api/src/statements/`: reads a CSV or spreadsheet file into that table. The mappings are the book's **import formats** (see [Import formats and spreadsheets](#import-formats-and-spreadsheets-built)); until then they were **presets** in the code (Boursorama, Caisse d'Epargne and ABN AMRO). ABN AMRO's `.xls` file is read as it is. The counterparty is the `NAME` of the structured description (`counterpartyTag`); card payments have none.
 
-A first screen uses it: **Import a statement** in the book's menu. The user picks the account, the bank format and the CSV file; `POST /books/:bookId/statements/preview` reads it and returns the lines, the sum, the account numbers the file mentions, the lines it could not read, and the days whose balance does not follow. Nothing is saved: it is the base of the review screen.
+A first screen uses it: **Import a statement** in the book's menu. The user picks the account and the file, then a format (recognised, chosen or made); `POST /books/:bookId/statements/preview` reads it and returns the lines, the sum, the account numbers the file mentions, the lines it could not read, and the days whose balance does not follow. Nothing is saved: it is the base of the review screen.
 
 **Batches** keep what was read. "Keep for review" stores the file as an `import_batch` (the account, the format, the file name, who added it) with one `import_line` per line: the fields read, the source cells, a status (to review, validated, ignored) and a **fingerprint**. A batch can be opened again, over several sittings, and deleted with its lines; the journal is not touched. A line is flagged **seen before** when an earlier batch of the same account holds the same fingerprint, so two overlapping exports do not double what they share. Batches are only visible to editors and owners of the book (row-level security), since a statement holds account numbers and labels.
 
@@ -41,6 +41,19 @@ A first screen uses it: **Import a statement** in the book's menu. The user pick
 **Undo.** "Undo the import" deletes the entries the batch created, gives the entries it reconciled their date, amount and flag back (each matched line keeps them in `previous_date`, `previous_amount` and `previous_reconciled`), and returns the lines to validated, so the batch can be changed or imported again. An entry the user deleted or changed since is left alone and counted. The opening balance is not restored.
 
 Checked on a year of real statements: every line of both files is read. Boursorama's balance is the balance at the **end of the day**, so it checks the sum of a day, not of one line; it held on 165 of 167 day changes.
+
+## Import formats and spreadsheets (built)
+
+Decisions from a brainstorm on 2026-12-04, built the same day. They replace the static presets and the save as CSV of ABN AMRO.
+
+- **Spreadsheets.** `.xlsx` and `.xls` are read on the API into the same table of cells as a CSV, from the first sheet. The library is SheetJS, installed from its own CDN tarball (the npm package is stale). A number cell becomes a text with a decimal point, a date cell an ISO date, so the mapping reads them without a date format or decimal separator of its own.
+- **Formats belong to the book.** An `import_format` row holds a unique name, the column mapping of `packages/domain/src/statement.ts` (with its header row), the header texts of the file it was made from, and when a batch last used it. There are no file settings: a CSV's encoding and delimiter are always guessed. Editors and owners share them, under the same row-level security as the batches. A batch keeps the format it was read with (`format_id`) and its name (`format_name`), which stays when the format is deleted.
+- **No presets in the code.** A migration creates Boursorama, Caisse d'Epargne and ABN AMRO as ordinary formats in each existing book; a new book starts with none.
+- **Detection.** The file is read first without a format: CSV delimiter and encoding guessed, header row found. A format is recognised when the file's header texts are **exactly** its signature, case and accents ignored. One match is used at once (the most recently used when several fit), and the user can still pick another. No match opens the mapping.
+- **Mapping screen.** For each standard field (date, value date, amount or debit and credit, label, counterparty, memo, reference, bank category, balance, account number), a choice among the file's columns, with sample values. Several columns can be joined (bank category). A header that appears twice is kept by position (Boursorama's two "Solde"). The date format and the decimal separator are proposed from the samples. The counterparty can be a tag of the label (ABN AMRO's `NAME`). Saved under a name, the format is then used for the preview.
+- Formats are listed, renamed, edited and deleted from the import screen, like the rules. Without a file, a format is edited against its stored headers.
+- **Amounts** read with the wrong decimal separator are refused, not misread: a thousands separator must group three digits, so `1500,50` read with a point is an unreadable line rather than 150050.
+- The code: `packages/domain/src/statement-format.ts` (detection, proposal, drafts), `apps/api/src/statements/file.ts` (CSV and spreadsheets), `apps/api/src/routes/statement-formats.ts`, `POST …/statements/analyse` (the first lines, the format recognised, a proposal), and `preview` taking a `format` or a `mapping` being made.
 
 ## Pipeline
 
@@ -135,11 +148,10 @@ Boursorama and ABN AMRO give the account number on each line. An account that st
 3. **Rules.** The rule model, the engine (pure, in `packages/domain`), creation from the review.
 4. **Duplicates, reconciliations and transfers.** The matching, then the warnings in the review.
 
-Step 1 is built: the README, the architecture and the online help are updated with it. Step 2 is built (ABN AMRO through a CSV saved from its `.xls`, no spreadsheet reader): reading, preview, batches, the review and the import into the journal are done. Step 3 is built in its first form (see [Rules](#rules)): rules with a text, bank category, direction and amount conditions, and a sub-category, description or ignore action; regular expressions and the transfer action wait.
+Step 1 is built: the README, the architecture and the online help are updated with it. Step 2 is built (with a spreadsheet reader since 2026-12-04): reading, preview, batches, the review and the import into the journal are done. Step 3 is built in its first form (see [Rules](#rules)): rules with a text, bank category, direction and amount conditions, and a sub-category, description or ignore action; regular expressions and the transfer action wait.
 
 ## Open points
 
 - The tolerance on amount and date to reconcile a forecast.
-- A real `.xls` reader (browser or API, and which library) to spare the save as CSV.
 - Whether the rules can be shared across books, or stay in one book.
 - Which fields are required to create an account's identity (IBAN format check, masking in the interface).

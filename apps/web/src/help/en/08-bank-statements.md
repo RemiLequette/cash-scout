@@ -4,7 +4,21 @@
 
 ## 1. Read the file
 
-Choose the **account**, the **format of the bank** and the exported **CSV file**. ABN AMRO gives an `.xls` file: open it in a spreadsheet and save it as CSV first (separator `;`, decimal comma). The file is read and shown line by line, with the sum of the lines and a warning when the balances of the bank do not follow. Nothing is saved yet.
+Choose the **account** and the **file** exported by the bank: CSV, or Excel (`.xlsx`, `.xls`, the first sheet). The separator and encoding of a CSV are guessed.
+
+An **import format** says which column of the file is what. When the columns of the file are exactly those of a format of the book (case and accents aside), it is recognised and chosen by itself; the **Format** list lets you take another one. Otherwise the format screen opens with a proposal, drawn from the names of the columns and their values:
+
+- the **header line**, when title lines come before it;
+- for each field, the **column** of the file (with a sample value): the operation date, the label and the amount are required. The amount is either one signed column, or a debit and a credit column;
+- several columns can make the label, the counterparty, the memo or the bank category: their texts are joined;
+- the **tag of the label** takes the counterparty from a structured label, such as `NAME` in `/TRTP/…/NAME/Acme/REMI/…`;
+- the **date format** and the **decimal separator** of the amounts and of the balance.
+
+The preview follows the changes. **Save** keeps the format under its name, in the book: the next files of the same bank are recognised. **Edit the format** and **New format** open this screen again.
+
+The **Import formats** section, at the bottom of the page, lists the formats of the book: rename a format or change its columns with **Edit the format**, or delete it. Statements already kept keep the name of their format.
+
+The file is read and shown line by line, with the sum of the lines and a warning when the balances of the bank do not follow. Nothing is saved yet.
 
 **Keep for review** saves the lines as a statement in the list below, so the review can take several sittings. A line that an earlier statement of the same account already holds is marked **Seen before**: two exports that overlap do not count twice what they share.
 

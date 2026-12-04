@@ -1,4 +1,11 @@
-import { formatMoney, parseAmount, type StatementPreview as Preview } from "@cash-scout/domain";
+import {
+  draftFromMapping,
+  formatMoney,
+  parseAmount,
+  type ColumnMapping,
+  type MappingDraft,
+  type StatementPreview as Preview,
+} from "@cash-scout/domain";
 import {
   ActionIcon,
   Alert,
@@ -13,10 +20,19 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNameOf, useReference } from "../reference";
-import { useBatches, useDeleteBatch, useKeepBatch, usePresets, usePreview } from "../statements";
+import {
+  useAnalyse,
+  useBatches,
+  useDeleteBatch,
+  useFormats,
+  useKeepBatch,
+  usePreview,
+  useSaveFormat,
+} from "../statements";
+import { FormatEditor, FormatsPanel } from "./Formats";
 import { BatchReview } from "./BatchReview";
 import { QuickCreate, WithCreate } from "./QuickCreate";
 import { RulesPanel } from "./Rules";
@@ -41,45 +57,94 @@ function ErrorAlert({ error }: { error: Error | null }) {
 export function Statements({ bookId }: { bookId: string }) {
   const { t } = useTranslation();
   const reference = useReference(bookId);
-  const presets = usePresets(bookId);
+  const formats = useFormats(bookId);
+  const analyse = useAnalyse(bookId);
   const preview = usePreview(bookId);
   const keep = useKeepBatch(bookId);
+  const saveFormat = useSaveFormat(bookId);
   const nameOf = useNameOf(reference.data?.defaultLanguage);
   const money = useMoney();
   const [accountId, setAccountId] = useState<string | null>(null);
-  const [presetId, setPresetId] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [pickedFormat, setFormatId] = useState<string | null>(null);
+  // A format deleted meanwhile is no longer chosen.
+  const formatId =
+    pickedFormat !== null && formats.data?.some((f) => f.id === pickedFormat) !== false
+      ? pickedFormat
+      : null;
+  /** The mapping screen, open on a new format or one of the book. */
+  const [editing, setEditing] = useState<{
+    id?: string;
+    name: string;
+    initial: MappingDraft;
+  } | null>(null);
+  const [liveMapping, setLiveMapping] = useState<ColumnMapping | null>(null);
   const [kept, setKept] = useState<{ lines: number } | null>(null);
   const [creating, setCreating] = useState(false);
 
   const accounts = (reference.data?.accounts ?? [])
     .filter((a) => !a.archived)
     .sort((a, b) => nameOf(a.names).localeCompare(nameOf(b.names)));
+  const analysis = analyse.data;
+  const rows = analysis?.rows ?? null;
 
-  function read(next: { accountId: string | null; presetId: string | null; file: File | null }) {
-    setAccountId(next.accountId);
-    setPresetId(next.presetId);
-    setFile(next.file);
+  function chooseFile(next: File | null) {
+    setFile(next);
+    setFormatId(null);
+    setEditing(null);
     setKept(null);
     keep.reset();
-    if (next.accountId && next.presetId && next.file) {
-      preview.mutate({ file: next.file, preset: next.presetId, accountId: next.accountId });
-    } else {
-      preview.reset();
-    }
+    analyse.reset();
+    if (!next) return;
+    analyse.mutate(next, {
+      onSuccess: (result) => {
+        if (result.formatId) setFormatId(result.formatId);
+        else setEditing({ name: "", initial: result.proposal });
+      },
+    });
   }
 
+  function editFormat(id: string) {
+    const format = formats.data?.find((f) => f.id === id);
+    if (!format || !rows) return;
+    const headers = rows[format.mapping.headerRow ?? 0] ?? format.headers;
+    setEditing({ id, name: format.name, initial: draftFromMapping(headers, format.mapping) });
+  }
+
+  // The preview follows the account, the file and the format, or the mapping being made.
+  const request =
+    !accountId || !file
+      ? null
+      : editing
+        ? liveMapping && { mapping: liveMapping }
+        : formatId && { format: formatId };
+  const requestKey = request ? JSON.stringify(request) : null;
+  useEffect(() => {
+    if (!requestKey || !accountId || !file) {
+      preview.reset();
+      return;
+    }
+    const timer = setTimeout(
+      () => preview.mutate({ file, accountId, ...(JSON.parse(requestKey) as object) }),
+      300,
+    );
+    return () => clearTimeout(timer);
+    // preview is a new object on each render; the key says what to read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestKey, accountId, file]);
+  const onMapping = useCallback((mapping: ColumnMapping | null) => setLiveMapping(mapping), []);
+
   function keepBatch() {
-    if (!accountId || !presetId || !file) return;
+    if (!accountId || !formatId || !file || editing) return;
     keep.mutate(
-      { file, preset: presetId, accountId },
+      { file, format: formatId, accountId },
       {
         onSuccess: (batch) => {
           setKept({ lines: batch.lines });
           setAccountId(null);
-          setPresetId(null);
           setFile(null);
-          preview.reset();
+          setFormatId(null);
+          analyse.reset();
         },
       },
     );
@@ -93,50 +158,101 @@ export function Statements({ bookId }: { bookId: string }) {
           {t("statements.intro")}
         </Text>
         <Paper withBorder p="md">
-          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+          <SimpleGrid cols={{ base: 1, sm: 3 }} style={{ alignItems: "start" }}>
             <WithCreate label={t("reference.newAccount")} onCreate={() => setCreating(true)}>
               <Select
                 label={t("statements.account")}
                 data={accounts.map((a) => ({ value: a.id, label: nameOf(a.names) }))}
                 value={accountId}
-                onChange={(value) => read({ accountId: value, presetId, file })}
+                onChange={setAccountId}
               />
             </WithCreate>
-            <Select
-              label={t("statements.format")}
-              data={(presets.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
-              value={presetId}
-              onChange={(value) => read({ accountId, presetId: value, file })}
-            />
             <FileInput
               label={t("statements.file")}
               placeholder={t("statements.choose")}
-              accept=".csv,text/csv"
+              accept=".csv,.txt,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               clearable
               value={file}
-              onChange={(value) => read({ accountId, presetId, file: value })}
+              onChange={chooseFile}
             />
+            {analysis && !editing && (
+              <Stack gap={4}>
+                <Select
+                  label={t("statements.format")}
+                  data={(formats.data ?? []).map((f) => ({ value: f.id, label: f.name }))}
+                  value={formatId}
+                  onChange={setFormatId}
+                />
+                <Group gap="xs">
+                  <Button
+                    size="compact-sm"
+                    variant="subtle"
+                    disabled={!formatId}
+                    onClick={() => formatId && editFormat(formatId)}
+                  >
+                    {t("statements.formats.edit")}
+                  </Button>
+                  <Button
+                    size="compact-sm"
+                    variant="subtle"
+                    onClick={() => setEditing({ name: "", initial: analysis.proposal })}
+                  >
+                    {t("statements.formats.new")}
+                  </Button>
+                </Group>
+              </Stack>
+            )}
           </SimpleGrid>
         </Paper>
-        <ErrorAlert error={preview.error ?? keep.error} />
+        {editing && rows && (
+          <FormatEditor
+            key={editing.id ?? "new"}
+            rows={rows}
+            initial={editing.initial}
+            name={editing.name}
+            saving={saveFormat.isPending}
+            error={saveFormat.error}
+            onMapping={onMapping}
+            onSave={(format) =>
+              saveFormat.mutate(
+                { id: editing.id, format },
+                {
+                  onSuccess: (saved) => {
+                    setFormatId(saved.id);
+                    setEditing(null);
+                    setLiveMapping(null);
+                  },
+                },
+              )
+            }
+            onCancel={() => {
+              saveFormat.reset();
+              setEditing(null);
+              setLiveMapping(null);
+            }}
+          />
+        )}
+        <ErrorAlert error={analyse.error ?? preview.error ?? keep.error} />
         {kept && <Alert color="teal">{t("statements.kept", { count: kept.lines })}</Alert>}
-        {preview.data && (
+        {preview.data && request && (
           <PreviewResult
             preview={preview.data}
             money={money}
             keeping={keep.isPending}
+            canKeep={!editing && formatId !== null}
             onKeep={keepBatch}
           />
         )}
       </Stack>
       <SavedBatches bookId={bookId} />
       <RulesPanel bookId={bookId} />
+      <FormatsPanel bookId={bookId} />
       {creating && (
         <QuickCreate
           kind="account"
           bookId={bookId}
           onClose={() => setCreating(false)}
-          onCreated={(id) => read({ accountId: id, presetId, file })}
+          onCreated={(id) => setAccountId(id)}
         />
       )}
     </Stack>
@@ -147,11 +263,13 @@ function PreviewResult({
   preview,
   money,
   keeping,
+  canKeep,
   onKeep,
 }: {
   preview: Preview;
   money: Money;
   keeping: boolean;
+  canKeep: boolean;
   onKeep: () => void;
 }) {
   const { t } = useTranslation();
@@ -178,7 +296,7 @@ function PreviewResult({
               </Text>
             )}
           </Stack>
-          <Button onClick={onKeep} loading={keeping} disabled={lines.length === 0}>
+          <Button onClick={onKeep} loading={keeping} disabled={!canKeep || lines.length === 0}>
             {t("statements.keep")}
           </Button>
         </Group>

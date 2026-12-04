@@ -40,7 +40,7 @@ export async function batchOf(tx: Tx, bookId: string, id: string, lock = false) 
     .select({
       id: importBatch.id,
       accountId: importBatch.accountId,
-      preset: importBatch.preset,
+      formatName: importBatch.formatName,
       fileName: importBatch.fileName,
       createdAt: importBatch.createdAt,
     })

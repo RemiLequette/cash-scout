@@ -1,7 +1,11 @@
 import { zValidator } from "@hono/zod-validator";
 import {
+  columnMappingSchema,
   importRequestSchema,
   lineFingerprints,
+  matchFormat,
+  proposeMapping,
+  readStatement,
   money,
   previewOf,
   reviewChangesSchema,
@@ -10,11 +14,11 @@ import {
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { withUser, type Db } from "../db/client.js";
-import { importBatch, importLine } from "../db/schema.js";
+import { withUser, type Db, type Tx } from "../db/client.js";
+import { importBatch, importFormat, importLine } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
-import { readStatementFile } from "../statements/file.js";
-import { presets } from "../statements/presets.js";
+import { readTable } from "../statements/file.js";
+import { formatOf, formatsOf, statementFormatRoutes } from "./statement-formats.js";
 import { statementRuleRoutes } from "./statement-rules.js";
 import {
   applyChanges,
@@ -36,13 +40,11 @@ const MAX_BYTES = 5 * 1024 * 1024;
 /** Lines go into the database a few hundred at a time, within the parameter limit. */
 const CHUNK = 500;
 
-/** What an upload names: the file's bytes, its name, its bank format and its account. */
-async function readUpload(query: Record<string, string>, body: ArrayBuffer) {
-  const preset = presets.find((p) => p.id === query.preset);
-  if (!preset) {
-    throw new HTTPException(400, { message: "Unknown statement format" });
-  }
-  const accountId = idOf(query.account ?? "", "Account");
+/** The first lines of a file sent back by the analysis: enough to map its columns. */
+const ANALYSED_ROWS = 40;
+
+/** An uploaded file's bytes and name. */
+function readUpload(query: Record<string, string>, body: ArrayBuffer) {
   const content = new Uint8Array(body);
   if (content.length === 0) {
     throw new HTTPException(400, { message: "The file is empty" });
@@ -50,17 +52,56 @@ async function readUpload(query: Record<string, string>, body: ArrayBuffer) {
   if (content.length > MAX_BYTES) {
     throw new HTTPException(413, { message: "The file is too large" });
   }
-  return { preset, accountId, content, name: (query.name ?? "statement.csv").slice(0, 200) };
+  return { content, name: (query.name ?? "statement.csv").slice(0, 200) };
 }
 
-/** Reads the uploaded file with its format; a file of another format is a 400. */
-function parseUpload(file: Awaited<ReturnType<typeof readUpload>>, currency: string) {
+/** The file as a table of cells; a spreadsheet that cannot be read is a 400. */
+function tableOf(content: Uint8Array) {
   try {
-    return readStatementFile(file.content, file.preset, currency);
+    return readTable(content);
+  } catch (error) {
+    if (error instanceof RangeError) throw new HTTPException(400, { message: error.message });
+    throw error;
+  }
+}
+
+/**
+ * The mapping a preview reads with: a format of the book (`format`), or one being
+ * made on the mapping screen (`mapping`, as JSON).
+ */
+async function mappingOf(tx: Tx, bookId: string, query: Record<string, string>) {
+  if (query.format) {
+    const format = await formatOf(tx, bookId, idOf(query.format, "Format"));
+    return { name: format.name, id: format.id, mapping: columnMappingSchema.parse(format.mapping) };
+  }
+  if (query.mapping) {
+    let json: unknown;
+    try {
+      json = JSON.parse(query.mapping);
+    } catch {
+      throw new HTTPException(400, { message: "Invalid mapping" });
+    }
+    const mapping = columnMappingSchema.safeParse(json);
+    if (!mapping.success) throw new HTTPException(400, { message: "Invalid mapping" });
+    return { name: null, id: null, mapping: mapping.data };
+  }
+  throw new HTTPException(400, { message: "Unknown statement format" });
+}
+
+/** Reads the file's lines with a mapping; a file the mapping does not fit is a 400. */
+function parseWith(
+  table: string[][],
+  format: Awaited<ReturnType<typeof mappingOf>>,
+  currency: string,
+) {
+  try {
+    return readStatement(table, format.mapping, currency);
   } catch (error) {
     if (error instanceof RangeError) {
       throw new HTTPException(400, {
-        message: `This file does not look like a ${file.preset.name} statement: ${error.message}`,
+        message: format.name
+          ? `This file does not look like a ${format.name} statement: ${error.message}`
+          : error.message,
       });
     }
     throw error;
@@ -77,24 +118,49 @@ export function statementRoutes(db: Db) {
     new Hono<AppEnv>()
       .route("/rules", statementRuleRoutes(db))
 
-      .get("/presets", async (c) => {
+      .route("/formats", statementFormatRoutes(db))
+
+      // Reads a file without a format: its first lines, the format of the book
+      // whose headers are exactly the file's, and a mapping to start from when
+      // none is. Nothing is saved.
+      .post("/analyse", async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        await withUser(db, me, (tx) => requireRole(tx, bookId, me, "editor"));
-        return c.json(presets.map(({ id, name }) => ({ id, name })));
+        const file = readUpload(c.req.query(), await c.req.arrayBuffer());
+        const formats = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          return formatsOf(tx, bookId);
+        });
+        const { kind, table } = tableOf(file.content);
+        if (table.length === 0) throw new HTTPException(400, { message: "The file is empty" });
+        const known = matchFormat(
+          table,
+          formats.map((f) => ({ ...f, mapping: columnMappingSchema.parse(f.mapping) })),
+        );
+        return c.json({
+          kind,
+          rows: table.slice(0, ANALYSED_ROWS),
+          formatId: known?.id ?? null,
+          proposal: proposeMapping(table),
+        });
       })
 
-      // The body is the file itself; the query names the preset and the account,
-      // whose currency the amounts are read in.
+      // The body is the file itself; the query names the format (or a mapping being
+      // made) and the account, whose currency the amounts are read in.
       .post("/preview", async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        const file = await readUpload(c.req.query(), await c.req.arrayBuffer());
-        const account = await withUser(db, me, async (tx) => {
+        const query = c.req.query();
+        const file = readUpload(query, await c.req.arrayBuffer());
+        const accountId = idOf(query.account ?? "", "Account");
+        const { account, format } = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
-          return usable(accountOf(tx, bookId, file.accountId), "account");
+          return {
+            account: await usable(accountOf(tx, bookId, accountId), "account"),
+            format: await mappingOf(tx, bookId, query),
+          };
         });
-        const parsed = parseUpload(file, account.currency);
+        const parsed = parseWith(tableOf(file.content).table, format, account.currency);
         return c.json(previewOf(parsed, account.currency));
       })
 
@@ -102,11 +168,17 @@ export function statementRoutes(db: Db) {
       .post("/batches", async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        const file = await readUpload(c.req.query(), await c.req.arrayBuffer());
+        const query = c.req.query();
+        const file = readUpload(query, await c.req.arrayBuffer());
+        const accountId = idOf(query.account ?? "", "Account");
+        // A batch is kept with a format of the book, never a mapping being made.
+        if (!query.format) throw new HTTPException(400, { message: "Unknown statement format" });
+        const { table } = tableOf(file.content);
         const created = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
-          const account = await usable(accountOf(tx, bookId, file.accountId), "account");
-          const parsed = parseUpload(file, account.currency);
+          const account = await usable(accountOf(tx, bookId, accountId), "account");
+          const format = await mappingOf(tx, bookId, { format: query.format! });
+          const parsed = parseWith(table, format, account.currency);
           if (parsed.lines.length === 0) {
             throw new HTTPException(400, { message: "The file holds no line to import" });
           }
@@ -114,12 +186,17 @@ export function statementRoutes(db: Db) {
             .insert(importBatch)
             .values({
               bookId,
-              accountId: file.accountId,
-              preset: file.preset.id,
+              accountId,
+              formatId: format.id,
+              formatName: format.name!,
               fileName: file.name,
               createdBy: me,
             })
             .returning({ id: importBatch.id });
+          await tx
+            .update(importFormat)
+            .set({ lastUsedAt: new Date() })
+            .where(eq(importFormat.id, format.id!));
           const prints = lineFingerprints(parsed.lines);
           const rows = parsed.lines.map((line, i) => ({
             bookId,
@@ -157,7 +234,7 @@ export function statementRoutes(db: Db) {
             .select({
               id: importBatch.id,
               accountId: importBatch.accountId,
-              preset: importBatch.preset,
+              formatName: importBatch.formatName,
               fileName: importBatch.fileName,
               createdAt: importBatch.createdAt,
               lines: sql<number>`count(${importLine.id})::int`,
@@ -228,7 +305,7 @@ export function statementRoutes(db: Db) {
         return c.json({
           id: batch.id,
           accountId: batch.accountId,
-          preset: batch.preset,
+          formatName: batch.formatName,
           fileName: batch.fileName,
           createdAt: batch.createdAt.toISOString(),
           currency,

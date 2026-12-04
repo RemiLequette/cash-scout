@@ -202,7 +202,7 @@
     "duplicate": "Seen before",
     "deleteConfirm": "Delete the statement {name} and its lines? Entries already imported stay in the journal, but these lines will no longer be recognised as seen before.",
     "title": "Import a bank statement",
-    "intro": "Choose the account, your bank's format and the exported CSV file. The file is read and shown here; nothing enters the journal before the review and the import.",
+    "intro": "Choose the account and the file exported by the bank, CSV or Excel. A known format is recognised by its columns; otherwise, say which column is what. Nothing enters the journal before the review and the import.",
     "account": "Account",
     "format": "Bank format",
     "file": "File",
@@ -299,6 +299,44 @@
       "down": "Move down",
       "edit": "Edit",
       "deleteConfirm": "Delete the rule {name}? Its proposals to lines not yet accepted are taken back."
+    },
+    "formats": {
+      "title": "Import formats",
+      "none": "No format yet: the first file imported creates one.",
+      "name": "Format name",
+      "columns": "Columns",
+      "lastUsed": "Last used",
+      "edit": "Edit the format",
+      "new": "New format",
+      "deleteConfirm": "Delete the format {name}? Statements already kept stay.",
+      "headerRow": "Header line",
+      "column": "Column {n}",
+      "required": "Required",
+      "amountTwice": "An amount, or a debit and a credit, not both",
+      "tagInvalid": "2 to 8 capital letters",
+      "dateFormat": "Date format",
+      "dateFormats": {
+        "iso": "2026-10-30",
+        "dmy": "30/10/2026",
+        "yyyymmdd": "20261030"
+      },
+      "decimal": "Amounts",
+      "balanceDecimal": "Balance",
+      "fields": {
+        "date": "Operation date",
+        "valueDate": "Value date",
+        "amount": "Signed amount",
+        "debit": "Debit",
+        "credit": "Credit",
+        "label": "Label",
+        "counterparty": "Counterparty",
+        "counterpartyTag": "Counterparty: tag of the label",
+        "memo": "Memo",
+        "reference": "Reference",
+        "bankCategory": "Bank category",
+        "balance": "Balance after the line",
+        "accountNumber": "Account number"
+      }
     }
   },
   "dashboard": {

@@ -1,4 +1,12 @@
-import type { ImportRequest, ReviewChanges, RuleInput, StatementPreview } from "@cash-scout/domain";
+import type {
+  ColumnMapping,
+  ImportFormatInput,
+  ImportRequest,
+  MappingDraft,
+  ReviewChanges,
+  RuleInput,
+  StatementPreview,
+} from "@cash-scout/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "./api";
 
@@ -20,7 +28,7 @@ const base = (bookId: string) => `/api/books/${bookId}/statements`;
 export interface Batch {
   id: string;
   accountId: string;
-  preset: string;
+  formatName: string;
   fileName: string;
   createdAt: string;
   lines: number;
@@ -71,7 +79,7 @@ export interface BatchLine {
 export interface BatchDetail {
   id: string;
   accountId: string;
-  preset: string;
+  formatName: string;
   fileName: string;
   createdAt: string;
   currency: string;
@@ -92,30 +100,89 @@ export interface BatchDetail {
   } | null;
 }
 
-/** The formats of statements the API can read. */
-export function usePresets(bookId: string) {
+/** An import format of the book, as the API gives it. */
+export interface ImportFormat {
+  id: string;
+  name: string;
+  headers: string[];
+  mapping: ColumnMapping;
+  lastUsedAt: string | null;
+}
+
+const formatsKey = (bookId: string) => ["books", bookId, "statements", "formats"];
+
+/** The import formats of the book, the most recently used first. */
+export function useFormats(bookId: string) {
   return useQuery({
-    queryKey: ["books", bookId, "statements", "presets"],
+    queryKey: formatsKey(bookId),
     queryFn: async () =>
-      (await (await checked(await fetch(`${base(bookId)}/presets`))).json()) as {
-        id: string;
-        name: string;
-      }[],
+      (await (await checked(await fetch(`${base(bookId)}/formats`))).json()) as ImportFormat[],
   });
 }
 
+/** Creates a format, or replaces the one with `id`. */
+export function useSaveFormat(bookId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id?: string | undefined; format: ImportFormatInput }) =>
+      (await (
+        await sendJson(
+          `${base(bookId)}/formats${input.id ? `/${input.id}` : ""}`,
+          input.id ? "PUT" : "POST",
+          input.format,
+        )
+      ).json()) as ImportFormat,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: formatsKey(bookId) }),
+  });
+}
+
+export function useDeleteFormat(bookId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await checked(await fetch(`${base(bookId)}/formats/${id}`, { method: "DELETE" }));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: formatsKey(bookId) }),
+  });
+}
+
+/** What the API reads of a file before any format: its first lines, a known format, a proposal. */
+export interface Analysis {
+  kind: "csv" | "spreadsheet";
+  rows: string[][];
+  formatId: string | null;
+  proposal: MappingDraft;
+}
+
+export function useAnalyse(bookId: string) {
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const query = new URLSearchParams({ name: file.name });
+      return (await (
+        await checked(
+          await fetch(`${base(bookId)}/analyse?${query}`, {
+            method: "POST",
+            headers: { "content-type": "application/octet-stream" },
+            body: await file.arrayBuffer(),
+          }),
+        )
+      ).json()) as Analysis;
+    },
+  });
+}
+
+/** A file to read for an account, with a format of the book or a mapping being made. */
 export interface Upload {
   file: File;
-  preset: string;
   accountId: string;
+  format?: string | undefined;
+  mapping?: ColumnMapping | undefined;
 }
 
 async function upload(bookId: string, path: string, input: Upload) {
-  const query = new URLSearchParams({
-    preset: input.preset,
-    account: input.accountId,
-    name: input.file.name,
-  });
+  const query = new URLSearchParams({ account: input.accountId, name: input.file.name });
+  if (input.format) query.set("format", input.format);
+  if (input.mapping) query.set("mapping", JSON.stringify(input.mapping));
   return checked(
     await fetch(`${base(bookId)}/${path}?${query}`, {
       method: "POST",

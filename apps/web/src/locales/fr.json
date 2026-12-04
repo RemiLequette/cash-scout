@@ -202,7 +202,7 @@
     "duplicate": "Déjà vue",
     "deleteConfirm": "Supprimer le relevé {name} et ses lignes ? Les écritures déjà importées restent dans le journal, mais ces lignes ne seront plus reconnues comme déjà vues.",
     "title": "Importer un relevé bancaire",
-    "intro": "Choisissez le compte, le format de votre banque et le fichier CSV exporté. Le fichier est lu et affiché ici ; rien n'entre dans le journal avant la revue et l'import.",
+    "intro": "Choisissez le compte et le fichier exporté par la banque, CSV ou Excel. Un format déjà connu est reconnu à ses colonnes ; sinon, indiquez quelle colonne est quoi. Rien n'entre dans le journal avant la revue et l'import.",
     "account": "Compte",
     "format": "Format de la banque",
     "file": "Fichier",
@@ -299,6 +299,44 @@
       "down": "Descendre",
       "edit": "Modifier",
       "deleteConfirm": "Supprimer la règle {name} ? Ses propositions aux lignes pas encore acceptées sont retirées."
+    },
+    "formats": {
+      "title": "Formats d'import",
+      "none": "Aucun format : le premier fichier importé en crée un.",
+      "name": "Nom du format",
+      "columns": "Colonnes",
+      "lastUsed": "Dernier usage",
+      "edit": "Modifier le format",
+      "new": "Nouveau format",
+      "deleteConfirm": "Supprimer le format {name} ? Les relevés déjà gardés restent.",
+      "headerRow": "Ligne des en-têtes",
+      "column": "Colonne {n}",
+      "required": "Obligatoire",
+      "amountTwice": "Un montant, ou un débit et un crédit, pas les deux",
+      "tagInvalid": "De 2 à 8 lettres majuscules",
+      "dateFormat": "Format des dates",
+      "dateFormats": {
+        "iso": "2026-10-30",
+        "dmy": "30/10/2026",
+        "yyyymmdd": "20261030"
+      },
+      "decimal": "Montants",
+      "balanceDecimal": "Solde",
+      "fields": {
+        "date": "Date d'opération",
+        "valueDate": "Date de valeur",
+        "amount": "Montant signé",
+        "debit": "Débit",
+        "credit": "Crédit",
+        "label": "Libellé",
+        "counterparty": "Contrepartie",
+        "counterpartyTag": "Contrepartie : balise du libellé",
+        "memo": "Mémo",
+        "reference": "Référence",
+        "bankCategory": "Catégorie de la banque",
+        "balance": "Solde après la ligne",
+        "accountNumber": "Numéro de compte"
+      }
     }
   },
   "dashboard": {
