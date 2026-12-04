@@ -49,6 +49,8 @@ export const bookUpdateSchema = z
     name: z.string().trim().min(1).max(100),
     defaultLanguage: languageSchema,
     languages: z.array(languageSchema).min(1).max(10),
+    /** The date a demo book is shown at; null for a real book. Left unchanged when absent. */
+    demoDate: z.iso.date().nullable().optional(),
     version: versionSchema.optional(),
   })
   .refine((b) => b.languages.includes(b.defaultLanguage), {

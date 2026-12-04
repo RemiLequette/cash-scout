@@ -71,7 +71,10 @@
     "memberUserHint": "Chercher par nom ou e-mail",
     "noOtherUser": "Aucun autre utilisateur. Le super utilisateur crée les utilisateurs dans la page Utilisateurs.",
     "loans": "Emprunts",
-    "wealth": "Patrimoine"
+    "wealth": "Patrimoine",
+    "demoDate": "Date de démo",
+    "demoDateHint": "Livre de démo : il est montré à cette date au lieu d'aujourd'hui. Vide pour un vrai livre.",
+    "demoBadge": "Démo · {date}"
   },
   "admin": {
     "title": "Utilisateurs",

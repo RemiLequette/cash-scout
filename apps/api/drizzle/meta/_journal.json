@@ -358,6 +358,13 @@
       "when": 1796398901319,
       "tag": "0050_rule_transfers_splits",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796401617660,
+      "tag": "0051_demo_date",
+      "breakpoints": true
     }
   ]
 }

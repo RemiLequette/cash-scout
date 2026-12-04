@@ -46,6 +46,7 @@ const bookColumns = {
   name: book.name,
   currency: book.currency,
   defaultLanguage: book.defaultLanguage,
+  demoDate: book.demoDate,
 };
 
 const bookIdOf = (param: string) => idOf(param);
@@ -103,7 +104,13 @@ export function booksRoutes(db: Db, events: BookEvents) {
           );
         });
         return c.json(
-          { id, ...input, languages: [input.defaultLanguage], role: "owner" as BookRole },
+          {
+            id,
+            ...input,
+            demoDate: null,
+            languages: [input.defaultLanguage],
+            role: "owner" as BookRole,
+          },
           201,
         );
       })

@@ -30,6 +30,7 @@ import type { AppEnv } from "../http.js";
 import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
 import {
   accountOf,
+  bookTodayOf,
   createEntry,
   refuseTransferSubCategory,
   subCategoryOf,
@@ -213,7 +214,7 @@ function outLoan({ row, events, currency }: Loan, lines: LoanLine[], date: strin
 
 /** One loan as the list shows it, its capital check included. */
 async function respond(tx: Tx, bookId: string, id: string) {
-  const date = new Date().toISOString().slice(0, 10);
+  const date = await bookTodayOf(tx, bookId);
   const all = await loadLoans(tx, bookId);
   const found = all.find((one) => one.row.id === id);
   if (!found) {

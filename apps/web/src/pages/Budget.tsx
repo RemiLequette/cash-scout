@@ -32,6 +32,7 @@ import {
   type Entry,
   type MonthEnd,
   monthsOfYear,
+  currentYear,
 } from "../journal";
 import { useMonthNames } from "../options";
 import { useNameOf, useReference, type Reference } from "../reference";
@@ -100,7 +101,7 @@ export function BudgetPage({
   canEdit: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(currentYear);
   const [planning, setPlanning] = useState<string | null>(null);
   /** Raised to start the category's editor again, from what is stored. */
   const [revision, setRevision] = useState(0);

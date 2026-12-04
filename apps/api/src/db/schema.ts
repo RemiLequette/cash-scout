@@ -121,6 +121,11 @@ export const book = pgTable("book", {
   currency: char("currency", { length: 3 }).notNull(),
   /** Default language of the book's reference data (BCP 47). */
   defaultLanguage: text("default_language").notNull(),
+  /**
+   * Set on a demo book: the date it is shown at, in place of today's date, so
+   * its story stays the same whenever it is shown (docs/demo.md).
+   */
+  demoDate: date("demo_date", { mode: "string" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   version: version(),
 });

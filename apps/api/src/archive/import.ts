@@ -72,6 +72,8 @@ const archiveSchema = z.object({
     name: z.string().trim().min(1).max(100),
     currency: currencySchema,
     defaultLanguage: languageSchema,
+    // Files from before demo books have none.
+    demoDate: z.iso.date().nullable().optional(),
     createdAt: timestamp,
   }),
   languages: z.array(languageSchema).min(1).max(10),

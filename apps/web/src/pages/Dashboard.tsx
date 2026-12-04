@@ -29,6 +29,7 @@ import {
   useJournal,
   useMonthEnds,
   type JournalFilters,
+  currentYear,
 } from "../journal";
 import { useMonthNames } from "../options";
 import { useNameOf, useReference } from "../reference";
@@ -100,7 +101,7 @@ export function Dashboard({ bookId, bookCurrency }: { bookId: string; bookCurren
   const { t, i18n } = useTranslation();
   const reference = useReference(bookId);
   const nameOf = useNameOf(reference.data?.defaultLanguage);
-  const [year, setYear] = useState(() => new Date().getFullYear());
+  const [year, setYear] = useState(currentYear);
   const [rounded, setRounded] = useRounded();
   const dashboard = useDashboard(bookId, year);
   // null: the default, natures and groups open and categories closed.
@@ -365,7 +366,7 @@ function Grid(props: {
 
   // Months ahead show what is planned: they read differently from the past ones.
   // The month under way is shaded.
-  const thisYear = data.year === new Date().getFullYear();
+  const thisYear = data.year === currentYear();
   const monthClass = (month: number) =>
     cx(
       month > data.currentMonth && classes.ahead,

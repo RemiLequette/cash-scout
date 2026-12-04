@@ -33,7 +33,7 @@ import {
   type Allocation,
   type Holding,
 } from "../holdings";
-import { decimalInput, formatDate, today } from "../journal";
+import { currentYear, decimalInput, formatDate, today } from "../journal";
 import { useLoans } from "../loans";
 import { useNameOf, useReference, type Reference } from "../reference";
 import { DataTable } from "../table";
@@ -382,7 +382,7 @@ function AllocationForm({
                   {
                     year: String(
                       draft.years.length === 0
-                        ? new Date().getFullYear()
+                        ? currentYear()
                         : Math.max(...draft.years.map((y) => Number(y.year))) + 1,
                     ),
                     shares: {},
