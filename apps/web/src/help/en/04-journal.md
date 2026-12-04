@@ -33,6 +33,16 @@ An entry counts in the month of its date. When it falls just before or just afte
 - **Duplicate** copies an existing entry.
 - **Mark reconciled** and **Mark as forecast** change the status of an entry from the list.
 
+## Acting on several entries
+
+Filter the journal, then click **Select** (on a phone, under **Filters**): every entry shown is ticked. Untick those to leave alone, then choose **Mark reconciled**, **Mark as forecast**, **Change sub-category** or **Delete**. **Undo** takes back the whole action at once.
+
+- Only the entries loaded are concerned: on a long period, the journal tells how many it shows.
+- **Delete** leaves the sides of transfers and the parts of splits: open one to delete the whole.
+- **Change sub-category** also changes parts of splits, except to a transfer sub-category, but not transfers.
+- Marking one part of a split marks the whole split.
+- Compensations and budget lines have no tick box.
+
 ## Splits
 
 A **split** counts one bank movement in several sub-categories. Example: a manager pays you 850 of net rent, which you record as 1000 of gross rent and −150 of management fees. **New entry ▾ › New split**, the account, the **bank amount** (850) and a line per part.

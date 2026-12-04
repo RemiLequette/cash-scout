@@ -201,6 +201,8 @@ export type JournalChange =
   | { action: "update"; id: string; body: EntryUpdate }
   | { action: "delete"; id: string }
   | { action: "reconcile"; ids: string[]; reconciled: boolean }
+  | { action: "bulkDelete"; ids: string[] }
+  | { action: "bulkSubCategory"; ids: string[]; subCategoryId: string }
   | { action: "createTransfer"; body: TransferInput }
   | { action: "updateTransfer"; id: string; body: TransferUpdate }
   | { action: "deleteTransfer"; id: string }
@@ -234,6 +236,17 @@ export function useJournalChange(bookId: string) {
             journal.reconcile.$post({
               param,
               json: { ids: change.ids, reconciled: change.reconciled },
+            }),
+          );
+          return;
+        case "bulkDelete":
+          await unwrap(journal["bulk-delete"].$post({ param, json: { ids: change.ids } }));
+          return;
+        case "bulkSubCategory":
+          await unwrap(
+            journal["bulk-sub-category"].$post({
+              param,
+              json: { ids: change.ids, subCategoryId: change.subCategoryId },
             }),
           );
           return;

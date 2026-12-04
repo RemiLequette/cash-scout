@@ -33,6 +33,16 @@ Une écriture compte dans le mois de sa date. Quand elle tombe juste avant ou ju
 - **Dupliquer** copie une écriture existante.
 - **Marquer rapprochées** et **Marquer en prévision** changent le statut d'une écriture depuis la liste.
 
+## Agir sur plusieurs écritures
+
+Filtrez le journal, puis cliquez sur **Sélectionner** (sur téléphone, sous **Filtres**) : toutes les écritures affichées sont cochées. Décochez celles à épargner, puis choisissez **Marquer rapprochées**, **Marquer en prévision**, **Changer la sous-catégorie** ou **Supprimer**. **Annuler** défait toute l'action d'un coup.
+
+- Seules les écritures chargées sont concernées : sur une longue période, le journal indique combien il en montre.
+- **Supprimer** laisse les côtés de transferts et les parts de ventilations : ouvrez-les pour supprimer l'ensemble.
+- **Changer la sous-catégorie** touche aussi les parts de ventilations, sauf vers une sous-catégorie de transfert, mais pas les transferts.
+- Marquer une part d'une ventilation marque la ventilation entière.
+- Les compensations et les lignes Budget ne se cochent pas.
+
 ## Ventilations
 
 Une **ventilation** compte un seul mouvement bancaire dans plusieurs sous-catégories. Exemple : un gestionnaire verse 850 de loyer net, que vous enregistrez en 1000 de loyer brut et −150 de frais de gestion. **Nouvelle écriture ▾ › Nouvelle ventilation**, le compte, le **montant bancaire** (850) et une ligne par part.

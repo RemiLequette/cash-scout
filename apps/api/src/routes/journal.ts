@@ -2,6 +2,8 @@ import { zValidator } from "@hono/zod-validator";
 import {
   bookAmount,
   budgetMonth,
+  bulkDeleteSchema,
+  bulkSubCategorySchema,
   entryInputSchema,
   entryUpdateSchema,
   journalQuerySchema,
@@ -397,6 +399,62 @@ export async function deleteEntry(tx: Tx, bookId: string, id: string, version?: 
   if (deleted.length === 0) return missing("Entry", version);
 }
 
+/**
+ * Deletes the ordinary entries among those given. A side of a transfer or a
+ * compensation, or a part of a split, goes only with its whole: it stays.
+ */
+export async function deleteEntries(tx: Tx, bookId: string, ids: string[]) {
+  const deleted = await tx
+    .delete(journalEntry)
+    .where(
+      and(
+        eq(journalEntry.bookId, bookId),
+        inArray(journalEntry.id, ids),
+        isNull(journalEntry.transferId),
+        isNull(journalEntry.compensationId),
+        isNull(journalEntry.splitId),
+      ),
+    )
+    .returning({ id: journalEntry.id });
+  return deleted.length;
+}
+
+/**
+ * Gives a sub-category to the ordinary entries and split parts among those
+ * given. The sides of transfers and compensations keep theirs, and so do split
+ * parts when the sub-category is one of a transfer category.
+ */
+export async function recategorizeEntries(
+  tx: Tx,
+  bookId: string,
+  ids: string[],
+  subCategoryId: string,
+) {
+  await usable(subCategoryOf(tx, bookId, subCategoryId), "sub-category");
+  const [target] = await tx
+    .select({ transfer: nature.transfer })
+    .from(subCategory)
+    .innerJoin(category, eq(category.id, subCategory.categoryId))
+    .innerJoin(nature, eq(nature.id, category.natureId))
+    .where(and(eq(subCategory.id, subCategoryId), eq(subCategory.bookId, bookId)));
+  const updated = await tx
+    .update(journalEntry)
+    .set({ subCategoryId })
+    .where(
+      and(
+        eq(journalEntry.bookId, bookId),
+        inArray(journalEntry.id, ids),
+        isNull(journalEntry.transferId),
+        isNull(journalEntry.compensationId),
+        target?.transfer ? isNull(journalEntry.splitId) : undefined,
+      ),
+    )
+    .returning({ splitId: journalEntry.splitId });
+  const splitIds = new Set(updated.flatMap((row) => (row.splitId ? [row.splitId] : [])));
+  for (const id of splitIds) await touchSplit(tx, bookId, id);
+  return updated.length;
+}
+
 /** The parts of splits, by split. */
 export async function splitsOf(tx: Tx, bookId: string, ids: string[]) {
   const parts = new Map<string, EntryRow[]>();
@@ -777,6 +835,29 @@ export function journalRoutes(db: Db) {
             .returning({ id: journalEntry.id });
         });
         return c.json({ updated: updated.length });
+      })
+
+      // Several entries at once, as one action to undo.
+      .post("/bulk-delete", zValidator("json", bulkDeleteSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const { ids } = c.req.valid("json");
+        const deleted = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          return deleteEntries(tx, bookId, ids);
+        });
+        return c.json({ deleted });
+      })
+
+      .post("/bulk-sub-category", zValidator("json", bulkSubCategorySchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const { ids, subCategoryId } = c.req.valid("json");
+        const updated = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          return recategorizeEntries(tx, bookId, ids, subCategoryId);
+        });
+        return c.json({ updated });
       })
 
       .patch("/:id", zValidator("json", entryUpdateSchema), async (c) => {
