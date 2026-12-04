@@ -1,7 +1,7 @@
 import type { ColumnMappingInput } from "@cash-scout/domain";
 
 /**
- * The formats of three banks, as the migration `0044_import_formats` creates them
+ * The formats of three banks, as the migration `0045_import_formats` creates them
  * in the books that existed then. Tests use them on the anonymised fixtures.
  */
 export interface BankFormat {

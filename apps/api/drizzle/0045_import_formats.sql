@@ -14,5 +14,7 @@ CREATE TABLE "import_format" (
 --> statement-breakpoint
 ALTER TABLE "import_batch" ADD COLUMN "format_id" uuid;--> statement-breakpoint
 ALTER TABLE "import_batch" ADD COLUMN "format_name" text;--> statement-breakpoint
-ALTER TABLE "import_format" ADD CONSTRAINT "import_format_book_id_book_id_fk" FOREIGN KEY ("book_id") REFERENCES "public"."book"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "import_batch" ADD CONSTRAINT "import_batch_format_id_import_format_id_fk" FOREIGN KEY ("format_id") REFERENCES "public"."import_format"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "import_format" ADD CONSTRAINT "import_format_book_id_book_id_fk" FOREIGN KEY ("book_id") REFERENCES "public"."book"("id") ON DELETE cascade ON UPDATE no action DEFERRABLE;--> statement-breakpoint
+ALTER TABLE "import_batch" ADD CONSTRAINT "import_batch_format_id_import_format_id_fk" FOREIGN KEY ("format_id") REFERENCES "public"."import_format"("id") ON DELETE set null ON UPDATE no action DEFERRABLE;--> statement-breakpoint
+-- A format is book data: its changes can be undone (0044_undo.sql).
+CREATE TRIGGER undo_record AFTER INSERT OR UPDATE OR DELETE ON import_format FOR EACH ROW EXECUTE FUNCTION undo_record();
