@@ -256,6 +256,15 @@ export const reconcileSchema = z.object({
   reconciled: z.boolean(),
 });
 
+/** Deletes several entries at once; what is linked to other entries stays. */
+export const bulkDeleteSchema = z.object({ ids: reconcileSchema.shape.ids });
+
+/** Gives several entries the same sub-category at once. */
+export const bulkSubCategorySchema = z.object({
+  ids: reconcileSchema.shape.ids,
+  subCategoryId: z.uuid(),
+});
+
 /** Filters of the journal list. Dates are inclusive. */
 export const journalQuerySchema = z.object({
   from: entryDateSchema.optional(),

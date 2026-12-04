@@ -507,6 +507,15 @@
     "count": "{count, plural, one {# entry} other {# entries}}",
     "markReconciled": "Mark reconciled",
     "markForecast": "Mark as forecast",
+    "bulk": {
+      "select": "Select",
+      "selected": "{count} selected",
+      "subCategory": "Change sub-category",
+      "apply": "{count, plural, one {Change # entry} other {Change # entries}}",
+      "deleteConfirm": "{count, plural, one {Delete # entry?} other {Delete # entries?}}",
+      "left": "{count, plural, one {(# linked entry stays)} other {(# linked entries stay)}}",
+      "done": "Done"
+    },
     "invalid": {
       "date": "Enter a date.",
       "accountId": "Pick an account.",

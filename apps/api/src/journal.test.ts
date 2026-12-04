@@ -365,6 +365,69 @@ describe("journal list and balances", () => {
   });
 });
 
+describe("bulk changes", () => {
+  it("changes the sub-category of several entries, as one action to undo", async () => {
+    const b = await bookWithReference();
+    const one = await b.add({});
+    const two = await b.add({});
+    const kept = await b.add({});
+    const post = (path: string, body: unknown) => b.owner.request("POST", b.journal(path), body);
+    const subs = async () => {
+      const list = await json<{ entries: Entry[] }>(b.owner.request("GET", b.journal()));
+      return new Map(list.entries.map((e) => [e.id, e.subCategoryId]));
+    };
+
+    const changed = await json<{ updated: number }>(
+      post("/bulk-sub-category", { ids: [one.id, two.id], subCategoryId: b.market.id }),
+    );
+    expect(changed.updated).toBe(2);
+    expect(await subs()).toEqual(
+      new Map([
+        [one.id, b.market.id],
+        [two.id, b.market.id],
+        [kept.id, b.bakery.id],
+      ]),
+    );
+
+    const deleted = await json<{ deleted: number }>(
+      post("/bulk-delete", { ids: [one.id, two.id] }),
+    );
+    expect(deleted.deleted).toBe(2);
+    expect([...(await subs()).keys()]).toEqual([kept.id]);
+    await json(b.owner.request("POST", `/books/${b.bookId}/undo`));
+    expect((await subs()).size).toBe(3);
+  });
+
+  it("refuses viewers, and a sub-category or entries of another book", async () => {
+    const mine = await bookWithReference();
+    const theirs = await bookWithReference();
+    const entry = await mine.add({});
+    const foreign = await theirs.add({});
+    const refused = await mine.owner.request("POST", mine.journal("/bulk-sub-category"), {
+      ids: [entry.id],
+      subCategoryId: theirs.market.id,
+    });
+    expect(refused.status).toBe(400);
+    const untouched = await json<{ deleted: number }>(
+      mine.owner.request("POST", mine.journal("/bulk-delete"), { ids: [foreign.id] }),
+    );
+    expect(untouched.deleted).toBe(0);
+
+    const viewer = await h.signedInUser();
+    await json(
+      mine.owner.request("POST", `/books/${mine.bookId}/members`, {
+        email: viewer.email,
+        role: "viewer",
+      }),
+      201,
+    );
+    const asViewer = await viewer.request("POST", mine.journal("/bulk-delete"), {
+      ids: [entry.id],
+    });
+    expect(asViewer.status).toBe(403);
+  });
+});
+
 describe("frequent descriptions", () => {
   it("gives the most used ones with their latest entry, without planned entries", async () => {
     const b = await bookWithReference();

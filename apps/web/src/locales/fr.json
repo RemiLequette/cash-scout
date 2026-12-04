@@ -507,6 +507,15 @@
     "count": "{count, plural, one {# écriture} other {# écritures}}",
     "markReconciled": "Marquer rapprochées",
     "markForecast": "Marquer en prévision",
+    "bulk": {
+      "select": "Sélectionner",
+      "selected": "{count, plural, one {# sélectionnée} other {# sélectionnées}}",
+      "subCategory": "Changer la sous-catégorie",
+      "apply": "{count, plural, one {Changer # écriture} other {Changer # écritures}}",
+      "deleteConfirm": "{count, plural, one {Supprimer # écriture ?} other {Supprimer # écritures ?}}",
+      "left": "{count, plural, one {(# écriture liée reste)} other {(# écritures liées restent)}}",
+      "done": "Terminer"
+    },
     "invalid": {
       "date": "Saisissez une date.",
       "accountId": "Choisissez un compte.",

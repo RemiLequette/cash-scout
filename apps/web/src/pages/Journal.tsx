@@ -67,6 +67,7 @@ import {
 import { currencyOptions } from "../options";
 import { useNameOf, useReference, useSubCategoryOptions, type Reference } from "../reference";
 import { AccountChart } from "./AccountChart";
+import { BulkBar } from "./BulkBar";
 import { CompensationForm, type CompensationDraft } from "./CompensationForm";
 import { SplitForm, splitFromEntry, type SplitDraft } from "./SplitForm";
 import { TransferForm } from "./TransferForm";
@@ -1137,6 +1138,26 @@ interface EntryViewProps {
   canEdit: boolean;
   onReconcile: (id: string, reconciled: boolean) => void;
   onOpen: (entry: Entry) => void;
+  /** While selecting: whether the entry is ticked; undefined otherwise. */
+  selected?: boolean;
+  /** While selecting, set on every entry: a click ticks or unticks it. */
+  selecting: boolean;
+  onSelect: (id: string) => void;
+}
+
+/** The tick box of an entry; a compensation has none, as nothing applies to it. */
+function Tick({ row, selected, onSelect }: Pick<EntryViewProps, "row" | "selected" | "onSelect">) {
+  const { t } = useTranslation();
+  if (selected === undefined) return null;
+  return (
+    <Checkbox
+      size="xs"
+      aria-label={`${t("journal.bulk.select")} ${row.entry.description || row.sub}`}
+      checked={selected}
+      onClick={(e) => e.stopPropagation()}
+      onChange={() => onSelect(row.entry.id)}
+    />
+  );
 }
 
 /** Estimated heights of a not yet drawn entry, so that the page keeps its length. */
@@ -1231,14 +1252,26 @@ const TableEntry = memo(function TableEntry({
   canEdit,
   onReconcile,
   onOpen,
+  selected,
+  selecting,
+  onSelect,
 }: EntryViewProps) {
   const { i18n } = useTranslation();
   const { entry } = row;
+  const click = selecting
+    ? selected === undefined
+      ? undefined
+      : () => onSelect(entry.id)
+    : canEdit
+      ? () => onOpen(entry)
+      : undefined;
   return (
-    <Table.Tr
-      style={canEdit ? { cursor: "pointer" } : undefined}
-      onClick={canEdit ? () => onOpen(entry) : undefined}
-    >
+    <Table.Tr style={click ? { cursor: "pointer" } : undefined} onClick={click}>
+      {selecting && (
+        <Table.Td>
+          <Tick row={row} selected={selected} onSelect={onSelect} />
+        </Table.Td>
+      )}
       <Table.Td style={{ whiteSpace: "nowrap" }}>
         {formatDay(entry.date, i18n.language)}
         <ShiftMark entry={entry} />
@@ -1259,12 +1292,12 @@ const TableEntry = memo(function TableEntry({
       <Table.Td>
         <RunningBalance entry={entry} />
       </Table.Td>
-      <Table.Td onClick={(e) => e.stopPropagation()}>
+      <Table.Td onClick={selecting ? undefined : (e) => e.stopPropagation()}>
         {/* A compensation has nothing to reconcile. */}
         {!entry.compensationId && (
           <Status
             reconciled={entry.reconciled}
-            canEdit={canEdit}
+            canEdit={canEdit && !selecting}
             onToggle={() => onReconcile(entry.id, !entry.reconciled)}
           />
         )}
@@ -1280,16 +1313,20 @@ const CardEntry = memo(function CardEntry({
   canEdit,
   onReconcile,
   onOpen,
+  selected,
+  selecting,
+  onSelect,
 }: EntryViewProps) {
   const { i18n } = useTranslation();
   const { entry } = row;
   return (
     <Paper withBorder radius="md" p="xs">
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+        <Tick row={row} selected={selected} onSelect={onSelect} />
         <UnstyledButton
           style={{ flex: 1, minWidth: 0 }}
-          disabled={!canEdit}
-          onClick={() => onOpen(entry)}
+          disabled={selecting ? selected === undefined : !canEdit}
+          onClick={() => (selecting ? onSelect(entry.id) : onOpen(entry))}
         >
           <Text size="sm" fw={500} truncate>
             {entry.transferId && <TransferBadge leg={entry.transferLeg} />}
@@ -1312,7 +1349,7 @@ const CardEntry = memo(function CardEntry({
           {!entry.compensationId && (
             <Status
               reconciled={entry.reconciled}
-              canEdit={canEdit}
+              canEdit={canEdit && !selecting}
               onToggle={() => onReconcile(entry.id, !entry.reconciled)}
             />
           )}
@@ -1334,6 +1371,8 @@ interface MonthEndViewProps {
   account: string;
   bookCurrency: string;
   canEdit: boolean;
+  /** The table has a column of tick boxes; a budget line has none. */
+  selecting: boolean;
   onSettle: (line: MonthEnd, reconciled: boolean) => void;
 }
 
@@ -1383,6 +1422,7 @@ const MonthEndTableRow = memo(function MonthEndTableRow(props: MonthEndViewProps
   const { line } = props;
   return (
     <Table.Tr bg="var(--mantine-color-default-hover)" title={t("journal.monthEndHint")}>
+      {props.selecting && <Table.Td />}
       <Table.Td style={{ whiteSpace: "nowrap" }}>{formatDay(line.date, i18n.language)}</Table.Td>
       <Table.Td>
         <Group gap={6} wrap="nowrap">
@@ -1405,11 +1445,11 @@ const MonthEndTableRow = memo(function MonthEndTableRow(props: MonthEndViewProps
         </Text>
       </Table.Td>
       <Table.Td>{t("journal.monthEnd")}</Table.Td>
-      <Table.Td style={{ whiteSpace: "nowrap" }}>{props.account}</Table.Td>
-      <Table.Td />
       <Table.Td>
         <MonthEndAmount line={line} bookCurrency={props.bookCurrency} />
       </Table.Td>
+      {/* A budget line is not in the account's balance. */}
+      <Table.Td />
       <Table.Td>
         <MonthEndStatus line={line} canEdit={props.canEdit} onSettle={props.onSettle} />
       </Table.Td>
@@ -1626,6 +1666,20 @@ export function Journal({
     setFormKey((key) => key + 1);
   }, []);
 
+  /** While selecting, the entries unticked: what is filtered starts ticked. */
+  const [unticked, setUnticked] = useState<Set<string> | null>(null);
+  const selecting = unticked !== null;
+  const onSelect = useCallback(
+    (id: string) =>
+      setUnticked((current) => {
+        if (!current) return current;
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
+
   // Newest first, so that the latest entries are the ones loaded; shown oldest first.
   const list = useJournal(
     bookId,
@@ -1730,6 +1784,8 @@ export function Journal({
 
   const entries = list.data?.entries ?? [];
   const total = list.data?.total ?? 0;
+  const tickable = entries.filter((e) => !e.compensationId);
+  const ticked = unticked ? tickable.filter((e) => !unticked.has(e.id)) : [];
   const truncated = total > entries.length;
   const byMonth = new Map<string, Row[]>();
   for (const row of rows) {
@@ -1769,7 +1825,8 @@ export function Journal({
     categoryCode: categoryOf.get(line.categoryId)?.code,
     account: accountName.get(line.accountId) ?? "",
     bookCurrency,
-    canEdit,
+    canEdit: canEdit && !selecting,
+    selecting,
     onSettle,
   });
   // Past entries and budget lines that are still forecasts, by account; the
@@ -1807,6 +1864,9 @@ export function Journal({
     canEdit,
     onReconcile,
     onOpen,
+    selected: unticked && !row.entry.compensationId ? !unticked.has(row.entry.id) : undefined,
+    selecting,
+    onSelect,
   });
 
   const moreFilters = (
@@ -1834,16 +1894,33 @@ export function Journal({
     </>
   );
 
-  const columns = 7;
+  const columns = selecting ? 8 : 7;
 
   const accountPicker = (
     <AccountPicker
       accounts={accounts}
       overdue={overdueByAccount}
       value={accountId}
-      onChange={setAccountId}
+      onChange={(id) => {
+        setAccountId(id);
+        setUnticked(null);
+      }}
       fullWidth={isMobile}
     />
+  );
+
+  const selectButton = canEdit && (
+    <Button
+      size="xs"
+      variant={selecting ? "light" : "default"}
+      onClick={() => {
+        setUnticked(selecting ? null : new Set());
+        // On a phone the filters would leave no room for the entries.
+        if (isMobile) setFiltersOpen(false);
+      }}
+    >
+      {t("journal.bulk.select")}
+    </Button>
   );
 
   const top = (
@@ -1890,7 +1967,10 @@ export function Journal({
             )}
           </Group>
           <Collapse expanded={filtersOpen}>
-            <Stack gap={6}>{moreFilters}</Stack>
+            <Stack gap={6}>
+              {moreFilters}
+              {selectButton}
+            </Stack>
           </Collapse>
         </Stack>
       ) : (
@@ -1922,6 +2002,7 @@ export function Journal({
               ? `${t("journal.filters")} (${activeFilters})`
               : t("journal.filters")}
           </Button>
+          {selectButton}
           {canEdit && (
             <NewEntryButton
               bookId={bookId}
@@ -1942,6 +2023,18 @@ export function Journal({
         <Collapse expanded={filtersOpen}>
           <Group gap="xs">{moreFilters}</Group>
         </Collapse>
+      )}
+      {selecting && (
+        <BulkBar
+          reference={ref}
+          entries={tickable}
+          selected={ticked}
+          // Not on what a filter being typed or loaded is about to replace.
+          busy={change.isPending || list.isPlaceholderData || search !== q}
+          onAll={(on) => setUnticked(new Set(on ? [] : tickable.map((e) => e.id)))}
+          onChange={(next) => change.mutate(next, { onSuccess: () => setUnticked(null) })}
+          onClose={() => setUnticked(null)}
+        />
       )}
       {canEdit && !canAdd && <Text c="dimmed">{t("journal.needsReference")}</Text>}
       <ErrorAlert error={list.error ?? change.error ?? monthEnds.error ?? balancesError} />
@@ -2046,6 +2139,7 @@ export function Journal({
         >
           <Table.Thead>
             <Table.Tr style={{ whiteSpace: "nowrap" }}>
+              {selecting && <Table.Th w={32} />}
               <Table.Th w={64}>{t("journal.date")}</Table.Th>
               <Table.Th>{t("journal.description")}</Table.Th>
               <Table.Th>{t("journal.category")}</Table.Th>

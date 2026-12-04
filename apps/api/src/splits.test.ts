@@ -146,6 +146,30 @@ describe("splits", () => {
     expect(entries.map((e) => [e.id, e.amount, e.splitId])).toEqual([[entry.id, "-100.00", null]]);
   });
 
+  it("changes parts in bulk and never deletes them", async () => {
+    const s = await setup();
+    const split = await s.create();
+    const ids = split.parts.map((p) => p.id);
+
+    const deleted = await json<{ deleted: number }>(
+      s.owner.request("POST", s.url("/journal/bulk-delete"), { ids }),
+    );
+    expect(deleted.deleted).toBe(0);
+    const changed = await json<{ updated: number }>(
+      s.owner.request("POST", s.url("/journal/bulk-sub-category"), {
+        ids,
+        subCategoryId: s.fees.id,
+      }),
+    );
+    expect(changed.updated).toBe(2);
+    expect((await s.journal()).map((e) => e.subCategoryId)).toEqual([s.fees.id, s.fees.id]);
+    // The split was changed: the version read before is refused.
+    await status(
+      s.owner.request("PATCH", s.url(`/splits/${split.id}`), s.body({ version: split.version })),
+      409,
+    );
+  });
+
   it("moves and reconciles all parts from one of them", async () => {
     const s = await setup();
     const split = await s.create();
