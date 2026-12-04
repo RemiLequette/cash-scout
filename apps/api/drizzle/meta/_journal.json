@@ -351,6 +351,13 @@
       "when": 1796381720945,
       "tag": "0049_rule_without_bank_category",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796398901319,
+      "tag": "0050_rule_transfers_splits",
+      "breakpoints": true
     }
   ]
 }

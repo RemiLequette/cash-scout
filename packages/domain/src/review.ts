@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { daysBetween, rateSchema } from "./journal.js";
+import { amountTextSchema, daysBetween, maxSplitParts, rateSchema } from "./journal.js";
 
 /**
  * Reviewing an import batch (see docs/bank-import.md): what is decided for each
@@ -96,6 +96,25 @@ export function matchLines(
 
 export type LineStatus = "review" | "validated" | "ignored" | "imported";
 
+/**
+ * A fixed part of the split a line is to create, proposed by a rule or chosen in
+ * the review. The line's sub-category and description are the remainder's, which
+ * takes what the fixed parts leave of the bank amount (see docs/splits.md).
+ */
+export const fixedPartSchema = z.object({
+  subCategoryId: z.uuid(),
+  description: z.string().trim().max(500).default(""),
+  /** Signed, in the account's currency. */
+  amount: amountTextSchema,
+});
+export type FixedPart = z.output<typeof fixedPartSchema>;
+
+/** The fixed parts of a split: one at least, the remainder being the line itself. */
+export const fixedPartsSchema = z
+  .array(fixedPartSchema)
+  .min(1)
+  .max(maxSplitParts - 1);
+
 /** What is decided for a line: a new entry in a sub-category, or an existing entry. */
 export interface LineDecision {
   status: LineStatus;
@@ -103,6 +122,8 @@ export interface LineDecision {
   entryId: string | null;
   /** With a sub-category of a transfer nature: the other account of a transfer to create. */
   transferAccountId: string | null;
+  /** The new entry is the remainder of a split with fixed parts. */
+  split: boolean;
 }
 
 export const lineChangeSchema = z
@@ -119,9 +140,14 @@ export const lineChangeSchema = z
      */
     transferAccountId: z.uuid().nullable().optional(),
     description: z.string().trim().max(500).nullable().optional(),
+    /** The new entry is the remainder of a split with these fixed parts; null for none. */
+    parts: fixedPartsSchema.nullable().optional(),
   })
   .refine((c) => !(c.subCategoryId && c.entryId), {
     message: "A line is a new entry or an existing one, not both",
+  })
+  .refine((c) => !(c.parts && (c.entryId || c.transferAccountId)), {
+    message: "A split is a new entry, not a transfer",
   });
 export type LineChange = z.infer<typeof lineChangeSchema>;
 
@@ -153,26 +179,44 @@ export function decide(current: LineDecision, change: Omit<LineChange, "id">): L
     subCategoryId: current.subCategoryId,
     entryId: current.entryId,
     transferAccountId: current.transferAccountId,
+    split: current.split,
   };
   if (change.subCategoryId !== undefined) {
     next.subCategoryId = change.subCategoryId;
     if (change.subCategoryId) next.entryId = null;
-    else next.transferAccountId = null;
+    else {
+      next.transferAccountId = null;
+      next.split = false;
+    }
     next.status = change.subCategoryId ? "validated" : "review";
   }
   if (change.transferAccountId !== undefined) {
     next.transferAccountId = change.transferAccountId;
-    if (change.transferAccountId) next.entryId = null;
+    if (change.transferAccountId) {
+      next.entryId = null;
+      next.split = false;
+    }
+  }
+  if (change.parts !== undefined) {
+    next.split = change.parts !== null;
+    if (next.split) {
+      next.entryId = null;
+      next.transferAccountId = null;
+    }
   }
   if (change.entryId !== undefined) {
     next.entryId = change.entryId;
     if (change.entryId) {
       next.subCategoryId = null;
       next.transferAccountId = null;
+      next.split = false;
     }
     next.status = change.entryId || next.subCategoryId ? "validated" : "review";
   }
   if (change.status !== undefined) next.status = change.status;
+  if (next.split && !next.subCategoryId) {
+    throw new RangeError("A split needs the sub-category of its remainder");
+  }
   if (next.status === "validated" && !next.subCategoryId && !next.entryId) {
     throw new RangeError("Choose a sub-category or an entry to validate a line");
   }

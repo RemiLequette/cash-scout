@@ -70,6 +70,7 @@ describe("decide", () => {
     subCategoryId: null,
     entryId: null,
     transferAccountId: null,
+    split: false,
   };
 
   it("validates a line when a sub-category or an entry is chosen", () => {
@@ -91,9 +92,21 @@ describe("decide", () => {
       subCategoryId: "t",
       entryId: null,
       transferAccountId: "a",
+      split: false,
     });
     expect(decide(transfer, { subCategoryId: null })).toEqual(fresh);
     expect(decide(transfer, { entryId: "e" }).transferAccountId).toBeNull();
+  });
+
+  it("makes a split of a new entry, dropped with its sub-category, a transfer or an entry", () => {
+    const part = [{ subCategoryId: "p", description: "", amount: "-80" }];
+    const split = decide(fresh, { subCategoryId: "s", parts: part });
+    expect(split).toEqual({ ...fresh, status: "validated", subCategoryId: "s", split: true });
+    expect(decide(split, { subCategoryId: null })).toEqual(fresh);
+    expect(decide(split, { transferAccountId: "a" }).split).toBe(false);
+    expect(decide(split, { entryId: "e" }).split).toBe(false);
+    expect(decide(split, { parts: null }).split).toBe(false);
+    expect(() => decide(fresh, { parts: part })).toThrow(RangeError);
   });
 
   it("refuses to validate nothing and to change an imported line", () => {

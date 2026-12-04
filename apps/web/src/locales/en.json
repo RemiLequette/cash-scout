@@ -12,6 +12,7 @@
     "error": "Something went wrong: {message}"
   },
   "nav": {
+    "switchBook": "Switch book",
     "books": "Books",
     "admin": "Users",
     "signOut": "Sign out",
@@ -269,11 +270,14 @@
       "makeTransfer": "Transfer with account…",
       "transferTo": "Transfer to {account} (the other side is left to reconcile)",
       "transferFrom": "Transfer from {account} (the other side is left to reconcile)",
+      "remainder": "Sub-category of the remainder",
+      "remainderOf": "{name} {amount} (remainder)",
+      "unsplit": "Remove the split",
       "cells": "Every column of the line"
     },
     "rules": {
       "title": "Rules",
-      "intro": "A rule proposes a sub-category, a description or ignoring the statement lines that fit its conditions. A statement tries the rules of its format first, then the common rules, each group in its order: the first that fits wins. They are only proposals, to accept in the review.",
+      "intro": "A rule proposes a sub-category (with a transfer or a split), a description or ignoring the statement lines that fit its conditions. A statement tries the rules of its format first, then the common rules, each group in its order: the first that fits wins. They are only proposals, to accept in the review.",
       "new": "New rule",
       "form": "Rule",
       "name": "Name",
@@ -301,7 +305,10 @@
       "commonRules": "Common rules",
       "column": "The column",
       "columnText": "contains",
-      "columnContains": "{column} contains \"{text}\""
+      "columnContains": "{column} contains \"{text}\"",
+      "transferAccount": "Transfer with the account",
+      "transferWith": "transfer with {account}",
+      "split": "Split: fixed parts, the remainder in this sub-category"
     },
     "formats": {
       "title": "Import formats",
