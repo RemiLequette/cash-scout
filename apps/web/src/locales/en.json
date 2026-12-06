@@ -125,7 +125,7 @@
     "noColor": "None",
     "colorHint": "Shown on the group in the dashboard. A group with no colour takes its parent's.",
     "parentGroup": "Part of",
-    "parentGroupHint": "Leave empty for a top-level group. Groups nest to any depth, for example Assets › Rennes.",
+    "parentGroupHint": "Leave empty for a top-level group. Groups nest to any depth.",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "members": "Contents",

@@ -299,7 +299,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
     return found ? nameOf(found.names) : "";
   };
 
-  /** "Patrimoine › Rennes": a group's name with those of the groups around it. */
+  /** "Assets › Home": a group's name with those of the groups around it. */
   const groupPath = (id: string): string => {
     const names: string[] = [];
     for (
