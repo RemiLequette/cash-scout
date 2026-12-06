@@ -191,17 +191,36 @@ export function touchSplit(tx: Tx, bookId: string, id: string) {
     .where(and(eq(split.id, id), eq(split.bookId, bookId)));
 }
 
-/** A split is one bank movement counting in categories, never a transfer. */
-export async function refuseTransferSubCategory(tx: Tx, bookId: string, id: string) {
+/** Whether the sub-category belongs to a category of a transfer nature. */
+async function isTransferSubCategory(tx: Tx, bookId: string, id: string) {
   const [row] = await tx
     .select({ transfer: nature.transfer })
     .from(subCategory)
     .innerJoin(category, eq(category.id, subCategory.categoryId))
     .innerJoin(nature, eq(nature.id, category.natureId))
     .where(and(eq(subCategory.id, id), eq(subCategory.bookId, bookId)));
-  if (row?.transfer) {
+  return row?.transfer === true;
+}
+
+/** A split is one bank movement counting in categories, never a transfer. */
+export async function refuseTransferSubCategory(tx: Tx, bookId: string, id: string) {
+  if (await isTransferSubCategory(tx, bookId, id)) {
     throw new HTTPException(400, {
       message: "A split cannot use a sub-category of a transfer category",
+    });
+  }
+}
+
+/**
+ * A sub-category of a transfer category only serves transfers: an entry on its
+ * own, with no other side, would leave the other account short. Entries that
+ * already do are left alone; this checks what is given a sub-category now.
+ */
+export async function refuseTransferForPlainEntry(tx: Tx, bookId: string, id: string) {
+  if (await isTransferSubCategory(tx, bookId, id)) {
+    throw new HTTPException(400, {
+      message:
+        "A sub-category of a transfer category is for transfers: make a transfer between two accounts",
     });
   }
 }
@@ -214,6 +233,7 @@ export async function createEntry(
 ) {
   const account = await usable(accountOf(tx, bookId, input.accountId), "account");
   await usable(subCategoryOf(tx, bookId, input.subCategoryId), "sub-category");
+  await refuseTransferForPlainEntry(tx, bookId, input.subCategoryId);
   const bookCurrency = await bookCurrencyOf(tx, bookId);
   const amount = checked(() => parseAmount(input.amount, account.currency));
   const rate = checked(() => resolveRate(account.currency, bookCurrency, input.exchangeRate));
@@ -281,7 +301,7 @@ export async function updateEntry(
   }
   if (input.subCategoryId && input.subCategoryId !== current.subCategoryId) {
     await usable(subCategoryOf(tx, bookId, input.subCategoryId), "sub-category");
-    if (current.splitId) await refuseTransferSubCategory(tx, bookId, input.subCategoryId);
+    await refuseTransferForPlainEntry(tx, bookId, input.subCategoryId);
   }
   const bookCurrency = await bookCurrencyOf(tx, bookId);
   const amount =
@@ -421,8 +441,8 @@ export async function deleteEntries(tx: Tx, bookId: string, ids: string[]) {
 
 /**
  * Gives a sub-category to the ordinary entries and split parts among those
- * given. The sides of transfers and compensations keep theirs, and so do split
- * parts when the sub-category is one of a transfer category.
+ * given. The sides of transfers and compensations keep theirs. A sub-category
+ * of a transfer category is refused: it is for transfers.
  */
 export async function recategorizeEntries(
   tx: Tx,
@@ -431,12 +451,7 @@ export async function recategorizeEntries(
   subCategoryId: string,
 ) {
   await usable(subCategoryOf(tx, bookId, subCategoryId), "sub-category");
-  const [target] = await tx
-    .select({ transfer: nature.transfer })
-    .from(subCategory)
-    .innerJoin(category, eq(category.id, subCategory.categoryId))
-    .innerJoin(nature, eq(nature.id, category.natureId))
-    .where(and(eq(subCategory.id, subCategoryId), eq(subCategory.bookId, bookId)));
+  await refuseTransferForPlainEntry(tx, bookId, subCategoryId);
   const updated = await tx
     .update(journalEntry)
     .set({ subCategoryId })
@@ -446,7 +461,6 @@ export async function recategorizeEntries(
         inArray(journalEntry.id, ids),
         isNull(journalEntry.transferId),
         isNull(journalEntry.compensationId),
-        target?.transfer ? isNull(journalEntry.splitId) : undefined,
       ),
     )
     .returning({ splitId: journalEntry.splitId });

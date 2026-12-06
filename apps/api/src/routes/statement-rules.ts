@@ -106,6 +106,15 @@ async function values(tx: Tx, bookId: string, rule: RuleFields) {
       });
     }
   }
+  if (
+    rule.subCategoryId &&
+    !rule.transferAccountId &&
+    (await transferSubCategories(tx, bookId)).has(rule.subCategoryId)
+  ) {
+    throw new HTTPException(400, {
+      message: "A sub-category of a transfer category needs the other account of the transfer",
+    });
+  }
   if (rule.parts) {
     await refuseTransferSubCategory(tx, bookId, rule.subCategoryId!);
     for (const part of rule.parts) {

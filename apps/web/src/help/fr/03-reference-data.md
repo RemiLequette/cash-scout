@@ -42,7 +42,7 @@ Les écritures et les soldes gardent toujours leur signe. Changer l'affichage d'
 
 ### Transferts et soldes
 
-- Une nature peut être marquée **Transferts entre comptes** : ses catégories servent aux transferts et restent hors des totaux.
+- Une nature peut être marquée **Transferts entre comptes** : ses catégories servent aux transferts et restent hors des totaux. Une écriture seule, sans l'autre compte, ne peut pas les utiliser (le journal ne les propose pas) ; un virement vers un compte hors du livre prend une catégorie ordinaire. Les écritures qui les utilisaient déjà restent telles quelles.
 - Un **solde** est un sous-total : la somme, telle que saisie, des natures que vous choisissez.
 
 Un nouveau livre démarre avec quatre natures : Revenus, Dépenses, Épargne et Transferts.

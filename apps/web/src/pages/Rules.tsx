@@ -206,6 +206,8 @@ function RuleFormBody({
     .map((a) => ({ value: a.id, label: nameOf(a.names) }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const parsed = ruleInputSchema.safeParse(input(draft, transfer));
+  // A transfer needs its other account.
+  const missingAccount = !draft.ignore && transfer && !draft.transferAccountId;
   const format = formats.find((f) => f.id === draft.formatId);
   // A rule of another format never sees these lines.
   const touched =
@@ -319,8 +321,8 @@ function RuleFormBody({
         {!draft.ignore && transfer && (
           <Select
             label={t("statements.rules.transferAccount")}
+            required
             searchable
-            clearable
             data={accounts}
             value={draft.transferAccountId}
             onChange={(value) => set({ transferAccountId: value })}
@@ -363,7 +365,7 @@ function RuleFormBody({
             {t("common.cancel")}
           </Button>
           <Button
-            disabled={!parsed.success}
+            disabled={!parsed.success || missingAccount}
             loading={save.isPending}
             onClick={() =>
               save.mutate(

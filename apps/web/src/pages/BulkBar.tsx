@@ -2,7 +2,7 @@ import { Button, Checkbox, Group, Modal, Select, Stack } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Entry, JournalChange } from "../journal";
-import { useSubCategoryOptions, type Reference } from "../reference";
+import { usePlainSubCategoryOptions, type Reference } from "../reference";
 
 /** A side of a transfer or a compensation, or a part of a split, goes only with its whole. */
 const deletable = (e: Entry) => !e.transferId && !e.compensationId && !e.splitId;
@@ -34,7 +34,7 @@ export function BulkBar({
   const { t } = useTranslation();
   const [choosing, setChoosing] = useState(false);
   const [subCategoryId, setSubCategoryId] = useState<string | null>(null);
-  const options = useSubCategoryOptions(reference);
+  const options = usePlainSubCategoryOptions(reference);
   const none = busy || selected.length === 0;
 
   const category = reference.subCategories.find((s) => s.id === subCategoryId)?.categoryId;

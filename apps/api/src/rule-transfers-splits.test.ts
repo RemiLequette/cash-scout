@@ -85,6 +85,7 @@ async function setup() {
     ).entries;
   return {
     owner,
+    bookId,
     accountId,
     savings,
     electricity,
@@ -262,5 +263,55 @@ describe("a split", () => {
     expect((await b.owner.request("DELETE", `${b.rules}/${rule.id}`)).status).toBe(204);
     const line = (await b.lines(id)).find((l) => l.amount === "-1234.56")!;
     expect(line).toMatchObject({ subCategoryId: null, ruleId: null, parts: null });
+  });
+});
+
+describe("a sub-category of a transfer category", () => {
+  it("is refused in a rule without the other account", async () => {
+    const b = await setup();
+    const res = await b.addRule({
+      name: "Sans compte",
+      text: "boulangerie",
+      subCategoryId: b.betweenAccounts,
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("is refused on a line without the other account, and accepted with it", async () => {
+    const b = await setup();
+    const id = await b.keep();
+    const line = (await b.lines(id)).find((l) => l.amount === "-7.20")!;
+    const alone = await b.change(id, [{ id: line.id, subCategoryId: b.betweenAccounts }]);
+    expect(alone.status).toBe(400);
+    expect((await b.lines(id)).find((l) => l.id === line.id)).toMatchObject({
+      subCategoryId: null,
+      status: "review",
+    });
+    const both = await b.change(id, [
+      { id: line.id, subCategoryId: b.betweenAccounts, transferAccountId: b.savings },
+    ]);
+    expect(both.status).toBe(204);
+    expect((await b.run(id)).status).toBe(200);
+    expect((await b.entries()).filter((e) => e.transferId)).toHaveLength(2);
+  });
+
+  it("is refused for an entry on its own, in the journal", async () => {
+    const b = await setup();
+    const date = "2026-03-01";
+    const make = (subCategoryId: string) =>
+      b.owner.request("POST", `/books/${b.bookId}/journal`, {
+        date,
+        accountId: b.accountId,
+        subCategoryId,
+        amount: "-10",
+      });
+    expect((await make(b.betweenAccounts)).status).toBe(400);
+    const made = await make(b.gas);
+    expect(made.status).toBe(201);
+    const { id } = (await made.json()) as { id: string };
+    const patch = await b.owner.request("PATCH", `/books/${b.bookId}/journal/${id}`, {
+      subCategoryId: b.betweenAccounts,
+    });
+    expect(patch.status).toBe(400);
   });
 });

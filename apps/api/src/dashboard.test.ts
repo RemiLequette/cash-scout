@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
+import { withUser } from "./db/client.js";
+import { journalEntry } from "./db/schema.js";
 import { createHarness, household, defaultNature, type DefaultNature } from "../test/harness.js";
 
 const h = createHarness();
@@ -52,6 +55,16 @@ async function setup() {
 
   const entry = (accountId: string, subCategoryId: string, date: string, amount: string) =>
     post("/journal", { date, accountId, subCategoryId, amount });
+  /**
+   * An entry of a transfer category on its own, as the books kept before a transfer
+   * needed its two sides still have: the API no longer lets one be made.
+   */
+  const legacyTransfer = async (accountId: string, date: string, amount: string) => {
+    const { id } = await entry(accountId, bakery.id, date, amount);
+    await withUser(h.db, owner.id, (tx) =>
+      tx.update(journalEntry).set({ subCategoryId: move.id }).where(eq(journalEntry.id, id)),
+    );
+  };
   /** 100 a month for food, from the current account. */
   const budgetFood = () =>
     post("/budgets", {
@@ -68,6 +81,7 @@ async function setup() {
     bookId,
     post,
     entry,
+    legacyTransfer,
     dashboard,
     budgetFood,
     food,
@@ -86,7 +100,7 @@ describe("year dashboard", () => {
     await b.entry(b.current.id, b.bakery.id, "2026-11-10", "-30");
     await b.entry(b.current.id, b.bakery.id, "2026-11-12", "-12.50");
     await b.entry(b.current.id, b.pay.id, "2026-11-25", "2000"); // a forecast: still counted
-    await b.entry(b.current.id, b.move.id, "2026-11-26", "-500");
+    await b.legacyTransfer(b.current.id, "2026-11-26", "-500");
     await b.entry(b.current.id, b.bakery.id, "2025-11-10", "-99"); // another year
 
     const data = await json<Dashboard>(b.dashboard());
@@ -169,7 +183,7 @@ describe("year dashboard", () => {
     await b.entry(b.current.id, b.bakery.id, "2025-12-20", "-100"); // opening balance of 2026
     await b.entry(b.current.id, b.pay.id, "2026-03-05", "2000");
     await b.entry(b.current.id, b.bakery.id, "2026-11-10", "-30");
-    await b.entry(b.saving.id, b.move.id, "2026-03-06", "500"); // a transfer still moves the balance
+    await b.legacyTransfer(b.saving.id, "2026-03-06", "500"); // a transfer still moves the balance
 
     const { balances } = await json<Dashboard>(b.dashboard());
     expect(balances.map((a) => a.accountId).sort()).toEqual([b.current.id, b.saving.id].sort());
@@ -187,10 +201,10 @@ describe("year dashboard", () => {
   it("gives what transfers moved on each account per month", async () => {
     const b = await setup();
     await b.entry(b.current.id, b.bakery.id, "2026-03-05", "-30"); // not a transfer
-    await b.entry(b.current.id, b.move.id, "2026-03-06", "-500");
-    await b.entry(b.current.id, b.move.id, "2026-03-20", "100");
-    await b.entry(b.saving.id, b.move.id, "2026-04-01", "500");
-    await b.entry(b.saving.id, b.move.id, "2025-03-06", "50"); // another year
+    await b.legacyTransfer(b.current.id, "2026-03-06", "-500");
+    await b.legacyTransfer(b.current.id, "2026-03-20", "100");
+    await b.legacyTransfer(b.saving.id, "2026-04-01", "500");
+    await b.legacyTransfer(b.saving.id, "2025-03-06", "50"); // another year
 
     const { transfers } = await json<Dashboard>(b.dashboard());
     expect(transfers.map((a) => a.accountId).sort()).toEqual([b.current.id, b.saving.id].sort());
@@ -220,7 +234,7 @@ describe("year dashboard", () => {
     await b.budgetFood();
     await b.entry(b.current.id, b.bakery.id, "2024-12-20", "-100");
     await b.entry(b.current.id, b.pay.id, "2026-03-05", "2000");
-    await b.entry(b.saving.id, b.move.id, "2026-03-06", "500");
+    await b.legacyTransfer(b.saving.id, "2026-03-06", "500");
     // December 2025 counted in January 2026, but paid in 2025.
     await b.post("/journal", {
       date: "2025-12-31",
