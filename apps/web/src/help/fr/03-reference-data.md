@@ -10,7 +10,7 @@ Les catégories ont trois niveaux : **groupe → catégorie → sous-catégorie*
 - Une **catégorie** a une **nature**. Les catégories se suivent dans l'ordre du livre, puis par nom.
 - Une **sous-catégorie** est ce que vous choisissez sur une écriture. Elle donne la catégorie, le groupe et la nature.
 - Glissez un groupe ou une catégorie par sa poignée **⠿** pour les ordonner, ou utilisez les flèches. Cliquez sur la pastille d'un groupe pour lui donner une couleur dans le tableau de bord. Un groupe sans couleur prend celle de son parent.
-- Dans le tableau de bord, la pastille d'un groupe change sa couleur, et le **✎** à côté d'un groupe, d'une catégorie ou d'une sous-catégorie l'ouvre ici pour le modifier.
+- Dans le tableau de bord, la pastille d'un groupe change sa couleur, et un double-clic sur le nom d'un groupe, d'une catégorie ou d'une sous-catégorie l'ouvre ici pour le modifier.
 - Un groupe se place seulement dans un autre groupe, jamais dans une catégorie. Dans l'écran de modification d'un groupe, la section **Contenu** liste ses catégories et ses sous-groupes : **Ajouter** en prend un autre (il quitte son ancien groupe), **Retirer** renvoie un sous-groupe au premier niveau, ou une catégorie vers le groupe choisi. Les changements s'appliquent à l'enregistrement.
 - Une sous-catégorie peut être **déplacée** vers une autre catégorie. Les écritures existantes suivent.
 - **Archivez** ce que vous n'utilisez plus plutôt que de le supprimer. Les éléments archivés restent sur les anciennes écritures et reviennent avec _Afficher les archivés_.

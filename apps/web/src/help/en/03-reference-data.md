@@ -10,7 +10,7 @@ Categories have three levels: **group → category → sub-category**. Groups ca
 - A **category** has a **nature**. Categories are listed in the order of the book, then by name.
 - A **sub-category** is what you pick on an entry. It sets the category, the group and the nature.
 - Drag a group or a category by its **⠿** handle to put it in order, or use the arrows. Click the coloured dot of a group to give it a colour for the dashboard. A group without a colour takes its parent's.
-- In the dashboard, the dot of a group changes its colour, and the **✎** next to a group, a category or a sub-category opens it for editing here.
+- In the dashboard, the dot of a group changes its colour, and a double click on the name of a group, a category or a sub-category opens it for editing here.
 - A group goes only inside another group, never inside a category. In a group's edit screen, the **Contents** section lists its categories and sub-groups: **Add** takes another one in (it leaves its former group), **Remove** sends a sub-group to the top level, or a category to the group you choose. Changes apply when you save.
 - A sub-category can be **moved** to another category. Existing entries follow.
 - **Archive** what you no longer use instead of deleting it. Archived items stay on old entries and come back with _Show archived_.

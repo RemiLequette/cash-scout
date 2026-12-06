@@ -485,6 +485,17 @@ function Grid(props: {
                   <span
                     className={cx(classes.labelText, row.kind === "budget" && classes.ahead)}
                     onClick={() => select({ kind: "row", key, month: null })}
+                    onDoubleClick={
+                      canEdit &&
+                      (row.kind === "group" || row.kind === "category" || row.kind === "sub")
+                        ? () =>
+                            void navigate({
+                              to: "/books/$bookId",
+                              params: { bookId },
+                              search: { view: "reference", edit: row.id },
+                            })
+                        : undefined
+                    }
                   >
                     {label(row)}
                   </span>
@@ -519,24 +530,6 @@ function Grid(props: {
                       </Popover.Dropdown>
                     </Popover>
                   )}
-                  {canEdit &&
-                    (row.kind === "group" || row.kind === "category" || row.kind === "sub") && (
-                      <button
-                        type="button"
-                        className={classes.toggle}
-                        aria-label={t("dashboard.edit")}
-                        title={t("dashboard.edit")}
-                        onClick={() =>
-                          void navigate({
-                            to: "/books/$bookId",
-                            params: { bookId },
-                            search: { view: "reference", edit: row.id },
-                          })
-                        }
-                      >
-                        ✎
-                      </button>
-                    )}
                 </div>
               </td>
               {row.months.map((minor, i) => (
