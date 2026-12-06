@@ -53,8 +53,8 @@ An item of the book's wealth, in the book's reference data:
 | Acquisition | Optional, for a holding older than the journal: a date and a total cost, counted as capital in |
 | Archived    | Sold or closed: kept for past years                                                            |
 
-- **Capital** categories hold what goes into the holding and comes out of it: purchase, works, payments into a life insurance, withdrawals, the price of a sale.
-- **Income and costs** categories hold what it brings or costs while held: rent, charges, property tax, management fees.
+- **Capital** categories hold what goes into the holding and comes out of it: purchase, works, payments into a life insurance, withdrawals, the price of a sale, the capital lent and repaid.
+- **Income and costs** categories hold what it brings or costs while held: rent, charges, property tax, management fees, loan interest, insurance and penalties.
 - A category belongs to at most one holding, so a flow is never counted twice; a category shared by several holdings is [allocated](#allocated-categories) among them.
 - A holding can have several loans; a loan finances at most one holding.
 - **Sale**: the price is capital out, in the journal; the holding gets a valuation of 0 on the day of the sale, and is archived.
@@ -66,7 +66,7 @@ An item of the book's wealth, in the book's reference data:
 
 A category that concerns several holdings without belonging to one, such as the income tax on rental income, which is paid as one amount. It lists the holdings it is shared by, and each year is allocated among them:
 
-- by default **in proportion to each holding's net result** of the year: its income and costs categories, its loans' interest and insurance. A holding in deficit gets a negative share: it lowers the tax, which is a gain for it. The current year is allocated on its figures so far.
+- by default **in proportion to each holding's net result** of the year: its income and costs categories. A holding in deficit gets a negative share: it lowers the tax, which is a gain for it. The current year is allocated on its figures so far.
 - or by **percentages entered for a year**, which replace the computed key.
 
 The allocation is computed, never stored on entries. It counts in the holding's yearly figures, not in the journal or the budgets.
@@ -136,6 +136,7 @@ How it is computed:
 
 ### Loans in the budget
 
+- The schedule is a help to plan: no figure of a holding is read from it but what is left to repay.
 - From its schedule, a loan **generates planned splits** for a year: one per payment, on its account, with capital, interest and insurance as parts. The capital part is in a sub-category of a saving nature: repaying capital is saving.
 - The **interest is the remainder**: it takes the gap with the statement line, which the import matches as for any planned split, so the capital stays that of the schedule. A payment with a single part (an early repayment, or interest only with no insurance) is an ordinary planned entry. A buy-back plans nothing: the new lender pays the old one.
 - An insurance paid apart is a planned entry of its own on its account, outside the split, one per payment. So is the penalty of a repayment or a buy-back, on the payment account. `journal_entry.loan_part` tells them from the payment.
@@ -163,19 +164,28 @@ For a holding, between two valuations:
 - The **start** of a holding is its acquisition; without one, its first valuation when it is older than every capital flow; otherwise its first flow. The page of a holding gives a line per year with a valuation (from the last value before the year to its last one), one since the start, and one between two values chosen. The list of holdings gives the gain and the return since the start.
 - Only what is dated up to today counts, forecasts included.
 
-**All included**, for a holding with income and costs entries (`fullPerformance`): the same gain and rate on one's own money, so with the loans' leverage. It is the one the list shows for such a holding.
+### Flows from the journal
+
+Every flow of a holding is read from the journal, in its categories: the journal says what was paid, a schedule only what should have been. The loans give what is left to repay. A loan's sub-categories must be in categories of the holding, which therefore are its own; the page of the holding warns when one is not.
+
+Flows that never reach a bank account (a loan paid to the seller or developer, income reinvested in a contract) are [compensations](compensations.md), not entries of an account per holding.
+
+**All included**, for a holding with income and costs entries, or a loan (`fullPerformance`): the gain and rate on one's own money, so with the loans' leverage. It is the one the list shows for such a holding, and the only one for a financed holding.
 
 - A value is the valuation less what is left to repay of its loans.
-- One's own money: the capital movements, less what the loans lend, plus what is paid to them (capital, interest, insurance, penalties), less the income and plus the costs, with its shares of the allocated categories (on the day of their last entry of the year). A buy-back counts as paid, which the new loan offsets: link both to the holding.
-- A tax saving that no bank movement shows is a compensation into a category of the holding.
-- Income and costs are known from the journal only: a holding older than it is measured from its first valuation from December 31 before the first year with an entry. With a loan that has no exchange rate, there is none.
+- One's own money: the capital movements, less the income and plus the costs, with its shares of the allocated categories (on the day of their last entry of the year).
+- The flows are known from the journal only: a holding older than it is measured from its first valuation from December 31 before the first year with an entry. With a loan that has no exchange rate, there is none.
+- The acquisition is for a holding older than the journal; a purchase in the journal is told by its flows, or it would count twice.
 
-For a holding with income and costs categories, a yearly table like the sheets' one: each of those categories (rent, charges), its share of allocated categories (tax), interest, insurance and penalties of its loans, the net result, the capital repaid, the net cash it costs or brings, and the change of value (the year's gain above, blank without a valuation in the year). No attribute turns it on: the categories do.
+### Flows by year (built)
 
-- Years are budget years, as in the year dashboard; the current one has its figures so far.
-- The loans' figures come from their **schedules**, converted as in the net worth when the loan is in another currency. A buy-back repays nothing out of the book: the new lender does.
-- The journal entries of the loans that finance a holding (those they planned, and any in their sub-categories) are **no flows of the holding**, even in one of its categories: the schedule already counts them, and repaying a loan puts nothing more into a property valued as a whole. So the capital put in of a financed property is its total cost (the acquisition) and what is added later, such as works.
-- A year's table starts with the first entry of the holding's categories; a loan older than that adds no years.
+For a holding with entries in its categories, a table laid out as the year dashboard: a column per year and a total.
+
+- A line per capital category and per income and costs category, its share of the allocated ones, and the net income (result).
+- The last valuation of the year, what is left to repay at its date and the net value.
+- The savings effort (minus the capital and the result), the net income and the capital gain: the change of the net value less the capital movements up to the valuation. With valuations at year end the three add up to the change of net value.
+- Years are budget years; the current one has its figures so far. A year's table starts with the first entry of the holding's categories.
+- A click on a category's amount lists its entries.
 
 ## Out of scope for now
 
