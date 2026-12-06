@@ -39,7 +39,7 @@ Tick several lines to give them the same sub-category or to ignore them together
 
 ### Transfers
 
-There is no detection: **you create the transfer from one side**. On the line, **Transfer with account…** chooses the other account of the book (same currency; the book needs a transfer sub-category). The import creates both sides: this statement's, reconciled, and the other, **not reconciled**. When you import the other account's statement, its line **proposes to reconcile** that side. Undoing the import removes the transfer, unless the other side was reconciled since. A rule can also propose a transfer (see below).
+There is no detection: **you create the transfer from one side**. On the line, **Transfer with account…** chooses the other account of the book (same currency; the book needs a transfer sub-category). The import creates both sides: this statement's, reconciled, and the other, **not reconciled**. When you import the other account's statement, its line **proposes to reconcile** that side. Undoing the import removes the transfer, unless the other side was reconciled since. Choosing a sub-category of a transfer category in the list asks for the other account at once, and a line or a rule without it is refused. A rule can also propose a transfer (see below).
 
 ### Splits
 

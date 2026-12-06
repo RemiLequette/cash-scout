@@ -410,6 +410,17 @@ export async function applyChanges(
         throw bad("A transfer needs a sub-category of a transfer category");
       }
     }
+    // What is chosen now: a line left as it was keeps what it has.
+    const chosenNow = change.subCategoryId !== undefined || change.transferAccountId !== undefined;
+    if (
+      chosenNow &&
+      !next.transferAccountId &&
+      !split &&
+      next.subCategoryId &&
+      transferSubs.has(next.subCategoryId)
+    ) {
+      throw bad("A sub-category of a transfer category needs the other account of the transfer");
+    }
     let parts = split ? had : [];
     if (split && change.parts) {
       parts = change.parts.map((part) => ({
@@ -668,6 +679,14 @@ export async function importBatchLines(
       if (!line.subCategoryId) {
         throw new HTTPException(409, {
           message: `The line of ${line.date} has no sub-category or entry: review it again`,
+        });
+      }
+      if (
+        !line.transferAccountId &&
+        (await transferSubCategories(tx, bookId)).has(line.subCategoryId)
+      ) {
+        throw new HTTPException(409, {
+          message: `The line of ${line.date} has a transfer sub-category and no other account: review it again`,
         });
       }
       const description = line.description ?? (line.counterparty || line.label);
@@ -980,6 +999,7 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
     ]);
   }
   // A rule is left out when what it proposes cannot be done in this batch.
+  const transferSubs = await transferSubCategories(tx, bookId);
   const rules = rulesForFormat(
     await tx
       .select()
@@ -991,6 +1011,8 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
     (rule) =>
       !(rule.subCategoryId && archived.has(rule.subCategoryId)) &&
       !(rule.transferAccountId && !transferAccounts.has(rule.transferAccountId)) &&
+      // A transfer without its other account is no transfer: rules made before that was asked.
+      !(rule.subCategoryId && !rule.transferAccountId && transferSubs.has(rule.subCategoryId)) &&
       ruleParts.get(rule.id) !== null,
   );
   const headers = batch.headers ?? [];

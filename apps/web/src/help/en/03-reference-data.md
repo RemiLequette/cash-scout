@@ -42,7 +42,7 @@ Entries and balances always keep their sign. So changing the display of a nature
 
 ### Transfers and balances
 
-- A nature can be marked **Transfers between accounts**: its categories are used by transfers and stay out of the totals.
+- A nature can be marked **Transfers between accounts**: its categories are used by transfers and stay out of the totals. An entry on its own, with no other account, cannot use them (the journal does not offer them); a transfer to an account outside the book takes an ordinary category. Entries that already used them stay as they are.
 - A **balance** is a subtotal: the sum of the natures you choose, as entered.
 
 A new book starts with four natures: Income, Spending, Savings and Transfers.

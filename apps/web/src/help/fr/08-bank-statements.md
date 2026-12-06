@@ -39,7 +39,7 @@ Cochez plusieurs lignes pour leur donner la même sous-catégorie ou les ignorer
 
 ### Les transferts
 
-Il n'y a pas de détection : **vous créez le transfert depuis un côté**. Sur la ligne, **Transfert avec le compte…** choisit l'autre compte du livre (même devise ; le livre doit avoir une sous-catégorie de transfert). L'import crée les deux côtés : celui du relevé, pointé, et l'autre, **non pointé**. Quand vous importez le relevé de l'autre compte, sa ligne **propose de pointer** ce côté. Annuler l'import supprime le transfert, sauf si l'autre côté a été pointé entre-temps. Une règle peut aussi proposer un transfert (voir plus bas).
+Il n'y a pas de détection : **vous créez le transfert depuis un côté**. Sur la ligne, **Transfert avec le compte…** choisit l'autre compte du livre (même devise ; le livre doit avoir une sous-catégorie de transfert). L'import crée les deux côtés : celui du relevé, pointé, et l'autre, **non pointé**. Quand vous importez le relevé de l'autre compte, sa ligne **propose de pointer** ce côté. Annuler l'import supprime le transfert, sauf si l'autre côté a été pointé entre-temps. Choisir dans la liste une sous-catégorie d'une catégorie de transfert demande aussitôt l'autre compte, et une ligne ou une règle qui n'en a pas est refusée. Une règle peut aussi proposer un transfert (voir plus bas).
 
 ### Les ventilations
 

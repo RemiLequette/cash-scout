@@ -65,7 +65,12 @@ import {
   shiftText,
 } from "../journal";
 import { currencyOptions } from "../options";
-import { useNameOf, useReference, useSubCategoryOptions, type Reference } from "../reference";
+import {
+  useNameOf,
+  usePlainSubCategoryOptions,
+  useReference,
+  type Reference,
+} from "../reference";
 import { AccountChart } from "./AccountChart";
 import { BulkBar } from "./BulkBar";
 import { CompensationForm, type CompensationDraft } from "./CompensationForm";
@@ -247,7 +252,7 @@ export function EntryForm({
     .filter((a) => !initial.id || a.currency === initial.currency)
     .map((a) => ({ value: a.id, label: `${nameOf(a.names)} (${a.currency})` }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  const subCategoryOptions = useSubCategoryOptions(
+  const subCategoryOptions = usePlainSubCategoryOptions(
     reference,
     initial.id ? (initial.subCategoryId ?? undefined) : undefined,
   );

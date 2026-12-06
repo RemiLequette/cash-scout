@@ -127,6 +127,15 @@ function Review({
         const nat = reference.natures.find((n) => n.id === cat?.natureId);
         return !sub.archived && !cat?.archived && nat?.transfer;
       })?.id ?? null,
+    // Every sub-category of a transfer nature: choosing one asks for the other account.
+    subCategoryIds: new Set(
+      reference.subCategories
+        .filter((sub) => {
+          const cat = reference.categories.find((c) => c.id === sub.categoryId);
+          return transferNatures.has(cat?.natureId ?? "");
+        })
+        .map((sub) => sub.id),
+    ),
   };
 
   const count = (f: Filter) =>
@@ -360,7 +369,7 @@ function Review({
                 aria-label={t("statements.review.forSelected")}
                 placeholder={t("statements.review.forSelected")}
                 searchable
-                data={options}
+                data={partOptions}
                 value={null}
                 onChange={(value) => value && saveChosen({ subCategoryId: value })}
                 w={280}
@@ -687,6 +696,8 @@ interface Transfers {
   accounts: { value: string; label: string }[];
   /** A sub-category of a transfer nature, null when the book has none. */
   subCategoryId: string | null;
+  /** All the sub-categories of a transfer nature. */
+  subCategoryIds: Set<string>;
 }
 
 function Decision({
@@ -714,6 +725,8 @@ function Decision({
 }) {
   const { t, i18n } = useTranslation();
   const [splitting, setSplitting] = useState(false);
+  // A sub-category of a transfer nature is chosen, the other account is still to choose.
+  const [transferSub, setTransferSub] = useState<string | null>(null);
   const money = (amount: string) => formatMoney(parseAmount(amount, currency), i18n.language);
   /** Said after an entry whose amount the line would change. */
   const planned = (entry: MatchedEntry) =>
@@ -837,10 +850,43 @@ function Decision({
           clearable
           data={options}
           value={line.subCategoryId}
-          onChange={(value) => onChange({ subCategoryId: value })}
+          onChange={(value) => {
+            if (value && transfers.subCategoryIds.has(value)) setTransferSub(value);
+            else onChange({ subCategoryId: value });
+          }}
         />
       </WithCreate>
-      {!line.subCategoryId && transfers.subCategoryId && transfers.accounts.length > 0 && (
+      {transferSub && (
+        <Group gap={4} wrap="nowrap">
+          <Select
+            size="xs"
+            style={{ flex: 1 }}
+            aria-label={t("statements.review.makeTransfer")}
+            placeholder={t("statements.review.makeTransfer")}
+            searchable
+            data-autofocus
+            data={transfers.accounts}
+            value={null}
+            onChange={(value) => {
+              if (!value) return;
+              onChange({ subCategoryId: transferSub, transferAccountId: value });
+              setTransferSub(null);
+            }}
+          />
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            aria-label={t("common.cancel")}
+            onClick={() => setTransferSub(null)}
+          >
+            ✕
+          </ActionIcon>
+        </Group>
+      )}
+      {!line.subCategoryId &&
+        !transferSub &&
+        transfers.subCategoryId &&
+        transfers.accounts.length > 0 && (
         <Select
           size="xs"
           aria-label={t("statements.review.makeTransfer")}

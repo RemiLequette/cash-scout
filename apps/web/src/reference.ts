@@ -121,3 +121,26 @@ export function useSubCategoryOptions(reference: Reference, keep?: string, categ
     }))
     .filter((group) => group.items.length > 0);
 }
+
+/**
+ * Sub-categories for an entry on its own: those of a transfer category are left out,
+ * they are for transfers. The one the entry already has stays, when it is one of them.
+ */
+export function usePlainSubCategoryOptions(reference: Reference, keep?: string) {
+  const transferNatures = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
+  const kept = reference.subCategories.find((s) => s.id === keep);
+  const groups = useSubCategoryOptions(
+    reference,
+    keep,
+    reference.categories
+      .filter((c) => !transferNatures.has(c.natureId) || c.id === kept?.categoryId)
+      .map((c) => c.id),
+  );
+  const keptCategory = reference.categories.find((c) => c.id === kept?.categoryId);
+  return groups.map((group) =>
+    keptCategory && transferNatures.has(keptCategory.natureId)
+      ? { ...group, items: group.items.filter((item) => item.value === keep) }
+      : group,
+  );
+}
+
