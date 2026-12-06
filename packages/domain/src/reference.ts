@@ -68,9 +68,20 @@ export const groupInputSchema = z.object({
   /** Colour in the dashboard; null to take the parent's. */
   color: groupColorSchema.nullable().optional(),
 });
-export const groupUpdateSchema = groupInputSchema
-  .partial()
-  .extend({ archived: archived.optional(), version: versionSchema.optional() });
+export const groupUpdateSchema = groupInputSchema.partial().extend({
+  archived: archived.optional(),
+  version: versionSchema.optional(),
+  /** Categories to put in another group, in the same change as the group itself. */
+  categoryMoves: z
+    .array(z.object({ id: z.uuid(), groupId: z.uuid() }))
+    .max(500)
+    .optional(),
+  /** Groups to put in another group, or at the top with a null parent. */
+  groupMoves: z
+    .array(z.object({ id: z.uuid(), parentId: z.uuid().nullable() }))
+    .max(500)
+    .optional(),
+});
 
 /** Sets the order of sibling groups: their ids, first to last. */
 export const groupOrderSchema = z.object({

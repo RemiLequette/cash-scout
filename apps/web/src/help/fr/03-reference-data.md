@@ -9,6 +9,7 @@ Les catégories ont trois niveaux : **groupe → catégorie → sous-catégorie*
 - Une **catégorie** a un **code** court (C01, P02…) qui fixe son ordre, et une **nature**.
 - Une **sous-catégorie** est ce que vous choisissez sur une écriture. Elle donne la catégorie, le groupe et la nature.
 - Les flèches réordonnent ; donnez une couleur à un groupe pour le tableau de bord. Un groupe sans couleur prend celle de son parent.
+- Un groupe se place seulement dans un autre groupe, jamais dans une catégorie. Dans l'écran de modification d'un groupe, la section **Contenu** liste ses catégories et ses sous-groupes : **Ajouter** en prend un autre (il quitte son ancien groupe), **Retirer** renvoie un sous-groupe au premier niveau, ou une catégorie vers le groupe choisi. Les changements s'appliquent à l'enregistrement.
 - Une sous-catégorie peut être **déplacée** vers une autre catégorie. Les écritures existantes suivent.
 - **Archivez** ce que vous n'utilisez plus plutôt que de le supprimer. Les éléments archivés restent sur les anciennes écritures et reviennent avec _Afficher les archivés_.
 - Un élément encore utilisé ne se supprime pas : le message dit par quoi et combien (sous-catégories, écritures, budgets…).
