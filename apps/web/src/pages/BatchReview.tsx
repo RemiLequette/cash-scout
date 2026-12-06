@@ -47,6 +47,9 @@ import {
 import { DataTable } from "../table";
 
 const PAGE = 50;
+type SortKey = "date" | "label" | "amount";
+/** The rule filter: any line, a line no rule proposed, or the lines one rule proposed. */
+const NO_RULE = "none";
 const filters = ["review", "validated", "ignored", "imported", "all"] as const;
 type Filter = (typeof filters)[number];
 const filterLabels = {
@@ -128,7 +131,67 @@ function Review({
 
   const count = (f: Filter) =>
     f === "all" ? batch.lines.length : batch.lines.filter((l) => l.status === f).length;
-  const shown = batch.lines.filter((l) => filter === "all" || l.status === filter);
+  const [search, setSearch] = useState("");
+  const [ruleFilter, setRuleFilter] = useState<string | null>(null);
+  const [subFilter, setSubFilter] = useState<string | null>(null);
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
+  const needle = normaliseHeader(search);
+  // The rules and sub-categories the lines of the batch hold, with how many lines each.
+  const ruleCounts = new Map<string, number>();
+  const subCounts = new Map<string, number>();
+  let withoutRule = 0;
+  for (const l of batch.lines) {
+    if (l.ruleId) ruleCounts.set(l.ruleId, (ruleCounts.get(l.ruleId) ?? 0) + 1);
+    else withoutRule += 1;
+    if (l.subCategoryId) subCounts.set(l.subCategoryId, (subCounts.get(l.subCategoryId) ?? 0) + 1);
+  }
+  const ruleOptions = [
+    { value: NO_RULE, label: t("statements.review.noRule", { count: withoutRule }) },
+    ...(rules.data ?? [])
+      .filter((r) => ruleCounts.has(r.id))
+      .map((r) => ({ value: r.id, label: `${r.name} (${ruleCounts.get(r.id)})` })),
+  ];
+  const subOptions = reference.subCategories
+    .filter((s) => subCounts.has(s.id))
+    .map((s) => ({ value: s.id, label: `${nameOf(s.names)} (${subCounts.get(s.id)})` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const filtered = ruleFilter !== null || subFilter !== null || needle !== "";
+  const byStatus = batch.lines.filter((l) => filter === "all" || l.status === filter);
+  const narrowed = byStatus.filter(
+    (l) =>
+      (ruleFilter === null ||
+        (ruleFilter === NO_RULE ? l.ruleId === null : l.ruleId === ruleFilter)) &&
+      (subFilter === null || l.subCategoryId === subFilter) &&
+      (needle === "" ||
+        normaliseHeader(
+          [l.label, l.counterparty, l.description ?? "", ...l.cells].join(" "),
+        ).includes(needle)),
+  );
+  const shown = sort
+    ? [...narrowed].sort((a, b) => {
+        const d =
+          sort.key === "date"
+            ? a.date.localeCompare(b.date)
+            : sort.key === "label"
+              ? (a.counterparty || a.label).localeCompare(b.counterparty || b.label)
+              : parseAmount(a.amount, batch.currency).minor <
+                  parseAmount(b.amount, batch.currency).minor
+                ? -1
+                : parseAmount(a.amount, batch.currency).minor >
+                    parseAmount(b.amount, batch.currency).minor
+                  ? 1
+                  : 0;
+        return (sort.desc ? -d : d) || a.row - b.row;
+      })
+    : narrowed;
+  /** Clicking a title sorts on it, again reverses, a third time goes back to the file's order. */
+  const sortBy = (key: SortKey) => {
+    setSort(
+      !sort || sort.key !== key ? { key, desc: false } : sort.desc ? null : { key, desc: true },
+    );
+    setPage(1);
+  };
+  const sortMark = (key: SortKey) => (sort?.key === key ? (sort.desc ? " ▼" : " ▲") : "");
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const current = Math.min(page, pages);
   const visible = shown.slice((current - 1) * PAGE, current * PAGE);
@@ -240,6 +303,54 @@ function Review({
         </Group>
       </Group>
 
+      <Group gap="xs" align="flex-end">
+        <TextInput
+          aria-label={t("statements.review.search")}
+          placeholder={t("statements.review.search")}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.currentTarget.value);
+            setPage(1);
+          }}
+          w={220}
+        />
+        {ruleCounts.size > 0 && (
+          <Select
+            aria-label={t("statements.review.ruleFilter")}
+            placeholder={t("statements.review.ruleFilter")}
+            clearable
+            searchable
+            data={ruleOptions}
+            value={ruleFilter}
+            onChange={(value) => {
+              setRuleFilter(value);
+              setPage(1);
+            }}
+            w={240}
+          />
+        )}
+        {subOptions.length > 0 && (
+          <Select
+            aria-label={t("statements.review.subCategoryFilter")}
+            placeholder={t("statements.review.subCategoryFilter")}
+            clearable
+            searchable
+            data={subOptions}
+            value={subFilter}
+            onChange={(value) => {
+              setSubFilter(value);
+              setPage(1);
+            }}
+            w={240}
+          />
+        )}
+        {filtered && (
+          <Text size="sm" c="dimmed">
+            {t("statements.review.shown", { count: shown.length })}
+          </Text>
+        )}
+      </Group>
+
       {chosen.length > 0 && (
         <Paper withBorder p="xs">
           <Group>
@@ -310,9 +421,35 @@ function Review({
                   }
                 />
               </Table.Th>
-              <Table.Th>{t("statements.date")}</Table.Th>
-              <Table.Th>{t("statements.label")}</Table.Th>
-              <Table.Th ta="right">{t("statements.amount")}</Table.Th>
+              <Table.Th
+                style={{ cursor: "pointer", userSelect: "none" }}
+                aria-sort={sort?.key === "date" ? (sort.desc ? "descending" : "ascending") : "none"}
+                onClick={() => sortBy("date")}
+              >
+                {t("statements.date")}
+                {sortMark("date")}
+              </Table.Th>
+              <Table.Th
+                style={{ cursor: "pointer", userSelect: "none" }}
+                aria-sort={
+                  sort?.key === "label" ? (sort.desc ? "descending" : "ascending") : "none"
+                }
+                onClick={() => sortBy("label")}
+              >
+                {t("statements.label")}
+                {sortMark("label")}
+              </Table.Th>
+              <Table.Th
+                ta="right"
+                style={{ cursor: "pointer", userSelect: "none" }}
+                aria-sort={
+                  sort?.key === "amount" ? (sort.desc ? "descending" : "ascending") : "none"
+                }
+                onClick={() => sortBy("amount")}
+              >
+                {t("statements.amount")}
+                {sortMark("amount")}
+              </Table.Th>
               <Table.Th w={340}>{t("statements.review.decision")}</Table.Th>
               <Table.Th w={110} />
             </Table.Tr>

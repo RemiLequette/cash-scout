@@ -35,7 +35,7 @@ L'écran avertit des **prévisions de la période qu'aucune ligne n'est** : si u
 
 - **Proposée par une règle** : voir plus bas. Les règles ne font que proposer ; **Accepter les propositions des règles** les valide.
 
-Cochez plusieurs lignes pour leur donner la même sous-catégorie ou les ignorer ensemble. Les filtres montrent les lignes à revoir, validées, ignorées et importées.
+Cochez plusieurs lignes pour leur donner la même sous-catégorie ou les ignorer ensemble. Les filtres montrent les lignes à revoir, validées, ignorées et importées. Au-dessus du tableau, **Chercher** cherche dans la description et dans toutes les cellules de la ligne, **Règle appliquée** garde les lignes qu'une règle a proposées (ou celles qu'aucune règle n'a touchées) et **Sous-catégorie** garde les lignes ayant cette sous-catégorie ; ils se combinent avec le filtre de statut. Cliquez sur le titre **Date**, **Description** ou **Montant** pour trier dessus, une deuxième fois pour inverser, une troisième pour revenir à l'ordre du fichier.
 
 ### Les transferts
 
