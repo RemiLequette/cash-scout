@@ -55,11 +55,14 @@ interface Point {
 function Chart({
   values,
   capital,
+  net,
   currency,
   locale,
 }: {
   values: Point[];
   capital: Point[];
+  /** The values are net of what is left to repay. */
+  net: boolean;
   currency: string;
   locale: string;
 }) {
@@ -108,7 +111,7 @@ function Chart({
           <Text span c="var(--mantine-color-blue-6)" inherit>
             ●
           </Text>{" "}
-          {t("holdings.chartValue")}
+          {t(net ? "returns.netValue" : "holdings.chartValue")}
         </Text>
         {capital.length > 0 && (
           <Text size="xs">
@@ -325,6 +328,8 @@ export function HoldingPage({
   const [editing, setEditing] = useState(false);
   const [valuing, setValuing] = useState<ValuationDraft | null>(null);
   const [year, setYear] = useState("all");
+  /** The category of the flows listed, chosen from the yearly table. */
+  const [category, setCategory] = useState<string | null>(null);
   const holding = holdings.data?.find((h) => h.id === holdingId);
 
   if (holdings.data && !holding) {
@@ -349,7 +354,9 @@ export function HoldingPage({
   const linkedLoans = (loans.data ?? []).filter((loan) => holding.loanIds.includes(loan.id));
   const valuations = detail.data?.valuations ?? [];
   const flows = (detail.data?.flows ?? []).filter(
-    (flow) => year === "all" || flow.date.startsWith(`${year}-`),
+    (flow) =>
+      (year === "all" || flow.date.startsWith(`${year}-`)) &&
+      (category === null || flow.categoryId === category),
   );
   const flowYears = [...new Set((detail.data?.flows ?? []).map((f) => f.date.slice(0, 4)))];
   const minor = (text: string) => parseAmount(text, bookCurrency).minor;
@@ -360,19 +367,48 @@ export function HoldingPage({
   const now = today();
   const ascending = [...valuations].sort((a, b) => a.date.localeCompare(b.date));
   const capitalFlows = (detail.data?.flows ?? [])
-    .filter((flow) => flow.role === "capital" && !flow.ofLoan && flow.date <= now)
+    .filter((flow) => flow.role === "capital" && flow.date <= now)
     .map((flow) => ({ date: flow.date, amount: minor(flow.amount) }));
   const first = ascending[0];
-  const capital = capitalIn(
-    holding.acquisitionDate && holding.acquisitionCost
-      ? { date: holding.acquisitionDate, amount: minor(holding.acquisitionCost) }
-      : null,
-    capitalFlows,
-    first ? { date: first.date, amount: minor(first.value) } : null,
-  ).map((p) => ({ date: p.date, value: units(p.amount) }));
-  const values = ascending.map((v) => ({ date: v.date, value: units(minor(v.value)) }));
-
   const returned = returns.data?.holdings.find((h) => h.id === holding.id);
+  // A financed holding is charted by what is owned of it, its debt taken off.
+  const net = returned?.net ?? null;
+  const capital = net
+    ? []
+    : capitalIn(
+        holding.acquisitionDate && holding.acquisitionCost
+          ? { date: holding.acquisitionDate, amount: minor(holding.acquisitionCost) }
+          : null,
+        capitalFlows,
+        first ? { date: first.date, amount: minor(first.value) } : null,
+      ).map((p) => ({ date: p.date, value: units(p.amount) }));
+  const values = net
+    ? net
+        .map((v) => ({ date: v.date, value: units(minor(v.amount)) }))
+        .sort((a, b) => a.date.localeCompare(b.date))
+    : ascending.map((v) => ({ date: v.date, value: units(minor(v.value)) }));
+
+  // The sub-categories of its loans whose category is not one of its own.
+  const missing = [
+    ...new Set(
+      linkedLoans
+        .flatMap((loan) => [
+          loan.capitalSubCategoryId,
+          loan.interestSubCategoryId,
+          loan.insuranceSubCategoryId,
+          loan.penaltySubCategoryId,
+        ])
+        .flatMap((id) => reference.data.subCategories.find((s) => s.id === id)?.categoryId ?? [])
+        .filter((id) => !holding.categories.some((c) => c.categoryId === id)),
+    ),
+  ];
+
+  /** Lists the flows of a figure of the yearly table. */
+  const showFlows = (categoryId: string, at: number) => {
+    setCategory(categoryId);
+    setYear(String(at));
+    document.getElementById("holding-flows")?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const amountColor = (flow: Flow) => (flow.amount.startsWith("-") ? "red" : undefined);
 
@@ -437,6 +473,11 @@ export function HoldingPage({
         )}
       </Group>
       <ErrorAlert error={change.error ?? detail.error ?? returns.error} />
+      {missing.length > 0 && (
+        <Alert color="yellow">
+          {t("returns.loanCategories", { categories: missing.map(categoryName).join(", ") })}
+        </Alert>
+      )}
 
       <Paper withBorder p="md">
         <Stack gap="xs">
@@ -493,6 +534,7 @@ export function HoldingPage({
             <Chart
               values={values}
               capital={capital}
+              net={net !== null}
               currency={bookCurrency}
               locale={i18n.language}
             />
@@ -515,6 +557,7 @@ export function HoldingPage({
           categoryName={categoryName}
           bookCurrency={bookCurrency}
           unconverted={returns.data!.unconverted}
+          onPick={showFlows}
         />
       )}
 
@@ -591,9 +634,16 @@ export function HoldingPage({
         )}
       </Stack>
 
-      <Stack gap="xs">
+      <Stack gap="xs" id="holding-flows">
         <Group justify="space-between" align="flex-end">
-          <Title order={4}>{t("holdings.flows")}</Title>
+          <Group gap="sm">
+            <Title order={4}>{t("holdings.flows")}</Title>
+            {category && (
+              <Button size="compact-xs" variant="light" onClick={() => setCategory(null)}>
+                {categoryName(category)} ✕
+              </Button>
+            )}
+          </Group>
           {flowYears.length > 1 && (
             <Select
               aria-label={t("holdings.year")}

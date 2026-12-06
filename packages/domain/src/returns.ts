@@ -1,14 +1,14 @@
 /**
  * Returns of the holdings (see docs/wealth.md): what each one gained between two
  * valuations, at what yearly rate, and what it brought and cost each year, the
- * shared categories allocated among their holdings. Everything is computed from
- * the journal, the loans' schedules and the valuations, never stored. Amounts
+ * shared categories allocated among their holdings. Every flow is read from
+ * the journal; with the valuations and what the loans leave to repay,
+ * everything is computed, never stored. Amounts
  * are minor units of the book currency.
  */
 import { z } from "zod";
 import { shareUnits, type DatedAmount } from "./holding.js";
 import { daysBetween, entryDateSchema } from "./journal.js";
-import { addMonths, type LoanLine } from "./loan.js";
 
 /** The day the returns are computed at: what is dated later does not count yet. */
 export const returnsQuerySchema = z.object({ today: entryDateSchema });
@@ -198,50 +198,13 @@ export function holdingPerformance(
 }
 
 // ---------------------------------------------------------------------------
-// All included: one's own money, with the income, the costs and the loans
+// All included: one's own money, with the income and the costs
 // ---------------------------------------------------------------------------
-
-/**
- * What a loan moves of one's own money, up to `today`: what it lends is money
- * one did not put in (negative), what is paid to it is money put in. A buy-back
- * counts as paid, which the loan that replaces it offsets by what it lends.
- * `convert` brings an amount of a day to the book currency.
- */
-export function loanMovements(
-  loan: { amount: bigint; start: string },
-  lines: readonly LoanLine[],
-  today: string,
-  convert: (amount: bigint, date: string) => bigint = (amount) => amount,
-): DatedAmount[] {
-  const drawn = lines.filter((line) => line.kind === "drawdown");
-  // Without drawdowns, lent a month before the first payment, as the debt is owed.
-  const movements: DatedAmount[] = (
-    drawn.length > 0
-      ? drawn.map((line) => ({ date: line.date, amount: line.capital }))
-      : [{ date: addMonths(loan.start, -1), amount: loan.amount }]
-  ).map(({ date, amount }) => ({ date, amount: -amount }));
-  for (const line of lines) {
-    if (line.kind === "drawdown") continue;
-    let paid = line.penalty;
-    if (line.kind === "payment") {
-      if (line.total > 0n || line.insuranceSeparate) {
-        paid += line.capital + line.interest + line.insurance;
-      }
-    } else if (line.kind === "repayment" || line.kind === "buyback") {
-      paid += line.capital;
-    }
-    if (paid !== 0n) movements.push({ date: line.date, amount: paid });
-  }
-  return movements
-    .filter((m) => m.date <= today)
-    .map(({ date, amount }) => ({ date, amount: convert(amount, date) }))
-    .sort(byDate);
-}
 
 export interface FullInput {
   /** The values less what is left to repay on the loans, on the valuation dates. */
   values: readonly DatedAmount[];
-  /** One's own money, what goes in positive: capital, loans, income and costs. */
+  /** One's own money, what goes in positive: capital, income and costs. */
   movements: readonly DatedAmount[];
   /** The date of the valuation the holding starts from, if it starts from one. */
   start: string | null;
@@ -317,64 +280,35 @@ export function allocateAmount(
 // The yearly figures
 // ---------------------------------------------------------------------------
 
-export interface LoanCosts {
-  /** Paid, negative as money out. */
-  interest: bigint;
-  insurance: bigint;
-  penalty: bigint;
-  /** Capital repaid, negative as money out. */
-  repaid: bigint;
+export interface CategoryAmount {
+  categoryId: string;
+  /** As the journal has it, money leaving the accounts negative. */
+  amount: bigint;
 }
 
-export const noLoanCosts: LoanCosts = { interest: 0n, insurance: 0n, penalty: 0n, repaid: 0n };
-
-/**
- * What a loan costs and repays in a year, from its schedule, up to `today`. The
- * lines are in the loan's currency; `convert` brings an amount of a day to the
- * book's. A buy-back repays nothing out of the household: the new lender does.
- */
-export function loanCostsOf(
-  lines: readonly LoanLine[],
-  year: number,
-  today: string,
-  convert: (amount: bigint, date: string) => bigint = (amount) => amount,
-): LoanCosts {
-  const costs = { ...noLoanCosts };
-  for (const line of lines) {
-    if (line.date > today || !line.date.startsWith(`${year}-`)) continue;
-    const out = (amount: bigint) => (amount === 0n ? 0n : -convert(amount, line.date));
-    costs.penalty += out(line.penalty);
-    if (line.kind === "payment") {
-      // Nothing is paid in a total deferral: the interest joins the capital.
-      if (line.total === 0n && !line.insuranceSeparate) continue;
-      costs.interest += out(line.interest);
-      costs.insurance += out(line.insurance);
-      costs.repaid += out(line.capital);
-    } else if (line.kind === "repayment") {
-      costs.repaid += out(line.capital);
-    }
-  }
-  return costs;
-}
-
-export interface HoldingYear extends LoanCosts {
+export interface HoldingYear {
   year: number;
-  /** Each of its income and costs categories, as entered. */
-  categories: { categoryId: string; amount: bigint }[];
+  /** Each of its capital categories. */
+  capital: CategoryAmount[];
+  /** Each of its income and costs categories. */
+  categories: CategoryAmount[];
   /** Its share of each shared category. */
-  shared: { categoryId: string; amount: bigint }[];
-  /** Income and costs, shares, interest, insurance and penalties. */
+  shared: CategoryAmount[];
+  /** What was paid for it as an acquisition entered on the holding, negative. */
+  acquisition: bigint;
+  /** Income, costs and shares. */
   result: bigint;
-  /** The net cash it brings or, negative, costs: the result and the capital repaid. */
-  cash: bigint;
+  /** One's own money put in, negative when it brings more than it takes. */
+  effort: bigint;
 }
 
 export interface YearlyInput {
-  /** The holdings, with their entries of income and costs by year and what their loans cost. */
+  /** The holdings, with the entries of their categories by year. */
   holdings: readonly {
     id: string;
-    entries: readonly { year: number; categoryId: string; amount: bigint }[];
-    loans: (year: number) => LoanCosts;
+    capital: readonly (CategoryAmount & { year: number })[];
+    income: readonly (CategoryAmount & { year: number })[];
+    acquisition: DatedAmount | null;
   }[];
   allocations: readonly {
     categoryId: string;
@@ -386,6 +320,20 @@ export interface YearlyInput {
   }[];
 }
 
+const total = (list: readonly CategoryAmount[]) => list.reduce((sum, c) => sum + c.amount, 0n);
+
+function byCategory(
+  entries: readonly (CategoryAmount & { year: number })[],
+  year: number,
+): CategoryAmount[] {
+  const sums = new Map<string, bigint>();
+  for (const e of entries) {
+    if (e.year !== year) continue;
+    sums.set(e.categoryId, (sums.get(e.categoryId) ?? 0n) + e.amount);
+  }
+  return [...sums].map(([categoryId, amount]) => ({ categoryId, amount }));
+}
+
 /** The figures of every holding for each of the years asked, by holding. */
 export function holdingYears(
   { holdings, allocations }: YearlyInput,
@@ -394,23 +342,19 @@ export function holdingYears(
   const byHolding = new Map<string, HoldingYear[]>(holdings.map((h) => [h.id, []]));
   for (const year of years) {
     const ofYear = holdings.map((holding) => {
-      const sums = new Map<string, bigint>();
-      for (const e of holding.entries) {
-        if (e.year !== year) continue;
-        sums.set(e.categoryId, (sums.get(e.categoryId) ?? 0n) + e.amount);
-      }
-      const categories = [...sums].map(([categoryId, amount]) => ({ categoryId, amount }));
-      const costs = holding.loans(year);
-      const result =
-        categories.reduce((sum, c) => sum + c.amount, 0n) +
-        costs.interest +
-        costs.insurance +
-        costs.penalty;
-      return { id: holding.id, categories, costs, result };
+      const categories = byCategory(holding.income, year);
+      const bought = holding.acquisition;
+      return {
+        id: holding.id,
+        capital: byCategory(holding.capital, year),
+        categories,
+        acquisition: bought?.date.startsWith(`${year}-`) ? -bought.amount : 0n,
+        result: total(categories),
+      };
     });
 
     // The shares are keyed on the results before any of them.
-    const shares = new Map<string, { categoryId: string; amount: bigint }[]>();
+    const shares = new Map<string, CategoryAmount[]>();
     for (const allocation of allocations) {
       const amount = allocation.amounts.get(year) ?? 0n;
       if (amount === 0n) continue;
@@ -426,12 +370,18 @@ export function holdingYears(
       }
     }
 
-    for (const { id, categories, costs, result } of ofYear) {
+    for (const { id, capital, categories, acquisition, result } of ofYear) {
       const shared = shares.get(id) ?? [];
-      const net = result + shared.reduce((sum, s) => sum + s.amount, 0n);
-      byHolding
-        .get(id)!
-        .push({ year, categories, shared, ...costs, result: net, cash: net + costs.repaid });
+      const net = result + total(shared);
+      byHolding.get(id)!.push({
+        year,
+        capital,
+        categories,
+        shared,
+        acquisition,
+        result: net,
+        effort: -(total(capital) + acquisition + net),
+      });
     }
   }
   return byHolding;

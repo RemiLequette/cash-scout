@@ -5,12 +5,23 @@ import {
   money as toMoney,
   toDecimalString,
 } from "@cash-scout/domain";
-import { Alert, Group, SegmentedControl, Select, Stack, Table, Text, Title } from "@mantine/core";
-import { useState } from "react";
+import {
+  Alert,
+  Group,
+  SegmentedControl,
+  Select,
+  Stack,
+  Table,
+  Text,
+  Title,
+  UnstyledButton,
+} from "@mantine/core";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Holding, HoldingDetail, HoldingReturns } from "../holdings";
 import { formatDate, today } from "../journal";
 import { DataTable } from "../table";
+import classes from "./Dashboard.module.css";
 import { useMoney } from "./Holdings";
 
 /** A yearly rate in percent, or a dash when there is none. */
@@ -73,7 +84,7 @@ export function Performance({
             ? { date: holding.acquisitionDate, amount: minor(holding.acquisitionCost) }
             : null,
           detail.flows
-            .filter((f) => f.role === "capital" && !f.ofLoan && f.date <= now)
+            .filter((f) => f.role === "capital" && f.date <= now)
             .map((f) => ({ date: f.date, amount: minor(f.amount) })),
           values[0] ?? null,
         );
@@ -110,7 +121,7 @@ export function Performance({
       <Group justify="space-between" align="flex-end">
         <Group gap="sm">
           <Title order={4}>{t("returns.performance")}</Title>
-          {returns.full && (
+          {returns.full && !returns.net && (
             <SegmentedControl
               size="xs"
               value={mode}
@@ -198,73 +209,165 @@ export function Performance({
   );
 }
 
-const LABEL_WIDTH = 220;
-const COLUMN_WIDTH = 110;
-
 /**
- * What the holding brought and cost each year, as a column per year: its
- * categories, its share of the shared ones, its loans and its change of value.
+ * The flows of the holding as a column per year, laid out as the year dashboard:
+ * its categories as the journal has them, then what it was worth and what the
+ * rise of what is owned of it comes from.
  */
 export function YearlyFigures({
   returns,
   categoryName,
   bookCurrency,
   unconverted,
+  onPick,
 }: {
   returns: HoldingReturns;
   categoryName: (id: string) => string;
   bookCurrency: string;
   unconverted: string[];
+  onPick: (categoryId: string, year: number) => void;
 }) {
   const { t } = useTranslation();
   const money = useMoney(bookCurrency);
-  const { years, periods } = returns;
+  const { years } = returns;
   const thisYear = Number(today().slice(0, 4));
-
-  type Row = { key: string; label: string; amounts: (string | null)[]; strong?: boolean };
+  const minor = (text: string) => parseAmount(text, bookCurrency).minor;
+  const text = (amount: bigint) => toDecimalString(toMoney(amount, bookCurrency));
+  const sum = (amounts: (string | null | undefined)[]) =>
+    text(amounts.reduce((total, a) => total + (a ? minor(a) : 0n), 0n));
   const zero = (amount: string | null) => amount === null || Number(amount) === 0;
-  const byCategory = (kind: "categories" | "shared"): Row[] =>
-    [...new Set(years.flatMap((y) => y[kind].map((c) => c.categoryId)))]
-      .map((id) => ({
-        key: `${kind}:${id}`,
-        label:
-          kind === "shared" ? t("returns.share", { category: categoryName(id) }) : categoryName(id),
-        amounts: years.map((y) => y[kind].find((c) => c.categoryId === id)?.amount ?? null),
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  const line = (key: "interest" | "insurance" | "penalty" | "repaid"): Row => ({
-    key,
-    label: t(`returns.${key}`),
-    amounts: years.map((y) => y[key]),
-  });
-  const total = (key: "result" | "cash"): Row => ({
-    key,
-    label: t(`returns.${key}`),
-    amounts: years.map((y) => y[key]),
-    strong: true,
-  });
-  const shown = (rows: Row[]) => rows.filter((row) => !row.amounts.every(zero));
 
-  const rows: Row[] = [
-    ...byCategory("categories"),
-    ...byCategory("shared"),
-    ...shown([line("interest"), line("insurance"), line("penalty")]),
-    total("result"),
-    ...shown([line("repaid")]),
-    total("cash"),
+  type Row = {
+    key: string;
+    label: string;
+    amounts: (string | null)[];
+    /** The total column; none for a value at a date. */
+    total: string | null;
+    /** The category whose entries the amounts are, to list them. */
+    categoryId?: string;
+    sum?: boolean;
+  };
+  const flow = (
+    key: string,
+    label: string,
+    amounts: (string | null)[],
+    more?: Partial<Row>,
+  ): Row => ({ key, label, amounts, total: sum(amounts), ...more });
+  const byCategory = (kind: "capital" | "categories" | "shared"): Row[] =>
+    [...new Set(years.flatMap((y) => y[kind].map((c) => c.categoryId)))]
+      .map((id) =>
+        flow(
+          `${kind}:${id}`,
+          kind === "shared" ? t("returns.share", { category: categoryName(id) }) : categoryName(id),
+          years.map((y) => y[kind].find((c) => c.categoryId === id)?.amount ?? null),
+          kind === "shared" ? undefined : { categoryId: id },
+        ),
+      )
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+  const acquisition = flow(
+    "acquisition",
+    t("holdings.acquisition"),
+    years.map((y) => y.acquisition),
+  );
+  const capital = [
+    ...(years.every((y) => zero(y.acquisition)) ? [] : [acquisition]),
+    ...byCategory("capital"),
+  ];
+  const income = [...byCategory("categories"), ...byCategory("shared")];
+  const sections: { key: string; title: string; rows: Row[] }[] = [
+    {
+      key: "capital",
+      title: t("returns.capitalFlows"),
+      rows: capital.length
+        ? [
+            ...capital,
+            flow(
+              "capitalTotal",
+              t("returns.capitalTotal"),
+              years.map((y) => sum([y.acquisition, ...y.capital.map((c) => c.amount)])),
+              { sum: true },
+            ),
+          ]
+        : [],
+    },
+    {
+      key: "income",
+      title: t("returns.income"),
+      rows: income.length
+        ? [
+            ...income,
+            flow(
+              "result",
+              t("returns.result"),
+              years.map((y) => y.result),
+              { sum: true },
+            ),
+          ]
+        : [],
+    },
+    {
+      key: "owned",
+      title: t("returns.owned"),
+      rows: [
+        ...(returns.net
+          ? [
+              {
+                key: "value",
+                label: t("holdings.value"),
+                amounts: years.map((y) => y.value),
+                total: null,
+              },
+              {
+                key: "debt",
+                label: t("returns.debt"),
+                amounts: years.map((y) => y.debt),
+                total: null,
+              },
+              {
+                key: "net",
+                label: t("returns.netValue"),
+                amounts: years.map((y) => y.net),
+                total: null,
+                sum: true,
+              },
+            ]
+          : [
+              {
+                key: "value",
+                label: t("holdings.value"),
+                amounts: years.map((y) => y.value),
+                total: null,
+                sum: true,
+              },
+            ]),
+      ],
+    },
     {
       key: "change",
-      label: t("returns.change"),
-      amounts: years.map((y) => periods.find((p) => p.year === y.year)?.gain ?? null),
+      title: t("returns.rise"),
+      rows: [
+        flow(
+          "effort",
+          t("returns.effort"),
+          years.map((y) => y.effort),
+        ),
+        flow(
+          "incomeNet",
+          t("returns.result"),
+          years.map((y) => y.result),
+        ),
+        flow(
+          "gain",
+          t("returns.change"),
+          years.map((y) => y.gain),
+        ),
+      ],
     },
   ];
-  const labelStyle = {
-    position: "sticky",
-    left: 0,
-    background: "var(--mantine-color-body)",
-    minWidth: LABEL_WIDTH,
-  } as const;
-  const number = { textAlign: "right", whiteSpace: "nowrap" } as const;
+
+  const cell = (amount: string | null) => [classes.number, signColor(amount) && classes.negative];
+  const className = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
   return (
     <Stack gap="xs">
@@ -272,36 +375,72 @@ export function YearlyFigures({
       {unconverted.length > 0 && (
         <Alert color="yellow">{t("returns.unconverted", { loans: unconverted.join(", ") })}</Alert>
       )}
-      <DataTable
-        minWidth={LABEL_WIDTH + years.length * COLUMN_WIDTH}
-        withTableBorder
-        withColumnBorders
-        highlightOnHover
-        style={{ fontVariantNumeric: "tabular-nums" }}
-      >
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th style={labelStyle}>{t("returns.line")}</Table.Th>
-            {years.map((y) => (
-              <Table.Th key={y.year} style={number}>
-                {y.year === thisYear ? t("returns.toDate", { year: String(y.year) }) : y.year}
-              </Table.Th>
-            ))}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {rows.map((row) => (
-            <Table.Tr key={row.key} fw={row.strong ? 700 : undefined}>
-              <Table.Td style={labelStyle}>{row.label}</Table.Td>
-              {row.amounts.map((amount, i) => (
-                <Table.Td key={years[i]!.year} style={number} c={signColor(amount)}>
-                  {amount === null ? "" : money(amount)}
-                </Table.Td>
+      <div style={{ overflow: "auto", maxHeight: "75vh" }}>
+        <table className={classes.sheet} style={{ width: "auto" }}>
+          <thead>
+            <tr>
+              <th className={classes.label}>{t("returns.line")}</th>
+              {years.map((y) => (
+                <th key={y.year} className={classes.number}>
+                  {y.year === thisYear ? t("returns.toDate", { year: String(y.year) }) : y.year}
+                </th>
               ))}
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </DataTable>
+              <th className={className(classes.number, classes.total)}>{t("dashboard.total")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sections
+              .filter((section) => section.rows.length > 0)
+              .map((section) => (
+                <Fragment key={section.key}>
+                  <tr>
+                    <td
+                      colSpan={years.length + 2}
+                      className={className(classes.section, classes.fixed)}
+                    >
+                      <span className={classes.sectionText}>{section.title}</span>
+                    </td>
+                  </tr>
+                  {section.rows.map((row) => (
+                    <tr key={row.key} className={row.sum ? classes.sum : undefined}>
+                      <td className={className(classes.label, classes.fixed)}>
+                        <div className={classes.labelText} title={row.label}>
+                          {row.label}
+                        </div>
+                      </td>
+                      {row.amounts.map((amount, i) => {
+                        const { year } = years[i]!;
+                        const open = row.categoryId && !zero(amount);
+                        return (
+                          <td
+                            key={year}
+                            className={className(...cell(amount), !open && classes.fixed)}
+                          >
+                            {amount === null ? (
+                              ""
+                            ) : open ? (
+                              <UnstyledButton
+                                style={{ font: "inherit", color: "inherit" }}
+                                onClick={() => onPick(row.categoryId!, year)}
+                              >
+                                {money(amount)}
+                              </UnstyledButton>
+                            ) : (
+                              money(amount)
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className={className(...cell(row.total), classes.total, classes.fixed)}>
+                        {row.total === null ? "" : money(row.total)}
+                      </td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+          </tbody>
+        </table>
+      </div>
     </Stack>
   );
 }

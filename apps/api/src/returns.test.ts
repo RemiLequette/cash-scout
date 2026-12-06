@@ -19,14 +19,15 @@ interface Amount {
 }
 interface Year {
   year: number;
+  capital: Amount[];
   categories: Amount[];
   shared: Amount[];
-  interest: string;
-  insurance: string;
-  penalty: string;
   result: string;
-  repaid: string;
-  cash: string;
+  effort: string;
+  value: string | null;
+  debt: string | null;
+  net: string | null;
+  gain: string | null;
 }
 interface Returns {
   holdings: {
@@ -50,8 +51,8 @@ async function json<T>(response: Response | Promise<Response>, status = 200): Pr
 }
 
 /**
- * Two flats sharing a tax, the first financed by a loan whose interest category
- * is also one of its own: its payments must not be counted twice.
+ * Two flats sharing a tax, the first financed by a loan: only what the journal
+ * has of it counts, not what its schedule says.
  */
 async function setup() {
   const owner = await h.signedInUser();
@@ -146,8 +147,8 @@ describe("returns", () => {
     const s = await setup();
     await s.entry(s.rentA.sub, "2025-03-01", "1000");
     await s.entry(s.rentB.sub, "2025-03-01", "-200");
-    // The loan's payment as the journal has it, interest and capital: already in
-    // the schedule, and no capital put into the flat.
+    // The loan's payment as the journal has it, interest and capital: the
+    // schedule's 144 of insurance and 1200 repaid are not what was paid.
     await s.entry(s.loanCosts.sub, "2025-01-05", "-12");
     await s.entry(s.purchaseA.sub, "2025-01-05", "-100");
     await s.entry(s.tax.sub, "2025-09-15", "-70");
@@ -163,55 +164,41 @@ describe("returns", () => {
       s.owner.request("GET", s.url("/holdings/returns?today=2026-01-31")),
     );
     expect(returns.unconverted).toEqual([]);
-    const detail = await json<{ flows: { amount: string; ofLoan: boolean }[] }>(
-      s.owner.request("GET", s.url(`/holdings/${s.a.id}`)),
-    );
-    expect(
-      detail.flows
-        .filter((f) => f.ofLoan)
-        .map((f) => f.amount)
-        .sort(),
-    ).toEqual(["-100.00", "-12.00"]);
     const of = (id: string) => returns.holdings.find((x) => x.id === id)!;
 
-    expect(of(s.a.id).total).toMatchObject({
-      from: "2024-12-31",
-      to: "2025-12-31",
-      opening: null,
-      capital: "10500.00",
-      gain: "500.00",
-    });
-    expect(of(s.a.id).total!.rate).toBeGreaterThan(4);
+    // A is financed: measured with what is left to repay only.
+    expect(of(s.a.id).total).toBeNull();
     expect(of(s.b.id).periods).toEqual([
       expect.objectContaining({ year: 2025, from: "2025-01-10", gain: "100.00" }),
     ]);
 
-    // All included: lent 1200, paid back with 144 of insurance, rents and tax.
-    // 10500 of capital - 1200 + 1344 - 1000 of rent + 91.34 of tax.
+    // All included: 10000 of acquisition, 600 of capital, 12 of costs, 1000 of
+    // rent and 87.76 of tax. The loan is repaid by then.
     expect(of(s.a.id).full!.total).toMatchObject({
       opening: null,
       closing: "11000.00",
-      capital: "9735.34",
-      gain: "1264.66",
+      capital: "9699.76",
+      gain: "1300.24",
     });
-    // B: 5000 paid in, 200 of costs, less its 21.34 of tax saved.
-    expect(of(s.b.id).full!.total).toMatchObject({ capital: "5178.66", gain: "-78.66" });
+    // B: 5000 paid in, 200 of costs, less its tax saved.
+    expect(of(s.b.id).full!.total).toMatchObject({ capital: "5182.24", gain: "-82.24" });
 
     const [a2025, a2026] = of(s.a.id).years;
-    // 12 months of 12 of insurance on 1200 at 12 % a year; 100 of capital a month.
     expect(a2025).toMatchObject({
       year: 2025,
-      categories: [{ categoryId: s.rentA.id, amount: "1000.00" }],
-      interest: "0.00",
-      insurance: "-144.00",
-      repaid: "-1200.00",
+      result: "900.24",
+      effort: "-300.24",
+      value: "11000.00",
+      debt: "0.00",
+      net: "11000.00",
+      // What is owned, less the acquisition and the capital put in.
+      gain: "400.00",
     });
-    // A earns 856 and B -200: A pays more than the whole tax, B less than nothing.
+    expect(a2025!.capital.map((c) => c.amount).sort()).toEqual(["-100.00", "-500.00"]);
+    // A earns 988 and B -200: A pays more than the whole tax, B less than nothing.
     const shares = [a2025!, of(s.b.id).years[0]!].map((year) => year.shared[0]!.amount);
-    expect(shares).toEqual(["-91.34", "21.34"]);
-    expect(a2025!.result).toBe("764.66");
-    expect(a2025!.cash).toBe("-435.34");
-    expect(a2026).toMatchObject({ year: 2026, categories: [], result: "0.00" });
+    expect(shares).toEqual(["-87.76", "17.76"]);
+    expect(a2026).toMatchObject({ year: 2026, categories: [], result: "0.00", value: null });
   });
 
   it("is read by members only", async () => {

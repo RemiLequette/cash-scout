@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { loanSchedule } from "./loan.js";
 import {
   allocateAmount,
   fullPerformance,
   holdingPerformance,
-  loanMovements,
   holdingYears,
-  loanCostsOf,
-  noLoanCosts,
   periodReturn,
   xirr,
 } from "./returns.js";
@@ -172,66 +168,6 @@ describe("allocateAmount", () => {
   });
 });
 
-describe("loanCostsOf", () => {
-  const terms = {
-    amount: 1_200_000n,
-    rate: "6",
-    term: 12,
-    start: "2026-01-05",
-    insuranceMode: "initial" as const,
-    insuranceRate: "1.2",
-    insuranceSeparate: false,
-    insuranceAccountId: null,
-    deferralMode: "interest" as const,
-  };
-
-  it("sums what the schedule pays in a year, up to today", () => {
-    const lines = loanSchedule(terms, []);
-    const costs = loanCostsOf(lines, 2026, "2026-02-28");
-    expect(costs.insurance).toBe(-2400n);
-    expect(costs.interest).toBe(-(lines[0]!.interest + lines[1]!.interest));
-    expect(costs.repaid).toBe(-(lines[0]!.capital + lines[1]!.capital));
-    expect(loanCostsOf(lines, 2025, "2026-02-28")).toEqual(noLoanCosts);
-  });
-
-  it("counts a repayment and its penalty, but not the capital of a buy-back", () => {
-    const event = (kind: "repayment" | "buyback") => ({
-      date: "2026-01-10",
-      kind,
-      amount: null,
-      keeps: "payment" as const,
-      penalty: 5000n,
-    });
-    const repaid = loanCostsOf(loanSchedule(terms, [event("repayment")]), 2026, "2026-12-31");
-    expect(repaid.penalty).toBe(-5000n);
-    expect(repaid.repaid).toBe(-1_200_000n);
-    const bought = loanCostsOf(loanSchedule(terms, [event("buyback")]), 2026, "2026-12-31");
-    expect(bought.penalty).toBe(-5000n);
-    expect(bought.repaid).toBeGreaterThan(-100_000n);
-  });
-});
-
-describe("loanMovements", () => {
-  it("takes what is lent from one's own money, and adds what is paid", () => {
-    const terms = {
-      amount: 1200n,
-      rate: "0",
-      term: 12,
-      start: "2026-01-05",
-      insuranceMode: "none" as const,
-      insuranceRate: "0",
-      insuranceSeparate: false,
-      insuranceAccountId: null,
-      deferralMode: "interest" as const,
-    };
-    expect(loanMovements(terms, loanSchedule(terms, []), "2026-02-28")).toEqual([
-      at("2025-12-05", -1200n),
-      at("2026-01-05", 100n),
-      at("2026-02-05", 100n),
-    ]);
-  });
-});
-
 describe("fullPerformance", () => {
   // 100 of one's own and 900 borrowed; 150 paid and 50 of rent each year.
   const movements = [
@@ -296,16 +232,17 @@ describe("holdingYears", () => {
     amount,
   });
 
-  it("adds up a year: categories, loans, then the shares of the shared categories", () => {
+  it("adds up a year: capital, income and costs, then the shares of the shared categories", () => {
     const found = holdingYears(
       {
         holdings: [
           {
             id: "a",
-            entries: [entry(2025, "rent", 1000n), entry(2025, "charges", -200n)],
-            loans: () => ({ interest: -100n, insurance: -10n, penalty: 0n, repaid: -500n }),
+            capital: [entry(2025, "repaid", -500n), entry(2025, "lent", 100n)],
+            income: [entry(2025, "rent", 1000n), entry(2025, "charges", -310n)],
+            acquisition: at("2025-01-01", 50n),
           },
-          { id: "b", entries: [entry(2025, "rent", -230n)], loans: () => noLoanCosts },
+          { id: "b", capital: [], income: [entry(2025, "rent", -230n)], acquisition: null },
         ],
         allocations: [
           {
@@ -319,15 +256,17 @@ describe("holdingYears", () => {
       [2025],
     );
     // 690 and -230: the tax of 92 is 138 for the first, 46 less for the second.
+    // 400 of capital and 50 of acquisition, less the 552 it brought.
     expect(found.get("a")![0]).toMatchObject({
       shared: [{ categoryId: "tax", amount: -138n }],
+      acquisition: -50n,
       result: 552n,
-      cash: 52n,
+      effort: -102n,
     });
     expect(found.get("b")![0]).toMatchObject({
       shared: [{ categoryId: "tax", amount: 46n }],
       result: -184n,
-      cash: -184n,
+      effort: 184n,
     });
   });
 });

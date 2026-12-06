@@ -1,6 +1,6 @@
 # Emprunts
 
-**Emprunts**, un onglet de **Patrimoine** dans le menu, liste les emprunts du livre. Un emprunt garde ses conditions et ses évènements ; son **échéancier** en est calculé, jamais saisi. À partir de lui, l'emprunt prévoit ses échéances dans le journal, que le budget et la projection de trésorerie voient alors.
+**Emprunts**, un onglet de **Patrimoine** dans le menu, liste les emprunts du livre. Un emprunt garde ses conditions et ses évènements ; son **échéancier** en est calculé, jamais saisi. C'est une aide au budget : les chiffres d'un [actif](10-holdings.md) viennent du journal, l'emprunt ne leur donnant que le capital restant dû. À partir de lui, l'emprunt prévoit ses échéances dans le journal, que le budget et la projection de trésorerie voient alors.
 
 ## Conditions
 

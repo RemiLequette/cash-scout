@@ -14,8 +14,8 @@ A **holding type** (_Investments_, _Retirement_, _Property_…) is reference dat
 **New holding** asks for:
 
 - a **name** per language and a **type**;
-- its **capital categories**: what goes into the holding and comes out of it, such as a purchase, works, payments into a life insurance, withdrawals, the price of a sale;
-- its **income and costs categories**: what it brings or costs while held, such as rent, charges, property tax, management fees;
+- its **capital categories**: what goes into it and comes out of it, such as the purchase, works, payments into a life insurance, withdrawals, the price of a sale, and for a property on credit the capital lent and the capital repaid;
+- its **income and costs categories**: what it brings or costs while held, such as rent, charges, property tax, management fees, and the interest, insurance and penalties of its loans;
 - the **loans** that finance it: a holding can have several, a loan finances one holding only;
 - optionally, for a holding older than the journal, an **acquisition**: its date and total cost, counted as capital put in.
 
@@ -39,29 +39,43 @@ A holding whose last value is older than its type's frequency, or which has none
 
 Some categories concern several holdings without belonging to one: the income tax on rental income is paid as one amount. **Share a category** lists the holdings it is shared by, and, if you wish, percentages for a year: they name every holding and add up to 100. A category is either a holding's or shared.
 
-Each year the category is allocated among its holdings, for their yearly figures only: the journal and the budgets do not change. With percentages for the year, they are used. Without, each holding takes a share **in proportion to its net result** of the year (its income and costs categories, less its loans' interest, insurance and penalties). A holding in deficit takes a negative share: it lowers the tax, which is a gain for it. When the results of the holdings do not add up to more than zero, those with a positive result share the category; with none, all share it equally. The current year is allocated on its figures so far.
+Each year the category is allocated among its holdings, for their yearly figures only: the journal and the budgets do not change. With percentages for the year, they are used. Without, each holding takes a share **in proportion to its net result** of the year (its income and costs categories). A holding in deficit takes a negative share: it lowers the tax, which is a gain for it. When the results of the holdings do not add up to more than zero, those with a positive result share the category; with none, all share it equally. The current year is allocated on its figures so far.
+
+## The flows of a holding
+
+**Everything counted of a holding comes from the journal**, in its categories. The schedule of a loan only serves to [plan its payments](09-loans.md) and to know what is left to repay: its amounts never replace those of the journal. A loan category not linked to the holding is not counted; its page says so.
+
+So give each holding its own categories. For a property on credit: the capital repaid in the capital categories, the interest and insurance in income and costs, each loan naming its sub-categories.
+
+What does not go through your accounts, such as a loan paid straight to the seller or developer, is recorded as a **compensation** (see [Journal](04-journal.md)), dated on the release: on the plus side, a "capital lent" sub-category; on the minus side, the one of the price paid, both in capital categories. Income reinvested in an investment is recorded the same way, plus in its income and minus in its capital. So is a **tax saving**: plus, a sub-category of its income and costs; minus, your income tax.
+
+The **acquisition** entered on a holding is for one older than the journal. For a purchase the journal holds, leave it empty: its flows say it.
 
 ## Returns
 
-The list of holdings shows each one's **gain** and **yearly return** from the date shown, up to its last valuation; the page of a holding details them. The yearly return is a rate per year, whatever the length of the period.
+The list of holdings gives the **gain** and the **yearly return** of each since the date shown, up to its last valuation; the page of a holding details them. The yearly return is a rate per year, whatever the length of the period.
 
-For a holding with **income and costs** in the journal, such as a rented property, both are with **everything included**: they measure your own money, the loan's leverage with it. On its page, **All included** counts:
+For a holding with **income and costs** or a loan, they are **all included**: they measure your own money, with the loan's leverage. **All included** counts:
 
-- as values, the holding's valuation **less what is left to repay** on its loans;
-- as money put in, the capital (acquisition, works, a sale taken out) less what the loans lent, plus the loan payments, less the rents and other income, plus the costs, the tax share and the penalties, plus or minus the tax savings recorded in its categories.
+- as values, the valuation of the holding **less what is left to repay** on its loans;
+- as money put in, its capital, less the rents and other income, plus the charges and the share of tax.
 
-The income and costs are only known from the journal. For a holding older than it, the return all included starts at the first valuation from the end of the year before its first entry; enter a value around that date. With a very small down payment, the rate can be very large, or there can be none.
+The flows are known from the journal only. For a holding older than it, the all-included return starts from the first valuation from the end of the year before its first entry; enter a value around that date. With very little money of your own, the rate can be very high, or not exist.
 
-To count an **income tax saving** the journal does not show, record a **compensation** (see [Journal](04-journal.md)): plus, a sub-category of an income and costs category of the holding; minus, your income tax.
-
-**Value only** leaves out the loans, the income and the costs: it is the one for an investment, whose income stays in its value. It compares values:
+**Value only**, offered for a holding without a loan, leaves out income and costs: it is the return of an investment whose income stays in its value. It compares values:
 
 - **Gain** = closing value − opening value − capital put in, less what was taken out (its capital categories, and the acquisition).
-- **Yearly return**: the internal rate of return of those dated amounts and of the two values, as a spreadsheet's XIRR. A dash when there is none, for instance when everything is lost. Over a short period the yearly rate extrapolates a lot.
-- A line per year with a valuation (from the last value before the year to the last one of the year), one **since the start**, and, from three valuations, one between two values you choose.
+- **Yearly return**: the internal rate of return of those dated amounts and the two values, as a spreadsheet's XIRR. A dash when there is none, for instance when everything is lost. Over a short period, a yearly rate extrapolates a lot.
+- A line per year with a valuation (from the last value before the year to its last one), one **since the start**, and, from three valuations, one between two values you choose.
 
-The start is the acquisition; without one, a first valuation older than every flow; otherwise the first flow. So for a holding older than the journal, give an **acquisition**, or a first valuation dated before its first flow: without either, what it was worth before the journal reads as gain.
+The start is the acquisition; without one, a first valuation older than every flow; otherwise the first flow. For a holding older than the journal, give an **acquisition**, or a first valuation dated before its first flow: with neither, what it was worth before the journal reads as a gain.
 
-**Yearly figures** appear for a holding with income and costs categories: each category, its share of the shared ones, its loans' interest, insurance and penalties, the **net result**, the **capital repaid**, the **net cash** it brings (or costs, in red), and the **change of value**, which leaves out the capital put in and is blank for a year without a valuation. Years are those of the budget; the current one is to date.
+## Flows by year
 
-The loans of a holding are read from their schedules. Their entries in the journal are therefore not counted again, even in a category of the holding, and repaying a loan is not capital put in: for a property bought with a loan, the acquisition gives its **total cost**, and the capital categories hold only what comes on top, such as works, or the price of a sale. What paid the purchase in the journal, a down payment for instance, must not also be in a capital category.
+The table has a column per year and a total. Amounts are seen from your accounts: money leaving them is negative. Click the amount of a category to list its entries below.
+
+- **Capital** and **Income and costs**: a line per category, then the share of the shared categories.
+- **What it is worth**: the last valuation of the year and, for a property on credit, what is left to repay at that date and the **net value**.
+- **Where the change comes from**: the **savings effort** (what you put in out of your pocket, income deducted; negative when the holding brings more than it takes), the **net income** and the **capital gain**. The three make the change of the net value from one year to the next. Without a loan, the change of value is the capital put in plus the capital gain, the net income staying on your accounts.
+
+The capital gain is blank for a year without a valuation. It counts the flows up to the date of the valuation: value the holding at year end for the figures of a column to match. Years are the budget's; the current one is to date.

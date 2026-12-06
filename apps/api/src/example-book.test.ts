@@ -53,10 +53,13 @@ describe("the example book", () => {
     const returns = await json<{
       holdings: {
         total: { rate: number | null } | null;
+        full: { total: { rate: number | null } | null } | null;
         years: { year: number; result: string; shared: { amount: string }[] }[];
       }[];
     }>(owner.request("GET", at("/holdings/returns?today=2026-11-29")));
-    expect(returns.holdings.filter((x) => x.total?.rate != null)).toHaveLength(6);
+    expect(returns.holdings.filter((x) => (x.full?.total ?? x.total)?.rate != null)).toHaveLength(
+      6,
+    );
     const of2025 = returns.holdings.flatMap((x) => x.years.filter((y) => y.year === 2025));
     expect(
       of2025.filter((y) => Number(y.result) < 0 && y.shared.some((s) => Number(s.amount) > 0)),
