@@ -17,6 +17,7 @@ import {
   Modal,
   MultiSelect,
   Paper,
+  Popover,
   SegmentedControl,
   Select,
   Stack,
@@ -27,7 +28,8 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../api";
 import { currencyOptions } from "../options";
@@ -46,8 +48,63 @@ import { DataTable } from "../table";
 // Shared pieces
 // ---------------------------------------------------------------------------
 
+/**
+ * Drag and drop to put the items of a list in order. The handle starts the drag, a row of the same
+ * list is the target: the dragged item takes its place. Only a list's own items can be dropped on it.
+ */
+function useDragOrder(onReorder: (ids: string[]) => void) {
+  const [drag, setDrag] = useState<{ list: string; id: string; ids: string[] } | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const end = () => {
+    setDrag(null);
+    setOver(null);
+  };
+  return {
+    handle: (list: string, id: string, ids: string[]) => ({
+      draggable: true,
+      onDragStart: (e: DragEvent<HTMLElement>) => {
+        e.stopPropagation();
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", id);
+        const row = e.currentTarget.closest("[data-drop]");
+        if (row) e.dataTransfer.setDragImage(row, 0, 0);
+        setDrag({ list, id, ids });
+      },
+      onDragEnd: end,
+    }),
+    target: (list: string, id: string) => ({
+      "data-drop": "",
+      onDragOver: (e: DragEvent<HTMLElement>) => {
+        if (drag?.list !== list) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(id);
+      },
+      onDrop: (e: DragEvent<HTMLElement>) => {
+        if (drag?.list !== list) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const to = drag.ids.indexOf(id);
+        const rest = drag.ids.filter((x) => x !== drag.id);
+        if (to >= 0 && id !== drag.id) {
+          rest.splice(to, 0, drag.id);
+          onReorder(rest);
+        }
+        end();
+      },
+      style: {
+        outline:
+          over === id && drag && drag.id !== id
+            ? "2px dashed var(--mantine-color-blue-5)"
+            : undefined,
+        opacity: drag?.id === id ? 0.5 : undefined,
+      },
+    }),
+  };
+}
+
 /** The palette a group's colour is taken from, with "none" to inherit the parent's. */
-function ColorPicker({
+export function ColorPicker({
   value,
   onChange,
 }: {
@@ -346,7 +403,7 @@ function ArchivedBadge({ archived }: { archived: boolean }) {
 // Categories
 // ---------------------------------------------------------------------------
 
-function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }: TabProps) {
+function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor, edit }: TabProps) {
   const { t } = useTranslation();
   const nameOf = useNameOf(reference.defaultLanguage);
   const visible = <T extends { archived: boolean }>(items: T[]) =>
@@ -646,6 +703,25 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
   /** Categories shown directly under their nature in the dashboard. */
   const ungrouped = visible(reference.categories.filter((c) => c.groupId === null));
   const change = useReferenceChange(bookId);
+  const navigate = useNavigate();
+  const opened = useRef(false);
+  // A link from the dashboard opens the editor of the item it names, once.
+  useEffect(() => {
+    if (!edit || opened.current || !canEdit) return;
+    opened.current = true;
+    const group = reference.groups.find((g) => g.id === edit);
+    const item = reference.categories.find((c) => c.id === edit);
+    const sub = reference.subCategories.find((s) => s.id === edit);
+    if (group) openEditor(groupEditor(group));
+    else if (item) openEditor(categoryEditor(item.groupId, item));
+    else if (sub) openEditor(subCategoryEditor(sub.categoryId, sub));
+    void navigate({
+      to: "/books/$bookId",
+      params: { bookId },
+      search: { view: "reference" },
+      replace: true,
+    });
+  });
   /** The groups directly under a parent, in their order. */
   const siblings = (parentId: string | null) =>
     groups
@@ -655,95 +731,151 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
           parentId,
       )
       .sort((a, b) => a.position - b.position || nameOf(a.names).localeCompare(nameOf(b.names)));
-  /** Swaps a group with its neighbour: the whole row of siblings is renumbered at once. */
-  const move = (group: Reference["groups"][number], by: -1 | 1) => {
-    const row = siblings(group.parentId);
-    const at = row.findIndex((g) => g.id === group.id);
-    const to = at + by;
-    if (to < 0 || to >= row.length) return;
-    const ids = row.map((g) => g.id);
-    [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+  const reorderGroups = (ids: string[]) =>
     change.mutate({ kind: "groups", id: "reorder", method: "POST", body: { ids } });
+  const reorderCategories = (ids: string[]) =>
+    change.mutate({ kind: "categories", id: "reorder", method: "POST", body: { ids } });
+  const groupDrag = useDragOrder(reorderGroups);
+  const categoryDrag = useDragOrder(reorderCategories);
+  /** Swaps an item with its neighbour: the whole row of siblings is renumbered at once. */
+  const swap = (ids: string[], id: string, by: -1 | 1) => {
+    const at = ids.indexOf(id);
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= ids.length) return;
+    [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+    return ids;
+  };
+  const move = (group: Reference["groups"][number], by: -1 | 1) => {
+    const ids = swap(
+      siblings(group.parentId).map((g) => g.id),
+      group.id,
+      by,
+    );
+    if (ids) reorderGroups(ids);
+  };
+  const moveCategory = (ids: string[], id: string, by: -1 | 1) => {
+    const swapped = swap([...ids], id, by);
+    if (swapped) reorderCategories(swapped);
   };
 
   /** The categories of a group, or those without a group, each with its sub-categories. */
-  const categoryTable = (categories: Reference["categories"], groupId: string | null) => (
-    <Table>
-      <Table.Tbody>
-        {categories.map((item) => {
-          const subCategories = visible(
-            reference.subCategories.filter((s) => s.categoryId === item.id),
-          ).sort((a, b) => nameOf(a.names).localeCompare(nameOf(b.names)));
-          return (
-            <Table.Tr key={item.id}>
-              <Table.Td valign="top">
-                <Group gap="xs">
-                  <Text fw={500}>
-                    <EditLink
-                      canEdit={canEdit}
-                      onEdit={() => openEditor(categoryEditor(groupId, item))}
-                    >
-                      {nameOf(item.names)}
-                    </EditLink>
-                  </Text>
-                  <Badge size="xs" variant="dot">
-                    {natureName(item.natureId)}
-                  </Badge>
-                  <ArchivedBadge archived={item.archived} />
-                </Group>
-                <Stack gap={2} mt={4} pl="md">
-                  {subCategories.map((sub) => (
-                    <Group key={sub.id} gap="xs" wrap="nowrap">
-                      <Text size="sm">
-                        <EditLink
+  const categoryTable = (categories: Reference["categories"], groupId: string | null) => {
+    const list = `categories:${groupId ?? ""}`;
+    const ids = categories.map((c) => c.id);
+    return (
+      <Table>
+        <Table.Tbody>
+          {categories.map((item, index) => {
+            const subCategories = visible(
+              reference.subCategories.filter((s) => s.categoryId === item.id),
+            ).sort((a, b) => nameOf(a.names).localeCompare(nameOf(b.names)));
+            return (
+              <Table.Tr key={item.id} {...categoryDrag.target(list, item.id)}>
+                {canEdit && (
+                  <Table.Td w={64} valign="top">
+                    <Group gap={0} wrap="nowrap">
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="sm"
+                        style={{ cursor: "grab" }}
+                        aria-label={t("reference.drag")}
+                        {...categoryDrag.handle(list, item.id, ids)}
+                      >
+                        ⠿
+                      </ActionIcon>
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="sm"
+                        aria-label={t("reference.moveUp")}
+                        disabled={index === 0 || change.isPending}
+                        onClick={() => moveCategory(ids, item.id, -1)}
+                      >
+                        ↑
+                      </ActionIcon>
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="sm"
+                        aria-label={t("reference.moveDown")}
+                        disabled={index === ids.length - 1 || change.isPending}
+                        onClick={() => moveCategory(ids, item.id, 1)}
+                      >
+                        ↓
+                      </ActionIcon>
+                    </Group>
+                  </Table.Td>
+                )}
+                <Table.Td valign="top">
+                  <Group gap="xs">
+                    <Text fw={500}>
+                      <EditLink
+                        canEdit={canEdit}
+                        onEdit={() => openEditor(categoryEditor(groupId, item))}
+                      >
+                        {nameOf(item.names)}
+                      </EditLink>
+                    </Text>
+                    <Badge size="xs" variant="dot">
+                      {natureName(item.natureId)}
+                    </Badge>
+                    <ArchivedBadge archived={item.archived} />
+                  </Group>
+                  <Stack gap={2} mt={4} pl="md">
+                    {subCategories.map((sub) => (
+                      <Group key={sub.id} gap="xs" wrap="nowrap">
+                        <Text size="sm">
+                          <EditLink
+                            canEdit={canEdit}
+                            onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
+                          >
+                            {nameOf(sub.names)}
+                          </EditLink>
+                        </Text>
+                        <ArchivedBadge archived={sub.archived} />
+                        <ItemMenu
+                          bookId={bookId}
+                          kind="sub-categories"
+                          id={sub.id}
+                          version={sub.version}
+                          archived={sub.archived}
                           canEdit={canEdit}
                           onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
-                        >
-                          {nameOf(sub.names)}
-                        </EditLink>
-                      </Text>
-                      <ArchivedBadge archived={sub.archived} />
-                      <ItemMenu
-                        bookId={bookId}
-                        kind="sub-categories"
-                        id={sub.id}
-                        version={sub.version}
-                        archived={sub.archived}
-                        canEdit={canEdit}
-                        onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
-                      />
-                    </Group>
-                  ))}
-                </Stack>
-                {canEdit && (
-                  <QuickAdd
+                        />
+                      </Group>
+                    ))}
+                  </Stack>
+                  {canEdit && (
+                    <QuickAdd
+                      bookId={bookId}
+                      categoryId={item.id}
+                      language={reference.defaultLanguage}
+                    />
+                  )}
+                </Table.Td>
+                <Table.Td w={50} valign="top">
+                  <ItemMenu
                     bookId={bookId}
-                    categoryId={item.id}
-                    language={reference.defaultLanguage}
-                  />
-                )}
-              </Table.Td>
-              <Table.Td w={50} valign="top">
-                <ItemMenu
-                  bookId={bookId}
-                  kind="categories"
-                  id={item.id}
-                  version={item.version}
-                  archived={item.archived}
-                  canEdit={canEdit}
-                  onEdit={() => openEditor(categoryEditor(groupId, item))}
-                >
-                  <Menu.Item onClick={() => openEditor(subCategoryEditor(item.id))}>
-                    {t("reference.newSubCategory")}
-                  </Menu.Item>
-                </ItemMenu>
-              </Table.Td>
-            </Table.Tr>
-          );
-        })}
-      </Table.Tbody>
-    </Table>
-  );
+                    kind="categories"
+                    id={item.id}
+                    version={item.version}
+                    archived={item.archived}
+                    canEdit={canEdit}
+                    onEdit={() => openEditor(categoryEditor(groupId, item))}
+                  >
+                    <Menu.Item onClick={() => openEditor(subCategoryEditor(item.id))}>
+                      {t("reference.newSubCategory")}
+                    </Menu.Item>
+                  </ItemMenu>
+                </Table.Td>
+              </Table.Tr>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
+    );
+  };
 
   const renderGroup = (group: Reference["groups"][number], depth: number) => {
     const row = siblings(group.parentId);
@@ -756,11 +888,13 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
         key={group.id}
         withBorder
         p="sm"
-        style={
-          group.color
+        {...groupDrag.target(`groups:${group.parentId ?? ""}`, group.id)}
+        style={{
+          ...groupDrag.target(`groups:${group.parentId ?? ""}`, group.id).style,
+          ...(group.color
             ? { borderLeft: `4px solid var(--mantine-color-${group.color}-6)` }
-            : undefined
-        }
+            : undefined),
+        }}
       >
         <Group justify="space-between" mb={isFolded ? 0 : "xs"}>
           <Group gap="xs">
@@ -776,6 +910,20 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
             </ActionIcon>
             {canEdit && (
               <Group gap={0}>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  style={{ cursor: "grab" }}
+                  aria-label={t("reference.drag")}
+                  {...groupDrag.handle(
+                    `groups:${group.parentId ?? ""}`,
+                    group.id,
+                    row.map((g) => g.id),
+                  )}
+                >
+                  ⠿
+                </ActionIcon>
                 <ActionIcon
                   variant="subtle"
                   color="gray"
@@ -798,6 +946,35 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
                 </ActionIcon>
               </Group>
             )}
+            <Popover withinPortal disabled={!canEdit}>
+              <Popover.Target>
+                <ColorSwatch
+                  component="button"
+                  type="button"
+                  size={18}
+                  color={
+                    group.color
+                      ? `var(--mantine-color-${group.color}-6)`
+                      : "var(--mantine-color-gray-3)"
+                  }
+                  aria-label={t("reference.color")}
+                  style={{ cursor: canEdit ? "pointer" : "default" }}
+                />
+              </Popover.Target>
+              <Popover.Dropdown>
+                <ColorPicker
+                  value={group.color}
+                  onChange={(color) =>
+                    change.mutate({
+                      kind: "groups",
+                      id: group.id,
+                      method: "PATCH",
+                      body: { color, version: group.version },
+                    })
+                  }
+                />
+              </Popover.Dropdown>
+            </Popover>
             <Title order={depth === 0 ? 4 : 5}>
               <EditLink canEdit={canEdit} onEdit={() => openEditor(groupEditor(group))}>
                 {nameOf(group.names)}
@@ -1466,16 +1643,20 @@ interface TabProps {
   canEdit: boolean;
   showArchived: boolean;
   openEditor: (state: EditorState) => void;
+  /** An item to open in its editor at once, from a link elsewhere in the book. */
+  edit?: string;
 }
 
 export function ReferenceData({
   bookId,
   bookCurrency,
   canEdit,
+  edit,
 }: {
   bookId: string;
   bookCurrency: string;
   canEdit: boolean;
+  edit?: string;
 }) {
   const { t } = useTranslation();
   const reference = useReference(bookId);
@@ -1494,6 +1675,7 @@ export function ReferenceData({
     canEdit,
     showArchived,
     openEditor: setEditor,
+    edit,
   };
 
   return (

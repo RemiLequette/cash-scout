@@ -369,7 +369,12 @@ const bookRoute = createRoute({
   path: "/books/$bookId",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { view?: Exclude<BookView, "journal">; tab?: WealthTab; holding?: string } => {
+  ): {
+    view?: Exclude<BookView, "journal">;
+    tab?: WealthTab;
+    holding?: string;
+    edit?: string;
+  } => {
     // The loans have been a part of the wealth since it holds more than them.
     if (search.view === "loans") return { view: "wealth", tab: "loans" };
     if (search.view === "wealth") {
@@ -388,17 +393,25 @@ const bookRoute = createRoute({
     return search.view === "dashboard" ||
       search.view === "evolution" ||
       search.view === "budget" ||
-      search.view === "reference" ||
       search.view === "import" ||
       search.view === "settings"
       ? { view: search.view }
-      : {};
+      : search.view === "reference"
+        ? { view: "reference", ...(typeof search.edit === "string" ? { edit: search.edit } : {}) }
+        : {};
   },
   component: function BookPage() {
     const { bookId } = bookRoute.useParams();
-    const { view, tab, holding } = bookRoute.useSearch();
+    const { view, tab, holding, edit } = bookRoute.useSearch();
     return (
-      <Book key={bookId} bookId={bookId} view={view ?? "journal"} tab={tab} holding={holding} />
+      <Book
+        key={bookId}
+        bookId={bookId}
+        view={view ?? "journal"}
+        tab={tab}
+        holding={holding}
+        edit={edit}
+      />
     );
   },
 });

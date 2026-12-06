@@ -705,6 +705,34 @@ export function referenceRoutes(db: Db) {
         });
         return c.body(null, 204);
       })
+      // The order of categories (those of a group, or those without one), in one go.
+      .post("/categories/reorder", zValidator("json", groupOrderSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const { ids } = c.req.valid("json");
+        if (new Set(ids).size !== ids.length) {
+          throw new HTTPException(400, { message: "A category appears once" });
+        }
+        await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          const found = await tx
+            .select({ id: category.id, position: category.position })
+            .from(category)
+            .where(and(eq(category.bookId, bookId), inArray(category.id, ids)));
+          if (found.length !== ids.length) {
+            throw new HTTPException(400, { message: "Unknown category" });
+          }
+          // The listed categories take, in the given order, the places they held: the others do not move.
+          const places = found.map((f) => f.position).sort((a, b) => a - b);
+          for (const [at, id] of ids.entries()) {
+            await tx
+              .update(category)
+              .set({ position: places[at]! })
+              .where(and(eq(category.id, id), eq(category.bookId, bookId)));
+          }
+        });
+        return c.body(null, 204);
+      })
       .delete("/groups/:id", async (c) =>
         deleteItem(c, db, categoryGroup, idOf(c.req.param("id"), "Item")),
       )

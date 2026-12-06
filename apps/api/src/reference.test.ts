@@ -458,4 +458,31 @@ describe("nested groups", () => {
     });
     expect(unknown.status).toBe(400);
   });
+
+  it("orders categories in one call", async () => {
+    const { owner, ref } = await bilingualBook();
+    const nature = await natureOf(owner, ref, 1);
+    const make = (name: string) =>
+      json<{ id: string }>(
+        owner.request("POST", ref("/categories"), { natureId: nature, names: { fr: name } }),
+        201,
+      );
+    const a = await make("A");
+    const b = await make("B");
+    const c = await make("C");
+    const order = await owner.request("POST", ref("/categories/reorder"), {
+      ids: [c.id, a.id, b.id],
+    });
+    expect(order.status).toBe(204);
+    const { categories } = await json<{ categories: { id: string; position: number }[] }>(
+      owner.request("GET", ref()),
+    );
+    const position = (id: string) => categories.find((x) => x.id === id)!.position;
+    expect(position(c.id)).toBeLessThan(position(a.id));
+    expect(position(a.id)).toBeLessThan(position(b.id));
+    const unknown = await owner.request("POST", ref("/categories/reorder"), {
+      ids: [a.id, crypto.randomUUID()],
+    });
+    expect(unknown.status).toBe(400);
+  });
 });

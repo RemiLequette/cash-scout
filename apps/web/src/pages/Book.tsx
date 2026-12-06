@@ -62,11 +62,13 @@ function BookView({
   view,
   tab,
   holding,
+  edit,
 }: {
   bookId: string;
   view: BookView;
   tab?: WealthTab;
   holding?: string;
+  edit?: string;
 }) {
   useBookEvents(bookId);
   const book = useBook(bookId);
@@ -81,7 +83,7 @@ function BookView({
     case "journal":
       return <Journal bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
     case "dashboard":
-      return <Dashboard bookId={bookId} bookCurrency={book.data.currency} />;
+      return <Dashboard bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
     case "evolution":
       return <Evolution bookId={bookId} bookCurrency={book.data.currency} />;
     case "budget":
@@ -97,7 +99,14 @@ function BookView({
         />
       );
     case "reference":
-      return <ReferenceData bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
+      return (
+        <ReferenceData
+          bookId={bookId}
+          bookCurrency={book.data.currency}
+          canEdit={canEdit}
+          edit={edit}
+        />
+      );
     case "import":
       return <Statements bookId={bookId} />;
     case "settings":
@@ -398,11 +407,13 @@ export function Book({
   view,
   tab,
   holding,
+  edit,
 }: {
   bookId: string;
   view: BookView;
   tab?: WealthTab;
   holding?: string;
+  edit?: string;
 }) {
-  return <BookView bookId={bookId} view={view} tab={tab} holding={holding} />;
+  return <BookView bookId={bookId} view={view} tab={tab} holding={holding} edit={edit} />;
 }

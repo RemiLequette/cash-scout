@@ -11,9 +11,11 @@ import {
   Alert,
   Badge,
   Button,
+  ColorSwatch,
   Group,
   Loader,
   Paper,
+  Popover,
   Switch,
   Table,
   Text,
@@ -32,7 +34,8 @@ import {
   currentYear,
 } from "../journal";
 import { useMonthNames } from "../options";
-import { useNameOf, useReference } from "../reference";
+import { useNameOf, useReference, useReferenceChange } from "../reference";
+import { ColorPicker } from "./Reference";
 import classes from "./Dashboard.module.css";
 
 const PAGE_SIZE = 500;
@@ -97,7 +100,15 @@ function usePanel() {
 // The page
 // ---------------------------------------------------------------------------
 
-export function Dashboard({ bookId, bookCurrency }: { bookId: string; bookCurrency: string }) {
+export function Dashboard({
+  bookId,
+  bookCurrency,
+  canEdit,
+}: {
+  bookId: string;
+  bookCurrency: string;
+  canEdit: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const reference = useReference(bookId);
   const nameOf = useNameOf(reference.data?.defaultLanguage);
@@ -230,6 +241,7 @@ export function Dashboard({ bookId, bookCurrency }: { bookId: string; bookCurren
       >
         <Grid
           bookId={bookId}
+          canEdit={canEdit}
           bookCurrency={bookCurrency}
           data={data}
           rows={rows}
@@ -314,6 +326,7 @@ export function useAmount(currency: string, rounded: boolean) {
 
 function Grid(props: {
   bookId: string;
+  canEdit: boolean;
   bookCurrency: string;
   data: DashboardData;
   rows: DashboardRow[];
@@ -327,6 +340,7 @@ function Grid(props: {
   const { t } = useTranslation();
   const {
     bookId,
+    canEdit,
     bookCurrency,
     data,
     rows,
@@ -337,6 +351,8 @@ function Grid(props: {
     selection,
     select,
   } = props;
+  const navigate = useNavigate();
+  const change = useReferenceChange(bookId);
   const reference = useReference(bookId).data!;
   const nameOf = useNameOf(reference.defaultLanguage);
   const monthNames = useMonthNames("short");
@@ -472,6 +488,55 @@ function Grid(props: {
                   >
                     {label(row)}
                   </span>
+                  {canEdit && row.kind === "group" && (
+                    <Popover withinPortal>
+                      <Popover.Target>
+                        <ColorSwatch
+                          component="button"
+                          type="button"
+                          size={12}
+                          color={
+                            color
+                              ? `var(--mantine-color-${color}-6)`
+                              : "var(--mantine-color-gray-3)"
+                          }
+                          aria-label={t("reference.color")}
+                          style={{ cursor: "pointer", flex: "none", marginLeft: 4 }}
+                        />
+                      </Popover.Target>
+                      <Popover.Dropdown>
+                        <ColorPicker
+                          value={groups.get(row.id)?.color ?? null}
+                          onChange={(next) =>
+                            change.mutate({
+                              kind: "groups",
+                              id: row.id,
+                              method: "PATCH",
+                              body: { color: next, version: groups.get(row.id)?.version },
+                            })
+                          }
+                        />
+                      </Popover.Dropdown>
+                    </Popover>
+                  )}
+                  {canEdit &&
+                    (row.kind === "group" || row.kind === "category" || row.kind === "sub") && (
+                      <button
+                        type="button"
+                        className={classes.toggle}
+                        aria-label={t("dashboard.edit")}
+                        title={t("dashboard.edit")}
+                        onClick={() =>
+                          void navigate({
+                            to: "/books/$bookId",
+                            params: { bookId },
+                            search: { view: "reference", edit: row.id },
+                          })
+                        }
+                      >
+                        ✎
+                      </button>
+                    )}
                 </div>
               </td>
               {row.months.map((minor, i) => (
