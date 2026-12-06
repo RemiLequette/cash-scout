@@ -35,7 +35,7 @@ The screen warns about the **forecasts of the period that no line is**: if one o
 
 - **Proposed by a rule**: see below. Rules only propose; **Accept the proposals of the rules** validates them.
 
-Tick several lines to give them the same sub-category or to ignore them together. The filters show the lines to review, validated, ignored and imported.
+Tick several lines to give them the same sub-category or to ignore them together. The filters show the lines to review, validated, ignored and imported. Above the table, **Search** looks in the description and in every cell of the line, **Rule applied** keeps the lines a given rule proposed (or those no rule touched), and **Sub-category** keeps the lines with that sub-category; they combine with the status filter. Click the **Date**, **Description** or **Amount** title to sort on it, again to reverse, a third time to return to the file's order.
 
 ### Transfers
 
