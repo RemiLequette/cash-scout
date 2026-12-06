@@ -887,18 +887,19 @@ function Decision({
         !transferSub &&
         transfers.subCategoryId &&
         transfers.accounts.length > 0 && (
-        <Select
-          size="xs"
-          aria-label={t("statements.review.makeTransfer")}
-          placeholder={t("statements.review.makeTransfer")}
-          searchable
-          data={transfers.accounts}
-          value={null}
-          onChange={(value) =>
-            value && onChange({ subCategoryId: transfers.subCategoryId, transferAccountId: value })
-          }
-        />
-      )}
+          <Select
+            size="xs"
+            aria-label={t("statements.review.makeTransfer")}
+            placeholder={t("statements.review.makeTransfer")}
+            searchable
+            data={transfers.accounts}
+            value={null}
+            onChange={(value) =>
+              value &&
+              onChange({ subCategoryId: transfers.subCategoryId, transferAccountId: value })
+            }
+          />
+        )}
       {rule && (
         <Text size="xs" c="grape">
           {rule.ignore

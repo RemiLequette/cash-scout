@@ -65,12 +65,7 @@ import {
   shiftText,
 } from "../journal";
 import { currencyOptions } from "../options";
-import {
-  useNameOf,
-  usePlainSubCategoryOptions,
-  useReference,
-  type Reference,
-} from "../reference";
+import { useNameOf, usePlainSubCategoryOptions, useReference, type Reference } from "../reference";
 import { AccountChart } from "./AccountChart";
 import { BulkBar } from "./BulkBar";
 import { CompensationForm, type CompensationDraft } from "./CompensationForm";

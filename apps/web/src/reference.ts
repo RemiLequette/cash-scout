@@ -143,4 +143,3 @@ export function usePlainSubCategoryOptions(reference: Reference, keep?: string) 
       : group,
   );
 }
-
