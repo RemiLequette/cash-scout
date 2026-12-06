@@ -1,7 +1,7 @@
 /**
  * Import of journal entries from a CSV file (see docs/import.md).
  *
- * Columns: date, account, sub_category, category_code, description,
+ * Columns: date, account, sub_category, category, description,
  * amount, planned_amount, exchange_rate, book_amount, original_amount,
  * original_currency, reconciled. Other columns are ignored, such as the
  * payment_type of older files.
@@ -89,12 +89,14 @@ export async function importJournal(
     await tx.select().from(bookAccount).where(eq(bookAccount.bookId, bookId)),
   );
   const subCategories = await tx
-    .select({ id: subCategory.id, names: subCategory.names, code: category.code })
+    .select({ id: subCategory.id, names: subCategory.names, categoryNames: category.names })
     .from(subCategory)
     .innerJoin(category, eq(category.id, subCategory.categoryId))
     .where(eq(subCategory.bookId, bookId));
   const subByName = byName(subCategories);
-  const subByCode = new Map(subCategories.map((s) => [`${s.code}|${key(s.names)}`, s]));
+  const subByCategory = new Map(
+    subCategories.map((s) => [`${key(s.categoryNames)}|${key(s.names)}`, s]),
+  );
 
   const rows = parseCsv(csv);
   const values = rows.map((row: Row, index) => {
@@ -122,9 +124,9 @@ export async function importJournal(
     const account = find(accounts, "account", "account");
 
     const subName = required("sub_category");
-    const sub = row.category_code
-      ? (subByCode.get(`${row.category_code}|${subName.toLocaleLowerCase()}`) ??
-        fail(`no sub-category "${subName}" in the category ${row.category_code}`))
+    const sub = row.category
+      ? (subByCategory.get(`${row.category.toLocaleLowerCase()}|${subName.toLocaleLowerCase()}`) ??
+        fail(`no sub-category "${subName}" in the category ${row.category}`))
       : find(subByName, "sub_category", "sub-category");
 
     const amount = amountOf("amount", account.currency);

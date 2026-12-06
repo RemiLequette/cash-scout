@@ -7,6 +7,7 @@ import { book, bookLanguage, bookMember } from "../db/schema.js";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "./export.js";
 import {
   withBatchFormats,
+  withCategoryPositions,
   withRawStatementColumns,
   withCompensationAccounts,
   withoutAccountKinds,
@@ -94,7 +95,9 @@ export function readArchive(content: unknown) {
 
   const tables = withCompensationAccounts(
     withoutAccountKinds(
-      withRawStatementColumns(withBatchFormats(withoutPaymentTypes(parsed.data.tables))),
+      withRawStatementColumns(
+        withBatchFormats(withoutPaymentTypes(withCategoryPositions(parsed.data.tables))),
+      ),
       refuse,
     ),
     parsed.data.book.currency,

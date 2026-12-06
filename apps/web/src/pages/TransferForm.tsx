@@ -204,7 +204,7 @@ function TransferFields({
   const transferCategories = reference.categories.filter((c) => transferNatures.has(c.natureId));
   const subCategoryOptions = transferCategories
     .map((category) => ({
-      group: `${category.code} ${nameOf(category.names)}`,
+      group: nameOf(category.names),
       items: reference.subCategories
         .filter(
           (s) => s.categoryId === category.id && (!s.archived || s.id === initial.subCategoryId),

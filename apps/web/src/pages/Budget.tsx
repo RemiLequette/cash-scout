@@ -155,18 +155,20 @@ export function BudgetPage({
   const transferNatures = new Set(ref.natures.filter((n) => n.transfer).map((n) => n.id));
   const planned = (c: (typeof ref.categories)[number]) =>
     !c.archived && !transferNatures.has(c.natureId);
-  const byCode = (a: { code: string }, b: { code: string }) => a.code.localeCompare(b.code);
+  const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
   // The groups in order, then the categories that have none.
   const sections = [
     ...groups.map((group) => ({
       id: group.id,
       name: nameOf(group.names),
-      categories: ref.categories.filter((c) => c.groupId === group.id && planned(c)).sort(byCode),
+      categories: ref.categories
+        .filter((c) => c.groupId === group.id && planned(c))
+        .sort(byPosition),
     })),
     {
       id: "none",
       name: t("reference.noGroup"),
-      categories: ref.categories.filter((c) => c.groupId === null && planned(c)).sort(byCode),
+      categories: ref.categories.filter((c) => c.groupId === null && planned(c)).sort(byPosition),
     },
   ].filter((section) => section.categories.length > 0);
   const categories = sections.flatMap((section) => section.categories);
@@ -225,12 +227,12 @@ export function BudgetPage({
             aria-label={t("budget.searchCategory")}
             placeholder={t("budget.searchCategory")}
             nothingFoundMessage={t("budget.noCategory")}
-            // By code or by name, within the book's groups.
+            // By name, within the book's groups.
             data={sections.map((section) => ({
               group: section.name,
               items: section.categories.map((c) => ({
                 value: c.id,
-                label: `${c.code} ${nameOf(c.names)}`,
+                label: `${nameOf(c.names)}`,
               })),
             }))}
             value={category.id}
@@ -239,7 +241,6 @@ export function BudgetPage({
             onClick={(event) => event.currentTarget.select()}
             onChange={(id) => id && id !== category.id && leave(() => setPlanning(id))}
           />
-          <Badge variant="light">{category.code}</Badge>
           <Title order={4}>{nameOf(category.names)}</Title>
         </Group>
         <CategoryEditor
@@ -311,9 +312,6 @@ export function BudgetPage({
                     <Table.Tr key={c.id}>
                       <Table.Td>
                         <Group gap="xs" wrap="nowrap">
-                          <Badge variant="light" style={{ flexShrink: 0 }}>
-                            {c.code}
-                          </Badge>
                           <Text size="sm">{nameOf(c.names)}</Text>
                           <Badge size="xs" variant="dot" style={{ flexShrink: 0 }}>
                             {nameOf(natureById.get(c.natureId)?.names ?? {})}

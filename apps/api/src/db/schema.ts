@@ -266,8 +266,8 @@ export const category = pgTable(
     bookId: bookId(),
     /** The group the category is shown under in the dashboard; none puts it directly under its nature. */
     groupId: uuid("group_id"),
-    /** Short code setting the sort order, unique in the book. */
-    code: text("code").notNull(),
+    /** Display order of the categories, then by name; read within a group or under a nature. */
+    position: integer("position").notNull().default(0),
     natureId: uuid("nature_id").notNull(),
     names: names(),
     archivedAt: archivedAt(),
@@ -275,7 +275,6 @@ export const category = pgTable(
   },
   (t) => [
     unique().on(t.id, t.bookId),
-    unique("category_book_code_unique").on(t.bookId, t.code),
     foreignKey({
       columns: [t.groupId, t.bookId],
       foreignColumns: [categoryGroup.id, categoryGroup.bookId],

@@ -176,3 +176,33 @@ export function withRawStatementColumns(
   }
   return kept;
 }
+
+/**
+ * Files exported while categories had a code: the order the codes gave becomes
+ * the position of each category, as the database migration did, and the code
+ * is left out.
+ */
+export function withCategoryPositions(
+  tables: Record<string, unknown[]>,
+): Record<string, unknown[]> {
+  if (!tables.category) return tables;
+  const rows = tables.category;
+  if (!rows.some((row) => isRow(row) && "code" in row)) return tables;
+  const order = rows
+    .filter(isRow)
+    .sort(
+      (a, b) =>
+        String(a.code ?? "").localeCompare(String(b.code ?? "")) ||
+        String(a.id).localeCompare(String(b.id)),
+    );
+  const position = new Map(order.map((row, index) => [row.id, index]));
+  return {
+    ...tables,
+    category: rows.map((row) => {
+      if (!isRow(row) || !("code" in row)) return row;
+      const { code, ...rest } = row;
+      void code;
+      return { ...rest, position: position.get(row.id) ?? 0 };
+    }),
+  };
+}

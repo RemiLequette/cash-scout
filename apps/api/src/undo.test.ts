@@ -43,13 +43,11 @@ async function setup() {
   const group = await post("/groups", { names: { fr: "Vie courante" } });
   const food = await post("/categories", {
     groupId: group.id,
-    code: "C01",
     natureId: await defaultNature(owner, bookId, "expense"),
     names: { fr: "Alimentation" },
   });
   const moves = await post("/categories", {
     groupId: group.id,
-    code: "V01",
     natureId: await defaultNature(owner, bookId, "transfer"),
     names: { fr: "Virements" },
   });

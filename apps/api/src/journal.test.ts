@@ -47,13 +47,11 @@ async function bookWithReference(owner?: User) {
   const group = await post("/groups", { names: { fr: "Vie courante" } });
   const food = await post("/categories", {
     groupId: group.id,
-    code: "C01",
     natureId: await defaultNature(owner, bookId, "expense"),
     names: { fr: "Alimentation" },
   });
   const salary = await post("/categories", {
     groupId: group.id,
-    code: "R01",
     natureId: await defaultNature(owner, bookId, "income"),
     names: { fr: "Salaires" },
   });

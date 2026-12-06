@@ -31,14 +31,6 @@ export function checkNames(
   return undefined;
 }
 
-/** Category code: sets the sort order, e.g. "C01", "P02". */
-export const categoryCodeSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(10)
-  .regex(/^[A-Za-z0-9._-]+$/);
-
 const archived = z.boolean();
 
 /** Colours a group can take in the dashboard: the palette's names, gray left out. */
@@ -177,7 +169,6 @@ export function defaultNatures(
 export const categoryInputSchema = z.object({
   /** The group of the category, or null for a category directly under its nature. */
   groupId: z.uuid().nullable().optional(),
-  code: categoryCodeSchema,
   natureId: z.uuid(),
   names: namesSchema,
 });

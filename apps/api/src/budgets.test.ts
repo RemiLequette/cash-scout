@@ -51,13 +51,11 @@ async function bookWithCategories(owner?: User) {
   const group = await post("/reference/groups", { names: { fr: "Vie courante" } });
   const food = await post("/reference/categories", {
     groupId: group.id,
-    code: "C01",
     natureId: await defaultNature(owner, bookId, "expense"),
     names: { fr: "Alimentation" },
   });
   const salary = await post("/reference/categories", {
     groupId: group.id,
-    code: "R01",
     natureId: await defaultNature(owner, bookId, "income"),
     names: { fr: "Salaires" },
   });
@@ -177,7 +175,6 @@ describe("category budgets", () => {
     const moves = await json<{ id: string }>(
       b.owner.request("POST", `/books/${b.bookId}/reference/categories`, {
         groupId: b.group.id,
-        code: "T01",
         natureId: await defaultNature(b.owner, b.bookId, "transfer"),
         names: { fr: "Virements" },
       }),

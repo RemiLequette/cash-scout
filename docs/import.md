@@ -26,18 +26,17 @@ One line per sub-category; a category without sub-categories can have an empty `
 | -------------- | -------- | ----------------------------------------------------------------------------------- |
 | `group`        | yes      | Group name. Lines with the same group name share the group.                         |
 | `category`     | yes      | Category name                                                                       |
-| `code`         | yes      | Category code, unique in the book (`C01`). Lines with the same code share it.       |
 | `nature`       | yes      | Name of one of the book's natures, in any of its languages (`Dépenses`, `Revenus`…) |
 | `sub_category` | no       | Sub-category name                                                                   |
 
 ```csv
-group;group@en;category;category@en;code;nature;sub_category;sub_category@en
-Vie courante;Daily life;Alimentation;Food;C01;Dépenses;Boulangerie;Bakery
-Vie courante;Daily life;Alimentation;Food;C01;Dépenses;Supermarché;Supermarket
-Revenus;Income;Salaires;Salaries;R01;Revenus;;
+group;group@en;category;category@en;nature;sub_category;sub_category@en
+Vie courante;Daily life;Alimentation;Food;Dépenses;Boulangerie;Bakery
+Vie courante;Daily life;Alimentation;Food;Dépenses;Supermarché;Supermarket
+Revenus;Income;Salaires;Salaries;Revenus;;
 ```
 
-An existing group is matched by its name, a category by its code, a sub-category by its name within its category.
+An existing group is matched by its name, a category by its name within its group, a sub-category by its name within its category. New categories come after the existing ones, in the order of the file. A `code` column in an older file is ignored.
 
 ### accounts.csv
 
@@ -69,7 +68,7 @@ The file follows the same rules as above (header line, comma or semicolon, UTF-8
 | `date`              | yes      | `2026-11-22` or `22/11/2026`                                                                                                                               |
 | `account`           | yes      | Account name. The amount is in the account's currency.                                                                                                     |
 | `sub_category`      | yes      | Sub-category name                                                                                                                                          |
-| `category_code`     | no       | Code of the sub-category's category (`C01`). Needed when two sub-categories have the same name.                                                            |
+| `category`          | no       | Name of the sub-category's category. Needed when two sub-categories have the same name.                                                                    |
 | `description`       | no       | Free text                                                                                                                                                  |
 | `amount`            | yes      | Signed amount, as on the bank statement: `-12.50`, `-12,50` and `-1 234,56` work. The sign is kept; the category decides whether it is spending or income. |
 | `planned_amount`    | no       | The amount planned (the sheets' budget column). Empty or missing means 0: the entry was not planned.                                                       |
@@ -82,7 +81,7 @@ The file follows the same rules as above (header line, comma or semicolon, UTF-8
 An account in another currency than the book needs `exchange_rate` or `book_amount` on each line.
 
 ```csv
-date;account;sub_category;category_code;description;amount;planned_amount;reconciled
+date;account;sub_category;category;description;amount;planned_amount;reconciled
 02/11/2026;Compte courant;Boulangerie;C01;Pain;-3,20;;oui
 25/11/2026;Compte courant;Paie;R01;Salaire;2000;1900;non
 ```

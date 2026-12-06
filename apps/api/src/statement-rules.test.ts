@@ -43,7 +43,6 @@ async function setup() {
   });
   const groupId = await created(`${ref}/groups`, { names: { fr: "Vie" } });
   const categoryId = await created(`${ref}/categories`, {
-    code: "1",
     names: { fr: "Courses" },
     groupId,
     natureId: await defaultNature(owner, bookId, "expense"),

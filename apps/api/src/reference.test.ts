@@ -45,7 +45,6 @@ async function categoryTree(owner: User, ref: (path?: string) => string) {
   const food = await json<{ id: string }>(
     owner.request("POST", ref("/categories"), {
       groupId: group.id,
-      code: "C01",
       natureId: await natureOf(owner, ref, 1),
       names: { fr: "Alimentation", en: "Food" },
     }),
@@ -113,16 +112,24 @@ describe("categories", () => {
     expect(unknownLanguage.status).toBe(400);
   });
 
-  it("keeps codes unique in a book", async () => {
+  it("puts a new category after the others", async () => {
     const { owner, ref } = await bilingualBook();
     const { group } = await categoryTree(owner, ref);
-    const duplicate = await owner.request("POST", ref("/categories"), {
-      groupId: group.id,
-      code: "C01",
-      natureId: await natureOf(owner, ref, 0),
-      names: { fr: "Salaire" },
-    });
-    expect(duplicate.status).toBe(409);
+    await json(
+      owner.request("POST", ref("/categories"), {
+        groupId: group.id,
+        natureId: await natureOf(owner, ref, 0),
+        names: { fr: "Salaire" },
+      }),
+      201,
+    );
+    const { categories } = await json<{
+      categories: { names: { fr: string }; position: number }[];
+    }>(owner.request("GET", ref()));
+    expect(categories.map((c) => [c.names.fr, c.position])).toEqual([
+      ["Alimentation", 0],
+      ["Salaire", 1],
+    ]);
   });
 
   it("renames, moves and archives", async () => {
@@ -131,7 +138,6 @@ describe("categories", () => {
     const other = await json<{ id: string }>(
       owner.request("POST", ref("/categories"), {
         groupId: group.id,
-        code: "C02",
         natureId: await natureOf(owner, ref, 1),
         names: { fr: "Maison" },
       }),
@@ -151,10 +157,10 @@ describe("categories", () => {
       archived: true,
     });
 
-    const recoded = await json<{ code: string }>(
-      owner.request("PATCH", ref(`/categories/${food.id}`), { code: "C10" }),
+    const renamed = await json<{ names: { fr: string } }>(
+      owner.request("PATCH", ref(`/categories/${food.id}`), { names: { fr: "Nourriture" } }),
     );
-    expect(recoded.code).toBe("C10");
+    expect(renamed.names.fr).toBe("Nourriture");
   });
 
   it("keeps names in a language the book no longer uses", async () => {
@@ -259,7 +265,7 @@ describe("roles and isolation", () => {
     const seen = await withUser(h.db, stranger.id, (tx) => tx.select().from(category));
     expect(seen).toEqual([]);
     const updated = await withUser(h.db, stranger.id, (tx) =>
-      tx.execute(sql`update category set code = 'X' returning id`),
+      tx.execute(sql`update category set position = 9 returning id`),
     );
     expect(updated.length).toBe(0);
   });
@@ -354,7 +360,6 @@ describe("nested groups", () => {
     const cat = await json<{ id: string }>(
       owner.request("POST", ref("/categories"), {
         groupId: other.id,
-        code: "ZZ1",
         natureId: nature.id,
         names: { fr: "Cat" },
       }),
@@ -405,8 +410,8 @@ describe("nested groups", () => {
         }),
         201,
       );
-    const alone = await category({ code: "L1" });
-    const explicit = await category({ code: "L2", groupId: null });
+    const alone = await category({});
+    const explicit = await category({ groupId: null });
     expect([alone.groupId, explicit.groupId]).toEqual([null, null]);
 
     const grouped = await json<{ groupId: string | null }>(

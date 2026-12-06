@@ -113,7 +113,7 @@ export function useSubCategoryOptions(reference: Reference, keep?: string, categ
   return reference.categories
     .filter((category) => !categoryIds || categoryIds.includes(category.id))
     .map((category) => ({
-      group: `${category.code} ${nameOf(category.names)}`,
+      group: nameOf(category.names),
       items: reference.subCategories
         .filter((s) => s.categoryId === category.id && (!s.archived || s.id === keep))
         .map((s) => ({ value: s.id, label: nameOf(s.names) }))

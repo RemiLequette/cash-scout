@@ -9,11 +9,11 @@ const h = createHarness();
 afterAll(() => h.sql.end());
 
 const categories = [
-  "group;category;code;nature;sub_category",
-  "Vie courante;Alimentation;C01;Dépenses;Boulangerie",
-  "Vie courante;Alimentation;C01;Dépenses;Divers",
-  "Loisirs;Sorties;C02;Dépenses;Divers",
-  "Revenus;Salaires;R01;Revenus;Paie",
+  "group;category;nature;sub_category",
+  "Vie courante;Alimentation;Dépenses;Boulangerie",
+  "Vie courante;Alimentation;Dépenses;Divers",
+  "Loisirs;Sorties;Dépenses;Divers",
+  "Revenus;Salaires;Revenus;Paie",
 ].join("\n");
 const accounts = ["name;currency", "Compte courant;EUR", "Compte MYR;MYR"].join("\n");
 
@@ -45,10 +45,10 @@ describe("importJournal", () => {
   it("matches reference data by name and fills the amounts", async () => {
     const b = await bookOf();
     const csv = [
-      "date;account;sub_category;category_code;description;amount;planned_amount;reconciled",
+      "date;account;sub_category;category;description;amount;planned_amount;reconciled",
       "02/11/2026;compte courant;Boulangerie;;Pain;-3,20;;oui",
       "2026-11-25;Compte courant;Paie;;Salaire;2 000,00;1900;non",
-      "2026-11-03;Compte courant;Divers;C02;Cinéma;-12;;",
+      "2026-11-03;Compte courant;Divers;sorties;Cinéma;-12;;",
     ].join("\n");
     expect(await b.run(csv)).toEqual({ created: 3 });
 

@@ -36,7 +36,6 @@ async function setup() {
   const group = await post("/reference/groups", { names: { fr: "Tout" } });
   const category = await post("/reference/categories", {
     groupId: group.id,
-    code: "C01",
     natureId: await defaultNature(owner, bookId, "expense"),
     names: { fr: "Courses" },
   });

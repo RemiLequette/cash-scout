@@ -58,7 +58,7 @@ Quand vous classez une ligne à la main, une note propose de **créer une règle
 Le **+** à côté d'une liste crée l'élément sans quitter l'écran, et le sélectionne :
 
 - un **compte**, sur l'écran d'import et dans une règle (un compte bancaire, dans la devise du livre sauf si vous en choisissez une autre) ;
-- une **sous-catégorie**, sur une ligne, pour les lignes cochées et dans une règle. Choisissez sa catégorie, ou créez-la avec un code, une nature et un groupe, qui peut être nouveau lui aussi. Depuis une ligne, le nom part de la colonne de catégorie de la banque, s'il y en a une ;
+- une **sous-catégorie**, sur une ligne, pour les lignes cochées et dans une règle. Choisissez sa catégorie, ou créez-la avec une nature et un groupe (facultatif), qui peut être nouveau lui aussi. Depuis une ligne, le nom part de la colonne de catégorie de la banque, s'il y en a une ;
 
 L'élément est nommé dans la langue par défaut du livre. Les autres noms, les couleurs et l'ordre se règlent dans les données de référence.
 

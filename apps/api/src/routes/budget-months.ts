@@ -52,12 +52,12 @@ export async function loadYear(tx: Tx, bookId: string, bookCurrency: string, yea
   const inYear = and(eq(journalEntry.bookId, bookId), inBudgetYear(year));
   const [rows, totals, plannedEntries] = await Promise.all([
     tx
-      .select({ ...budgetColumns, code: category.code, sign: nature.sign })
+      .select({ ...budgetColumns, sign: nature.sign })
       .from(categoryBudget)
       .innerJoin(category, eq(category.id, categoryBudget.categoryId))
       .innerJoin(nature, eq(nature.id, category.natureId))
       .where(and(eq(categoryBudget.bookId, bookId), eq(categoryBudget.year, year)))
-      .orderBy(asc(category.code)),
+      .orderBy(asc(category.position), asc(category.id)),
     tx
       .select({
         categoryId: subCategory.categoryId,

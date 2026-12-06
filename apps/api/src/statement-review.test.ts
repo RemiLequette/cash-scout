@@ -50,7 +50,6 @@ async function setup() {
   });
   const groupId = await created(`${ref}/groups`, { names: { fr: "Vie" } });
   const categoryId = await created(`${ref}/categories`, {
-    code: "1",
     names: { fr: "Courses" },
     groupId,
     natureId: await defaultNature(owner, bookId, "expense"),
@@ -421,7 +420,6 @@ describe("a line imported as a transfer", () => {
     });
     const groupId = await made("/groups", { names: { fr: "Mouvements" } });
     const categoryId = await made("/categories", {
-      code: "V",
       names: { fr: "Virements" },
       groupId,
       natureId: await defaultNature(b.owner, b.bookId, "transfer"),

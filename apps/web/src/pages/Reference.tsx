@@ -363,7 +363,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
   const groupOptions = reference.groups.map((g) => ({ value: g.id, label: nameOf(g.names) }));
   const categoryOptions = reference.categories.map((c) => ({
     value: c.id,
-    label: `${c.code} ${nameOf(c.names)}`,
+    label: nameOf(c.names),
   }));
   const natureName = (id: string) => {
     const found = reference.natures.find((n) => n.id === id);
@@ -506,7 +506,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
           .filter((c) => catHome(c) !== group.id && !c.archived)
           .map((c) => ({
             value: `c:${c.id}`,
-            label: `${c.code} ${nameOf(c.names)}${catHome(c) ? ` (${groupPath(catHome(c)!)})` : ""}`,
+            label: `${nameOf(c.names)}${catHome(c) ? ` (${groupPath(catHome(c)!)})` : ""}`,
           })),
       },
       {
@@ -541,7 +541,6 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
         ))}
         {inside.categories.map((c) => (
           <Group key={c.id} gap="xs" wrap="nowrap">
-            <Badge variant="light">{c.code}</Badge>
             <Text size="sm" style={{ flex: 1 }}>
               {nameOf(c.names)}
             </Text>
@@ -587,7 +586,6 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
     names: item?.names ?? {},
     fields: {
       groupId: item ? item.groupId : groupId,
-      code: item?.code ?? "",
       natureId:
         item?.natureId ??
         reference.natures.find((n) => !n.transfer && !n.archived)?.id ??
@@ -596,14 +594,6 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
     },
     extra: (fields, set) => (
       <>
-        <TextInput
-          label={t("reference.code")}
-          description={t("reference.codeHint")}
-          required
-          maxLength={10}
-          value={fields.code as string}
-          onChange={(e) => set({ code: e.currentTarget.value })}
-        />
         <Select
           label={t("reference.nature")}
           required
@@ -686,9 +676,6 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
           ).sort((a, b) => nameOf(a.names).localeCompare(nameOf(b.names)));
           return (
             <Table.Tr key={item.id}>
-              <Table.Td w={80} valign="top">
-                <Badge variant="light">{item.code}</Badge>
-              </Table.Td>
               <Table.Td valign="top">
                 <Group gap="xs">
                   <Text fw={500}>

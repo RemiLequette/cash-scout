@@ -372,6 +372,20 @@
       "when": 1796558176408,
       "tag": "0052_category_without_group",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796559466944,
+      "tag": "0053_category_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796559474730,
+      "tag": "0054_category_without_code",
+      "breakpoints": true
     }
   ]
 }

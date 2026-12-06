@@ -157,12 +157,6 @@ function AccountForm({ bookId, initialName, onClose, onCreated, reference }: For
   );
 }
 
-/** The number after the highest numeric category code. */
-function nextCode(reference: Reference): string {
-  const numbers = reference.categories.map((c) => Number(c.code)).filter(Number.isInteger);
-  return String(Math.max(0, ...numbers) + 1);
-}
-
 function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }: FormProps) {
   const { t } = useTranslation();
   const nameOf = useNameOf(reference.defaultLanguage);
@@ -176,7 +170,6 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
   const [name, setName] = useState(initialName ?? "");
   const [categoryId, setCategoryId] = useState<string | null>(categories.length ? null : NEW);
   const [categoryName, setCategoryName] = useState("");
-  const [code, setCode] = useState(() => nextCode(reference));
   const [natureId, setNatureId] = useState<string | null>(
     () => (natures.find((n) => !n.transfer && n.sign === -1) ?? natures[0])?.id ?? null,
   );
@@ -190,7 +183,6 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
     categoryId !== null &&
     (!newCategory ||
       (categoryName.trim() !== "" &&
-        code.trim() !== "" &&
         natureId !== null &&
         groupId !== null &&
         (!newGroup || groupName.trim() !== "")));
@@ -216,7 +208,7 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
           category = (
             await create.mutateAsync({
               kind: "categories",
-              body: { names: named(categoryName), code: code.trim(), natureId, groupId: group },
+              body: { names: named(categoryName), natureId, groupId: group },
             })
           ).id;
           setCategoryId(category);
@@ -243,29 +235,20 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
         searchable
         data={[
           { value: NEW, label: t("reference.newCategory") },
-          ...categories.map((c) => ({ value: c.id, label: `${c.code} ${nameOf(c.names)}` })),
+          ...categories.map((c) => ({ value: c.id, label: nameOf(c.names) })),
         ]}
         value={categoryId}
         onChange={setCategoryId}
       />
       {newCategory && (
         <>
-          <Group grow align="flex-start">
-            <TextInput
-              label={t("reference.categoryName")}
-              required
-              maxLength={100}
-              value={categoryName}
-              onChange={(e) => setCategoryName(e.currentTarget.value)}
-            />
-            <TextInput
-              label={t("reference.code")}
-              required
-              maxLength={10}
-              value={code}
-              onChange={(e) => setCode(e.currentTarget.value)}
-            />
-          </Group>
+          <TextInput
+            label={t("reference.categoryName")}
+            required
+            maxLength={100}
+            value={categoryName}
+            onChange={(e) => setCategoryName(e.currentTarget.value)}
+          />
           <Select
             label={t("reference.nature")}
             required

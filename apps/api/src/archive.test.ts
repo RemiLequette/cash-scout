@@ -39,7 +39,6 @@ async function filledBook() {
   const expense = await defaultNature(owner, bookId, "expense");
   const category = await create("/reference/categories", {
     groupId: group,
-    code: "C01",
     natureId: expense,
     names: { fr: "Alimentation" },
   });
@@ -49,7 +48,6 @@ async function filledBook() {
   });
   const transferCategory = await create("/reference/categories", {
     groupId: group,
-    code: "T01",
     natureId: await defaultNature(owner, bookId, "transfer"),
     names: { fr: "Virements" },
   });
@@ -225,6 +223,34 @@ describe("book export and import", () => {
     expect(copy.tables.import_line!.filter((l) => l.ruleId).length).toBe(
       lines.slice(1).filter((l) => l.ruleId).length,
     );
+  });
+
+  it("reads a file whose categories have a code, which gives their order", async () => {
+    const { owner, bookId } = await filledBook();
+    const archive = await exportOf(owner, bookId);
+    const categories = archive.tables.category!;
+    expect(categories.length).toBeGreaterThan(1);
+    // As a file of before: codes and no position, the codes running against the order.
+    const old = {
+      ...archive,
+      tables: {
+        ...archive.tables,
+        category: categories.map((c, index) => ({
+          ...c,
+          code: `C${categories.length - index}`,
+          position: undefined,
+        })),
+      },
+    };
+
+    const { id } = await json<{ id: string }>(importFile(owner, old, "?name=Codes"), 201);
+    const copy = await json<{ categories: { names: object; position: number }[] }>(
+      owner.request("GET", `/books/${id}/reference`),
+    );
+    expect(copy.categories.map((c) => c.names)).toEqual(
+      [...categories].reverse().map((c) => c.names),
+    );
+    expect(copy.categories.map((c) => c.position)).toEqual(categories.map((_, index) => index));
   });
 
   it("reads a file of before import formats, whose statements name a preset", async () => {

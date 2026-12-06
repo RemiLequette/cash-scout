@@ -160,8 +160,6 @@
     "foldedCount": "{count, plural, one {# catégorie} other {# catégories}}",
     "newCategory": "Nouvelle catégorie",
     "editCategory": "Modifier la catégorie",
-    "code": "Code",
-    "codeHint": "Code court qui fixe l'ordre, par exemple C01.",
     "direction": "Sens",
     "directionHint": "Décide si les montants comptent en dépense ou en recette, quel que soit leur signe.",
     "group": "Groupe",

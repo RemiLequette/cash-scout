@@ -247,7 +247,7 @@ const categoryColumns = {
   version: category.version,
   id: category.id,
   groupId: category.groupId,
-  code: category.code,
+  position: category.position,
   natureId: category.natureId,
   names: category.names,
   archivedAt: category.archivedAt,
@@ -357,7 +357,7 @@ export function referenceRoutes(db: Db) {
               .select(categoryColumns)
               .from(category)
               .where(byBook(category))
-              .orderBy(asc(category.code)),
+              .orderBy(asc(category.position), asc(category.id)),
             tx.select(subCategoryColumns).from(subCategory).where(byBook(subCategory)),
             tx.select(accountColumns).from(bookAccount).where(byBook(bookAccount)),
             tx
@@ -718,9 +718,14 @@ export function referenceRoutes(db: Db) {
           await requireRole(tx, bookId, me, "editor");
           const names = await validNames(tx, bookId, input.names);
           await checkNature(tx, bookId, input.natureId);
+          // A new category comes last.
+          const [last] = await tx
+            .select({ at: max(category.position) })
+            .from(category)
+            .where(eq(category.bookId, bookId));
           const [created] = await tx
             .insert(category)
-            .values({ ...input, bookId, names })
+            .values({ ...input, bookId, names, position: (last?.at ?? -1) + 1 })
             .returning(categoryColumns);
           return created!;
         });

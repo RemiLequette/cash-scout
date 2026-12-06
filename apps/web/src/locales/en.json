@@ -160,8 +160,6 @@
     "foldedCount": "{count, plural, one {# category} other {# categories}}",
     "newCategory": "New category",
     "editCategory": "Edit category",
-    "code": "Code",
-    "codeHint": "Short code that sets the order, e.g. C01.",
     "direction": "Direction",
     "directionHint": "Decides whether amounts count as spending or income, whatever their sign.",
     "group": "Group",

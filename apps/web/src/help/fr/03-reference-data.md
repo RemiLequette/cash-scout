@@ -7,7 +7,7 @@ Les données de référence décrivent un livre. Un nouveau livre démarre **vid
 Les catégories ont trois niveaux : **groupe → catégorie → sous-catégorie**. Les groupes peuvent s'imbriquer sans limite. Le groupe est facultatif : une catégorie **sans groupe** apparaît directement sous sa nature dans le tableau de bord, après les groupes, et dans la zone « Sans groupe » de cet écran. Les groupes ne servent qu'à présenter le tableau de bord ; le budget se fait par catégorie.
 
 - Un clic sur le nom d'un groupe, d'une catégorie ou d'une sous-catégorie l'ouvre en modification. Sous chaque catégorie, le champ **+ Ajouter une sous-catégorie…** crée une sous-catégorie à chaque Entrée.
-- Une **catégorie** a un **code** court (C01, P02…) qui fixe son ordre, et une **nature**.
+- Une **catégorie** a une **nature**. Les catégories se suivent dans l'ordre du livre, puis par nom.
 - Une **sous-catégorie** est ce que vous choisissez sur une écriture. Elle donne la catégorie, le groupe et la nature.
 - Les flèches réordonnent ; donnez une couleur à un groupe pour le tableau de bord. Un groupe sans couleur prend celle de son parent.
 - Un groupe se place seulement dans un autre groupe, jamais dans une catégorie. Dans l'écran de modification d'un groupe, la section **Contenu** liste ses catégories et ses sous-groupes : **Ajouter** en prend un autre (il quitte son ancien groupe), **Retirer** renvoie un sous-groupe au premier niveau, ou une catégorie vers le groupe choisi. Les changements s'appliquent à l'enregistrement.

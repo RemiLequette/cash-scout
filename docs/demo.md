@@ -87,7 +87,7 @@ Open **Wealth**.
 
 ### 7. Reference data, languages, backup · 3 min
 
-- **Reference data**: groups nested, categories with their code and nature, sub-categories. Archive or merge a sub-category; the entries follow.
+- **Reference data**: groups nested, categories with their nature, sub-categories. Archive or merge a sub-category; the entries follow.
 - Switch the interface to French in the ☰ menu: names come in French, or in the book's default language when one is missing.
 - The **natures and balances** list is the order of the dashboard.
 - **Export the book** in the menu of the book: the whole book as a file, which is how this example is kept.

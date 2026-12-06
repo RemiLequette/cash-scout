@@ -790,7 +790,6 @@ interface Row {
   entry: Entry;
   sub: string;
   category: string;
-  categoryCode?: string;
   /** The sign and transfer flag of the category's nature. */
   natureSign?: 1 | -1;
   transfer?: boolean;
@@ -951,11 +950,6 @@ function SplitBadge({ entry }: { entry: Entry }) {
 function CategoryLabel({ row }: { row: Row }) {
   return (
     <Text size="sm" span style={{ whiteSpace: "nowrap" }}>
-      {row.categoryCode && (
-        <Text span size="xs" c="dimmed" mr={6}>
-          {row.categoryCode}
-        </Text>
-      )}
       {row.category}
     </Text>
   );
@@ -993,17 +987,14 @@ function CategoryFilter({
   const needle = search.trim().toLocaleLowerCase();
   const matches = (text: string) => text.toLocaleLowerCase().includes(needle);
   const groups = [...reference.categories]
-    .sort((a, b) => a.code.localeCompare(b.code))
+    .sort((a, b) => a.position - b.position)
     .map((category) => {
       const name = nameOf(category.names);
       const subs = reference.subCategories
         .filter((sub) => sub.categoryId === category.id)
         .map((sub) => ({ id: sub.id, name: nameOf(sub.names) }))
         .sort((a, b) => a.name.localeCompare(b.name));
-      const shown =
-        !needle || matches(name) || matches(category.code)
-          ? subs
-          : subs.filter((sub) => matches(sub.name));
+      const shown = !needle || matches(name) ? subs : subs.filter((sub) => matches(sub.name));
       return { category, name, subs: shown };
     })
     .filter((group) => group.subs.length > 0);
@@ -1055,9 +1046,6 @@ function CategoryFilter({
                       onChange={(e) => set(ids, e.currentTarget.checked)}
                       label={
                         <Text size="xs" fw={600} span>
-                          <Text span size="xs" c="dimmed" mr={6}>
-                            {category.code}
-                          </Text>
                           {name}
                         </Text>
                       }
@@ -1123,7 +1111,6 @@ function toRows(entries: Entry[], reference: Reference, language: string): Row[]
         entry,
         sub: sub ? nameOf(sub.names) : "",
         category: category ? nameOf(category.names) : "",
-        categoryCode: category?.code,
         natureSign: category && natures.get(category.natureId)?.sign,
         transfer: category && natures.get(category.natureId)?.transfer,
         account: account ? nameOf(account.names) : "",
@@ -1367,7 +1354,6 @@ const CardEntry = memo(function CardEntry({
 interface MonthEndViewProps {
   line: MonthEnd;
   category: string;
-  categoryCode?: string;
   account: string;
   bookCurrency: string;
   canEdit: boolean;
@@ -1436,11 +1422,6 @@ const MonthEndTableRow = memo(function MonthEndTableRow(props: MonthEndViewProps
       </Table.Td>
       <Table.Td>
         <Text size="sm" span style={{ whiteSpace: "nowrap" }}>
-          {props.categoryCode && (
-            <Text span size="xs" c="dimmed" mr={6}>
-              {props.categoryCode}
-            </Text>
-          )}
           {props.category}
         </Text>
       </Table.Td>
@@ -1822,7 +1803,6 @@ export function Journal({
   const monthEndProps = (line: MonthEnd): MonthEndViewProps => ({
     line,
     category: nameOf(categoryOf.get(line.categoryId)?.names ?? {}),
-    categoryCode: categoryOf.get(line.categoryId)?.code,
     account: accountName.get(line.accountId) ?? "",
     bookCurrency,
     canEdit: canEdit && !selecting,

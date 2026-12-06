@@ -67,7 +67,7 @@ function useCategoryOptions(
   return reference.categories
     .filter((c) => !transfers.has(c.natureId))
     .filter((c) => own.includes(c.id) || (!c.archived && !taken.has(c.id)))
-    .map((c) => ({ value: c.id, label: `${c.code} ${nameOf(c.names)}` }));
+    .map((c) => ({ value: c.id, label: `${nameOf(c.names)}` }));
 }
 
 // ---------------------------------------------------------------------------
@@ -475,7 +475,7 @@ function SharedCategories({
   const list = allocations.data ?? [];
   const categoryName = (id: string) => {
     const found = reference.categories.find((c) => c.id === id);
-    return found ? `${found.code} ${nameOf(found.names)}` : "";
+    return found ? `${nameOf(found.names)}` : "";
   };
   const holdingName = (id: string) => nameOf(holdings.find((h) => h.id === id)?.names ?? {});
 

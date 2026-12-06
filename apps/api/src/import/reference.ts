@@ -91,12 +91,14 @@ export async function importReference(
         g.id,
       ]),
     );
+    // A category is known by its name within its group (or among those with no group).
+    const categoryKey = (groupId: string | null, names: Names) => `${groupId ?? ""}|${key(names)}`;
+    const existingCategories = await tx.select().from(category).where(eq(category.bookId, bookId));
     const categories = new Map(
-      (await tx.select().from(category).where(eq(category.bookId, bookId))).map((c) => [
-        c.code,
-        c.id,
-      ]),
+      existingCategories.map((c) => [categoryKey(c.groupId, c.names), c.id]),
     );
+    // New categories come after the existing ones, in the order of the file.
+    let nextPosition = existingCategories.reduce((last, c) => Math.max(last, c.position + 1), 0);
     // A category names its nature, in any of the languages of the book.
     const natures = await tx
       .select()
@@ -123,8 +125,9 @@ export async function importReference(
         summary.created.groups++;
       }
 
-      const code = required(row, "code", line);
-      let categoryId = categories.get(code);
+      const categoryNames = checked(namesOf(row, "category", defaultLanguage), line);
+      const categoryKeyOf = categoryKey(groupId, categoryNames);
+      let categoryId = categories.get(categoryKeyOf);
       if (!categoryId) {
         const wanted = required(row, "nature", line).toLowerCase();
         const natureOf = natures.find(
@@ -139,13 +142,13 @@ export async function importReference(
           .values({
             bookId,
             groupId,
-            code,
+            position: nextPosition++,
             natureId: natureOf.id,
-            names: checked(namesOf(row, "category", defaultLanguage), line),
+            names: categoryNames,
           })
           .returning({ id: category.id });
         categoryId = created!.id;
-        categories.set(code, categoryId);
+        categories.set(categoryKeyOf, categoryId);
         summary.created.categories++;
       }
 

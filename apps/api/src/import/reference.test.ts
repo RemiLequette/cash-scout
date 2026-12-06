@@ -19,10 +19,10 @@ async function bookOf() {
 }
 
 const categories = [
-  "group;group@en;category;category@en;code;nature;sub_category;sub_category@en",
-  "Vie courante;Daily life;Alimentation;Food;C01;Dépenses;Boulangerie;Bakery",
-  "Vie courante;Daily life;Alimentation;Food;C01;Dépenses;Supermarché;",
-  "Revenus;Income;Salaires;Salaries;R01;Revenus;;",
+  "group;group@en;category;category@en;nature;sub_category;sub_category@en",
+  "Vie courante;Daily life;Alimentation;Food;Dépenses;Boulangerie;Bakery",
+  "Vie courante;Daily life;Alimentation;Food;Dépenses;Supermarché;",
+  "Revenus;Income;Salaires;Salaries;Revenus;;",
 ].join("\n");
 
 const accounts = [
@@ -62,17 +62,17 @@ describe("importReference", () => {
 
     const reference = (await (await owner.request("GET", `/books/${bookId}/reference`)).json()) as {
       natures: { id: string; names: Record<string, string> }[];
-      categories: { code: string; natureId: string; names: object }[];
+      categories: { position: number; natureId: string; names: object }[];
       accounts: { lowBalanceThreshold: string | null }[];
     };
     const nature = (name: string) => reference.natures.find((n) => n.names.fr === name)!.id;
     expect(reference.categories).toEqual([
       expect.objectContaining({
-        code: "C01",
+        position: 0,
         natureId: nature("Dépenses"),
         names: { fr: "Alimentation", en: "Food" },
       }),
-      expect.objectContaining({ code: "R01", natureId: nature("Revenus") }),
+      expect.objectContaining({ position: 1, natureId: nature("Revenus") }),
     ]);
     expect(reference.accounts).toEqual(
       expect.arrayContaining([
@@ -92,7 +92,7 @@ describe("importReference", () => {
 
   it("reports the line of an error and imports nothing", async () => {
     const { owner, bookId } = await bookOf();
-    const bad = categories + "\nAutres;;Divers;;D01;sideways;;";
+    const bad = categories + "\nAutres;;Divers;;sideways;;";
     await expect(
       withUser(h.db, owner.id, (tx) => importReference(tx, bookId, { categories: bad })),
     ).rejects.toThrow(new ImportError('Line 5: the book has no nature named "sideways"'));

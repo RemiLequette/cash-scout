@@ -349,7 +349,7 @@ export function HoldingPage({
   const type = reference.data.holdingTypes.find((x) => x.id === holding.typeId);
   const categoryName = (id: string) => {
     const found = reference.data.categories.find((c) => c.id === id);
-    return found ? `${found.code} ${nameOf(found.names)}` : "";
+    return found ? `${nameOf(found.names)}` : "";
   };
   const linkedLoans = (loans.data ?? []).filter((loan) => holding.loanIds.includes(loan.id));
   const valuations = detail.data?.valuations ?? [];

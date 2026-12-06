@@ -97,7 +97,7 @@ describe("natures", () => {
     const [income] = (await read()).natures;
     const base = await category("C01", { natureId: income!.id });
     const { groups } = await json<{ groups: { id: string }[] }>(owner.request("GET", ref()));
-    const body = { groupId: groups[0]!.id, code: "C02", names: { fr: "C02" } };
+    const body = { groupId: groups[0]!.id, names: { fr: "C02" } };
     await post("/categories", body, 400);
     await post("/categories", { ...body, natureId: crypto.randomUUID() }, 400);
     const once = await post<Nature>("/natures", { names: { fr: "Exceptionnel" }, sign: -1 });

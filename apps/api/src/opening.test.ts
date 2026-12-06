@@ -29,7 +29,6 @@ async function bookWithAccounts() {
   const group = await post("/groups", { names: { fr: "Vie courante" } });
   const food = await post("/categories", {
     groupId: group.id,
-    code: "C01",
     natureId: await defaultNature(owner, bookId, "expense"),
     names: { fr: "Alimentation" },
   });
