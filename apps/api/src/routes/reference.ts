@@ -29,6 +29,7 @@ import {
   toDecimalString,
   type Names,
   makesCycle,
+  normaliseText,
 } from "@cash-scout/domain";
 import { and, asc, desc, eq, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -70,6 +71,26 @@ export async function validNames(tx: Tx, bookId: string, names: Names): Promise<
     throw new HTTPException(400, { message: problem });
   }
   return names;
+}
+
+/**
+ * Refuses a sub-category named like one the category already has, archived or not:
+ * two of them would split the entries a name stands for. 409, as for any conflict.
+ */
+async function requireNewSubCategory(tx: Tx, bookId: string, categoryId: string, names: Names) {
+  const wanted = new Set(Object.values(names).map(normaliseText));
+  const existing = await tx
+    .select({ names: subCategory.names })
+    .from(subCategory)
+    .where(and(eq(subCategory.bookId, bookId), eq(subCategory.categoryId, categoryId)));
+  const twin = existing.find((s) =>
+    Object.values(s.names as Names).some((name) => wanted.has(normaliseText(name))),
+  );
+  if (twin) {
+    throw new HTTPException(409, {
+      message: `The category already has a sub-category named "${Object.values(twin.names as Names)[0]}"`,
+    });
+  }
 }
 
 /**
@@ -800,6 +821,7 @@ export function referenceRoutes(db: Db) {
         const row = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           const names = await validNames(tx, bookId, input.names);
+          await requireNewSubCategory(tx, bookId, input.categoryId, names);
           const [created] = await tx
             .insert(subCategory)
             .values({ ...input, bookId, names })

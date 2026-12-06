@@ -164,6 +164,8 @@
     "direction": "Direction",
     "directionHint": "Decides whether amounts count as spending or income, whatever their sign.",
     "group": "Group",
+    "useExisting": "Use it",
+    "restoreAndUse": "Restore and use",
     "newSubCategory": "New sub-category",
     "editSubCategory": "Edit sub-category",
     "category": "Category",

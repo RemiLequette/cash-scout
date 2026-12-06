@@ -1,9 +1,16 @@
+import { normaliseText } from "@cash-scout/domain";
 import { ActionIcon, Alert, Button, Group, Modal, Select, Stack, TextInput } from "@mantine/core";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { currencyOptions } from "../options";
 import { useBook } from "./Book";
-import { useCreateItem, useNameOf, useReference, type Reference } from "../reference";
+import {
+  useCreateItem,
+  useNameOf,
+  useReference,
+  useReferenceChange,
+  type Reference,
+} from "../reference";
 
 /**
  * Creating a reference item without leaving what one is doing: an account, a
@@ -161,6 +168,7 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
   const { t } = useTranslation();
   const nameOf = useNameOf(reference.defaultLanguage);
   const create = useCreateItem(bookId);
+  const change = useReferenceChange(bookId);
   const named = (name: string) => ({ [reference.defaultLanguage]: name.trim() });
 
   const categories = reference.categories.filter((c) => !c.archived);
@@ -176,10 +184,21 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
   const [groupId, setGroupId] = useState<string | null>(groups.length ? null : NEW);
   const [groupName, setGroupName] = useState("");
 
+  // Sub-categories already named so, in any category: one is likely what is wanted.
+  const wanted = normaliseText(name);
+  const twins =
+    wanted === ""
+      ? []
+      : reference.subCategories.filter((s) =>
+          Object.values(s.names).some((n) => normaliseText(n) === wanted),
+        );
+  const taken = twins.some((s) => s.categoryId === categoryId);
+
   const newCategory = categoryId === NEW;
   const newGroup = newCategory && groupId === NEW;
   const ready =
     name.trim() !== "" &&
+    !taken &&
     categoryId !== null &&
     (!newCategory ||
       (categoryName.trim() !== "" &&
@@ -229,6 +248,42 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
         onChange={(e) => setName(e.currentTarget.value)}
         data-autofocus
       />
+      {twins.length > 0 && (
+        <Alert color={taken ? "red" : "yellow"} p="xs">
+          <Stack gap={4}>
+            {twins.map((twin) => {
+              const parent = reference.categories.find((c) => c.id === twin.categoryId);
+              return (
+                <Group key={twin.id} justify="space-between" wrap="nowrap" gap="xs">
+                  <span>
+                    {parent && `${nameOf(parent.names)} › `}
+                    {nameOf(twin.names)}
+                  </span>
+                  <Button
+                    size="compact-xs"
+                    variant="default"
+                    loading={change.isPending}
+                    onClick={async () => {
+                      if (twin.archived) {
+                        await change.mutateAsync({
+                          kind: "sub-categories",
+                          id: twin.id,
+                          method: "PATCH",
+                          body: { archived: false, version: twin.version },
+                        });
+                      }
+                      onCreated(twin.id);
+                      onClose();
+                    }}
+                  >
+                    {twin.archived ? t("reference.restoreAndUse") : t("reference.useExisting")}
+                  </Button>
+                </Group>
+              );
+            })}
+          </Stack>
+        </Alert>
+      )}
       <Select
         label={t("reference.category")}
         required

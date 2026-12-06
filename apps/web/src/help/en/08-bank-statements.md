@@ -58,7 +58,7 @@ When you classify a line by hand, a note offers to **create a rule** for it, and
 The **+** beside a list creates the item without leaving the screen, and selects it:
 
 - an **account**, on the import screen and in a rule (a bank account, in the book's currency unless you choose another);
-- a **sub-category**, on a line, for the selected lines and in a rule. Pick its category, or create it with a nature and a group (optional), which can be new too. From a line, the name starts from the bank's category column, when there is one;
+- a **sub-category**, on a line, for the selected lines and in a rule. Pick its category, or create it with a nature and a group (optional), which can be new too. From a line, the name starts from the bank's category column, when there is one. If a sub-category with that name already exists (accents and case ignored), it is offered: **Use it** takes it, **Restore and use** takes it out of the archive, and the same category cannot get it twice;
 
 The item is named in the book's default language. Other names, colours and order are set in the reference data.
 

@@ -60,6 +60,63 @@ async function categoryTree(owner: User, ref: (path?: string) => string) {
   return { group, food, bakery };
 }
 
+describe("sub-category names", () => {
+  it("refuses a second sub-category with the same name in a category", async () => {
+    const { owner, ref } = await bilingualBook();
+    const { food } = await categoryTree(owner, ref);
+    for (const name of ["boulangerie", " BOULANGERIE ", "Boulangérie"]) {
+      const response = await owner.request("POST", ref("/sub-categories"), {
+        categoryId: food.id,
+        names: { fr: name },
+      });
+      expect(response.status, name).toBe(409);
+    }
+  });
+
+  it("compares the names of every language", async () => {
+    const { owner, ref } = await bilingualBook();
+    const { food, bakery } = await categoryTree(owner, ref);
+    await owner.request("PATCH", ref(`/sub-categories/${bakery.id}`), {
+      names: { fr: "Boulangerie", en: "Bakery" },
+      version: 1,
+    });
+    const response = await owner.request("POST", ref("/sub-categories"), {
+      categoryId: food.id,
+      names: { fr: "Pain", en: "bakery" },
+    });
+    expect(response.status).toBe(409);
+  });
+
+  it("still refuses one that is archived, and allows the name in another category", async () => {
+    const { owner, ref } = await bilingualBook();
+    const { food, bakery, group } = await categoryTree(owner, ref);
+    await owner.request("PATCH", ref(`/sub-categories/${bakery.id}`), {
+      archived: true,
+      version: 1,
+    });
+    const again = await owner.request("POST", ref("/sub-categories"), {
+      categoryId: food.id,
+      names: { fr: "Boulangerie" },
+    });
+    expect(again.status).toBe(409);
+    const other = await json<{ id: string }>(
+      owner.request("POST", ref("/categories"), {
+        groupId: group.id,
+        natureId: await natureOf(owner, ref, 1),
+        names: { fr: "Cadeaux" },
+      }),
+      201,
+    );
+    await json(
+      owner.request("POST", ref("/sub-categories"), {
+        categoryId: other.id,
+        names: { fr: "Boulangerie" },
+      }),
+      201,
+    );
+  });
+});
+
 describe("book languages", () => {
   it("lists the languages, default first", async () => {
     const { owner, bookId } = await bilingualBook();

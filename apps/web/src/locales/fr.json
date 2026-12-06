@@ -164,6 +164,8 @@
     "direction": "Sens",
     "directionHint": "Décide si les montants comptent en dépense ou en recette, quel que soit leur signe.",
     "group": "Groupe",
+    "useExisting": "Utiliser",
+    "restoreAndUse": "Restaurer et utiliser",
     "newSubCategory": "Nouvelle sous-catégorie",
     "editSubCategory": "Modifier la sous-catégorie",
     "category": "Catégorie",
