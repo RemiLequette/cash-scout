@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   ColorSwatch,
+  Anchor,
   Group,
   Menu,
   Modal,
@@ -259,6 +260,76 @@ function ItemMenu({
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
+  );
+}
+
+/** A name that opens its editor on a click; plain text when the book cannot be edited. */
+function EditLink({
+  canEdit,
+  onEdit,
+  children,
+}: {
+  canEdit: boolean;
+  onEdit: () => void;
+  children: ReactNode;
+}) {
+  if (!canEdit) return <>{children}</>;
+  return (
+    <Anchor
+      component="button"
+      type="button"
+      c="inherit"
+      fw="inherit"
+      fz="inherit"
+      underline="hover"
+      onClick={onEdit}
+    >
+      {children}
+    </Anchor>
+  );
+}
+
+/** Adds sub-categories to a category by typing their name: Enter creates one and the field stays. */
+function QuickAdd({
+  bookId,
+  categoryId,
+  language,
+}: {
+  bookId: string;
+  categoryId: string;
+  language: string;
+}) {
+  const { t } = useTranslation();
+  const change = useReferenceChange(bookId);
+  const [name, setName] = useState("");
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const clean = name.trim();
+    if (!clean || change.isPending) return;
+    change.mutate(
+      {
+        kind: "sub-categories",
+        method: "POST",
+        body: { categoryId, names: { [language]: clean } },
+      },
+      { onSuccess: () => setName("") },
+    );
+  }
+  return (
+    <form onSubmit={submit}>
+      <TextInput
+        size="xs"
+        mt={4}
+        ml="md"
+        w={240}
+        maxLength={100}
+        placeholder={t("reference.quickAdd")}
+        aria-label={t("reference.quickAdd")}
+        value={name}
+        error={change.error ? change.error.message : undefined}
+        onChange={(e) => setName(e.currentTarget.value)}
+      />
+    </form>
   );
 }
 
@@ -665,7 +736,11 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
                 </ActionIcon>
               </Group>
             )}
-            <Title order={depth === 0 ? 4 : 5}>{nameOf(group.names)}</Title>
+            <Title order={depth === 0 ? 4 : 5}>
+              <EditLink canEdit={canEdit} onEdit={() => openEditor(groupEditor(group))}>
+                {nameOf(group.names)}
+              </EditLink>
+            </Title>
             <ArchivedBadge archived={group.archived} />
             {isFolded && (
               <Text size="sm" c="dimmed">
@@ -704,7 +779,14 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
                     </Table.Td>
                     <Table.Td valign="top">
                       <Group gap="xs">
-                        <Text fw={500}>{nameOf(item.names)}</Text>
+                        <Text fw={500}>
+                          <EditLink
+                            canEdit={canEdit}
+                            onEdit={() => openEditor(categoryEditor(group.id, item))}
+                          >
+                            {nameOf(item.names)}
+                          </EditLink>
+                        </Text>
                         <Badge size="xs" variant="dot">
                           {natureName(item.natureId)}
                         </Badge>
@@ -713,7 +795,14 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
                       <Stack gap={2} mt={4} pl="md">
                         {subCategories.map((sub) => (
                           <Group key={sub.id} gap="xs" wrap="nowrap">
-                            <Text size="sm">{nameOf(sub.names)}</Text>
+                            <Text size="sm">
+                              <EditLink
+                                canEdit={canEdit}
+                                onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
+                              >
+                                {nameOf(sub.names)}
+                              </EditLink>
+                            </Text>
                             <ArchivedBadge archived={sub.archived} />
                             <ItemMenu
                               bookId={bookId}
@@ -727,6 +816,13 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
                           </Group>
                         ))}
                       </Stack>
+                      {canEdit && (
+                        <QuickAdd
+                          bookId={bookId}
+                          categoryId={item.id}
+                          language={reference.defaultLanguage}
+                        />
+                      )}
                     </Table.Td>
                     <Table.Td w={50} valign="top">
                       <ItemMenu

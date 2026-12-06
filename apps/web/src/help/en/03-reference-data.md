@@ -6,6 +6,7 @@ Reference data describes a book. A new book starts **empty**: build it at the le
 
 Categories have three levels: **group → category → sub-category**. Groups can nest to any depth.
 
+- Click the name of a group, category or sub-category to edit it. Under each category, the **+ Add a sub-category…** field creates one at each Enter.
 - A **category** has a short **code** (C01, P02…) that sets its order, and a **nature**.
 - A **sub-category** is what you pick on an entry. It sets the category, the group and the nature.
 - Use the arrows to reorder, and give a group a colour for the dashboard. A group without a colour takes its parent's.

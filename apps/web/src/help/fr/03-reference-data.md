@@ -6,6 +6,7 @@ Les données de référence décrivent un livre. Un nouveau livre démarre **vid
 
 Les catégories ont trois niveaux : **groupe → catégorie → sous-catégorie**. Les groupes peuvent s'imbriquer sans limite.
 
+- Un clic sur le nom d'un groupe, d'une catégorie ou d'une sous-catégorie l'ouvre en modification. Sous chaque catégorie, le champ **+ Ajouter une sous-catégorie…** crée une sous-catégorie à chaque Entrée.
 - Une **catégorie** a un **code** court (C01, P02…) qui fixe son ordre, et une **nature**.
 - Une **sous-catégorie** est ce que vous choisissez sur une écriture. Elle donne la catégorie, le groupe et la nature.
 - Les flèches réordonnent ; donnez une couleur à un groupe pour le tableau de bord. Un groupe sans couleur prend celle de son parent.
