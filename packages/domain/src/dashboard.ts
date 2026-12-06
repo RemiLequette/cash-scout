@@ -36,7 +36,8 @@ export interface DashboardStructure {
   groups: readonly { id: string; parentId?: string | null }[];
   categories: readonly {
     id: string;
-    groupId: string;
+    /** The group the category is shown under; none puts it at the top, under its nature. */
+    groupId: string | null;
     /** Which nature the category belongs to; see `dashboardLines`. */
     natureId?: string;
   }[];
@@ -140,6 +141,60 @@ function bareRows(
   // Groups pointing at each other (the API refuses it) are left out rather than looped on.
   const inProgress = new Set<string>();
 
+  /** A category with its sub-categories and budget; none when it holds nothing in the period. */
+  function categoryRows(
+    category: DashboardStructure["categories"][number],
+    parent: string | null,
+    parentKind: "group" | null,
+    depth: number,
+  ): { rows: BareRow[]; months: bigint[] } | null {
+    const categoryMonths = zeros(columns);
+    const inCategory: BareRow[] = [];
+    for (const sub of structure.subCategories) {
+      const months = bySub.get(sub.id);
+      if (sub.categoryId !== category.id || !months) continue;
+      addInto(categoryMonths, months);
+      inCategory.push({
+        kind: "sub",
+        id: sub.id,
+        parentId: category.id,
+        parentKind: "category",
+        depth: depth + 1,
+        months,
+        total: totalOf(months),
+      });
+    }
+    const budget = budgetOf.get(category.id);
+    if (inCategory.length === 0 && !budget) return null;
+    if (budget) {
+      addInto(categoryMonths, budget);
+      inCategory.push({
+        kind: "budget",
+        id: category.id,
+        parentId: category.id,
+        parentKind: "category",
+        depth: depth + 1,
+        months: [...budget],
+        total: totalOf(budget),
+      });
+    }
+    return {
+      months: categoryMonths,
+      rows: [
+        {
+          kind: "category",
+          id: category.id,
+          parentId: parent,
+          parentKind,
+          depth,
+          months: categoryMonths,
+          total: totalOf(categoryMonths),
+        },
+        ...inCategory,
+      ],
+    };
+  }
+
   /** The rows of a group and of everything in it, with the group's months; none when empty. */
   function groupRows(
     group: { id: string },
@@ -153,49 +208,10 @@ function bareRows(
 
     for (const category of structure.categories) {
       if (category.groupId !== group.id) continue;
-      const categoryMonths = zeros(columns);
-      const inCategory: BareRow[] = [];
-      for (const sub of structure.subCategories) {
-        const months = bySub.get(sub.id);
-        if (sub.categoryId !== category.id || !months) continue;
-        addInto(categoryMonths, months);
-        inCategory.push({
-          kind: "sub",
-          id: sub.id,
-          parentId: category.id,
-          parentKind: "category",
-          depth: depth + 2,
-          months,
-          total: totalOf(months),
-        });
-      }
-      const budget = budgetOf.get(category.id);
-      if (inCategory.length === 0 && !budget) continue;
-      if (budget) {
-        addInto(categoryMonths, budget);
-        inCategory.push({
-          kind: "budget",
-          id: category.id,
-          parentId: category.id,
-          parentKind: "category",
-          depth: depth + 2,
-          months: [...budget],
-          total: totalOf(budget),
-        });
-      }
-      addInto(groupMonths, categoryMonths);
-      inGroup.push(
-        {
-          kind: "category",
-          id: category.id,
-          parentId: group.id,
-          parentKind: "group",
-          depth: depth + 1,
-          months: categoryMonths,
-          total: totalOf(categoryMonths),
-        },
-        ...inCategory,
-      );
+      const found = categoryRows(category, group.id, "group", depth + 1);
+      if (!found) continue;
+      addInto(groupMonths, found.months);
+      inGroup.push(...found.rows);
     }
 
     for (const child of structure.groups) {
@@ -224,7 +240,14 @@ function bareRows(
     };
   }
 
-  return structure.groups.filter(isTop).flatMap((group) => groupRows(group, null, 0).rows);
+  const inGroups = structure.groups
+    .filter(isTop)
+    .flatMap((group) => groupRows(group, null, 0).rows);
+  // Categories without a group (or in one that is not known) come after the groups, at the top.
+  const alone = structure.categories
+    .filter((category) => !category.groupId || !known.has(category.groupId))
+    .flatMap((category) => categoryRows(category, null, null, 0)?.rows ?? []);
+  return [...inGroups, ...alone];
 }
 
 // ---------------------------------------------------------------------------

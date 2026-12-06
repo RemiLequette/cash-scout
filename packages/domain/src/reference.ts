@@ -73,7 +73,7 @@ export const groupUpdateSchema = groupInputSchema.partial().extend({
   version: versionSchema.optional(),
   /** Categories to put in another group, in the same change as the group itself. */
   categoryMoves: z
-    .array(z.object({ id: z.uuid(), groupId: z.uuid() }))
+    .array(z.object({ id: z.uuid(), groupId: z.uuid().nullable() }))
     .max(500)
     .optional(),
   /** Groups to put in another group, or at the top with a null parent. */
@@ -175,7 +175,8 @@ export function defaultNatures(
 }
 
 export const categoryInputSchema = z.object({
-  groupId: z.uuid(),
+  /** The group of the category, or null for a category directly under its nature. */
+  groupId: z.uuid().nullable().optional(),
   code: categoryCodeSchema,
   natureId: z.uuid(),
   names: namesSchema,

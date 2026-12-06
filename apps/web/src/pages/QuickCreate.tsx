@@ -16,6 +16,8 @@ export type Creatable = "account" | "subCategory";
 
 /** Choosing "new" in a list of categories or groups. */
 const NEW = "new";
+/** Choosing no group for a category. */
+const NONE = "none";
 
 /** A select with a button beside it to create what the list lacks. */
 export function WithCreate({
@@ -203,7 +205,7 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
       onSubmit={async () => {
         let category = categoryId!;
         if (newCategory) {
-          let group = groupId!;
+          let group: string | null = groupId === NONE ? null : groupId!;
           if (newGroup) {
             group = (
               await create.mutateAsync({ kind: "groups", body: { names: named(groupName) } })
@@ -277,6 +279,7 @@ function SubCategoryForm({ bookId, initialName, onClose, onCreated, reference }:
             required
             data={[
               { value: NEW, label: t("reference.newGroup") },
+              { value: NONE, label: t("reference.noGroup") },
               ...groups.map((g) => ({ value: g.id, label: nameOf(g.names) })),
             ]}
             value={groupId}

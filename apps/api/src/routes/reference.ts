@@ -661,11 +661,13 @@ export function referenceRoutes(db: Db) {
             if (moved.length === 0) throw new HTTPException(400, { message: "Unknown group" });
           }
           for (const move of categoryMoves ?? []) {
-            const [target] = await tx
-              .select({ id: categoryGroup.id })
-              .from(categoryGroup)
-              .where(and(eq(categoryGroup.id, move.groupId), eq(categoryGroup.bookId, bookId)));
-            if (!target) throw new HTTPException(400, { message: "Unknown group" });
+            if (move.groupId !== null) {
+              const [target] = await tx
+                .select({ id: categoryGroup.id })
+                .from(categoryGroup)
+                .where(and(eq(categoryGroup.id, move.groupId), eq(categoryGroup.bookId, bookId)));
+              if (!target) throw new HTTPException(400, { message: "Unknown group" });
+            }
             const moved = await tx
               .update(category)
               .set({ groupId: move.groupId })

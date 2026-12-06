@@ -448,7 +448,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
       parentId: (fields.parentId as string | null) ?? null,
       color: (fields.color as string | null) ?? null,
       ...(group && {
-        categoryMoves: Object.entries(fields.categoryMoves as Record<string, string>).map(
+        categoryMoves: Object.entries(fields.categoryMoves as Record<string, string | null>).map(
           ([id, groupId]) => ({ id, groupId }),
         ),
         groupMoves: Object.entries(fields.groupMoves as Record<string, string | null>).map(
@@ -468,9 +468,10 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
     fields: Record<string, unknown>,
     set: (f: Record<string, unknown>) => void,
   ) => {
-    const catMoves = fields.categoryMoves as Record<string, string>;
+    const catMoves = fields.categoryMoves as Record<string, string | null>;
     const groupMoves = fields.groupMoves as Record<string, string | null>;
-    const catHome = (c: Reference["categories"][number]) => catMoves[c.id] ?? c.groupId;
+    const catHome = (c: Reference["categories"][number]) =>
+      c.id in catMoves ? catMoves[c.id] : c.groupId;
     const groupHome = (g: Reference["groups"][number]) =>
       g.id in groupMoves ? groupMoves[g.id] : g.parentId;
     const inside = {
@@ -486,7 +487,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
     ) {
       above.add(at.parentId);
     }
-    const setCategory = (c: Reference["categories"][number], to: string) => {
+    const setCategory = (c: Reference["categories"][number], to: string | null) => {
       const next = { ...catMoves };
       if (to === c.groupId) delete next[c.id];
       else next[c.id] = to;
@@ -505,7 +506,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
           .filter((c) => catHome(c) !== group.id && !c.archived)
           .map((c) => ({
             value: `c:${c.id}`,
-            label: `${c.code} ${nameOf(c.names)} (${groupPath(catHome(c))})`,
+            label: `${c.code} ${nameOf(c.names)}${catHome(c) ? ` (${groupPath(catHome(c)!)})` : ""}`,
           })),
       },
       {
@@ -515,9 +516,6 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
           .map((g) => ({ value: `g:${g.id}`, label: groupPath(g.id) })),
       },
     ].filter((section) => section.items.length > 0);
-    const elsewhere = reference.groups
-      .filter((g) => g.id !== group.id && !g.archived)
-      .map((g) => ({ value: g.id, label: groupPath(g.id) }));
     return (
       <Stack gap="xs">
         <Text size="sm" fw={500}>
@@ -547,22 +545,13 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
             <Text size="sm" style={{ flex: 1 }}>
               {nameOf(c.names)}
             </Text>
-            {c.groupId === group.id ? (
-              <Select
-                size="xs"
-                w={170}
-                searchable
-                placeholder={t("reference.moveTo")}
-                aria-label={t("reference.moveTo")}
-                data={elsewhere}
-                value={null}
-                onChange={(value) => value && setCategory(c, value)}
-              />
-            ) : (
-              <Button size="compact-xs" variant="default" onClick={() => setCategory(c, c.groupId)}>
-                {t("reference.removeMember")}
-              </Button>
-            )}
+            <Button
+              size="compact-xs"
+              variant="default"
+              onClick={() => setCategory(c, c.groupId === group.id ? null : c.groupId)}
+            >
+              {t("reference.removeMember")}
+            </Button>
           </Group>
         ))}
         <Select
@@ -588,7 +577,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
   };
 
   const categoryEditor = (
-    groupId: string,
+    groupId: string | null,
     item?: Reference["categories"][number],
   ): EditorState => ({
     title: item ? t("reference.editCategory") : t("reference.newCategory"),
@@ -597,7 +586,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
     version: item?.version,
     names: item?.names ?? {},
     fields: {
-      groupId: item?.groupId ?? groupId,
+      groupId: item ? item.groupId : groupId,
       code: item?.code ?? "",
       natureId:
         item?.natureId ??
@@ -627,10 +616,12 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
         />
         <Select
           label={t("reference.group")}
+          placeholder={t("reference.noGroup")}
           data={groupOptions}
-          allowDeselect={false}
-          value={fields.groupId as string}
-          onChange={(value) => value && set({ groupId: value })}
+          clearable
+          searchable
+          value={(fields.groupId as string | null) ?? null}
+          onChange={(value) => set({ groupId: value })}
         />
       </>
     ),
@@ -662,6 +653,8 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
   });
 
   const groups = visible(reference.groups);
+  /** Categories shown directly under their nature in the dashboard. */
+  const ungrouped = visible(reference.categories.filter((c) => c.groupId === null));
   const change = useReferenceChange(bookId);
   /** The groups directly under a parent, in their order. */
   const siblings = (parentId: string | null) =>
@@ -682,6 +675,88 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
     [ids[at], ids[to]] = [ids[to]!, ids[at]!];
     change.mutate({ kind: "groups", id: "reorder", method: "POST", body: { ids } });
   };
+
+  /** The categories of a group, or those without a group, each with its sub-categories. */
+  const categoryTable = (categories: Reference["categories"], groupId: string | null) => (
+    <Table>
+      <Table.Tbody>
+        {categories.map((item) => {
+          const subCategories = visible(
+            reference.subCategories.filter((s) => s.categoryId === item.id),
+          ).sort((a, b) => nameOf(a.names).localeCompare(nameOf(b.names)));
+          return (
+            <Table.Tr key={item.id}>
+              <Table.Td w={80} valign="top">
+                <Badge variant="light">{item.code}</Badge>
+              </Table.Td>
+              <Table.Td valign="top">
+                <Group gap="xs">
+                  <Text fw={500}>
+                    <EditLink
+                      canEdit={canEdit}
+                      onEdit={() => openEditor(categoryEditor(groupId, item))}
+                    >
+                      {nameOf(item.names)}
+                    </EditLink>
+                  </Text>
+                  <Badge size="xs" variant="dot">
+                    {natureName(item.natureId)}
+                  </Badge>
+                  <ArchivedBadge archived={item.archived} />
+                </Group>
+                <Stack gap={2} mt={4} pl="md">
+                  {subCategories.map((sub) => (
+                    <Group key={sub.id} gap="xs" wrap="nowrap">
+                      <Text size="sm">
+                        <EditLink
+                          canEdit={canEdit}
+                          onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
+                        >
+                          {nameOf(sub.names)}
+                        </EditLink>
+                      </Text>
+                      <ArchivedBadge archived={sub.archived} />
+                      <ItemMenu
+                        bookId={bookId}
+                        kind="sub-categories"
+                        id={sub.id}
+                        version={sub.version}
+                        archived={sub.archived}
+                        canEdit={canEdit}
+                        onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
+                      />
+                    </Group>
+                  ))}
+                </Stack>
+                {canEdit && (
+                  <QuickAdd
+                    bookId={bookId}
+                    categoryId={item.id}
+                    language={reference.defaultLanguage}
+                  />
+                )}
+              </Table.Td>
+              <Table.Td w={50} valign="top">
+                <ItemMenu
+                  bookId={bookId}
+                  kind="categories"
+                  id={item.id}
+                  version={item.version}
+                  archived={item.archived}
+                  canEdit={canEdit}
+                  onEdit={() => openEditor(categoryEditor(groupId, item))}
+                >
+                  <Menu.Item onClick={() => openEditor(subCategoryEditor(item.id))}>
+                    {t("reference.newSubCategory")}
+                  </Menu.Item>
+                </ItemMenu>
+              </Table.Td>
+            </Table.Tr>
+          );
+        })}
+      </Table.Tbody>
+    </Table>
+  );
 
   const renderGroup = (group: Reference["groups"][number], depth: number) => {
     const row = siblings(group.parentId);
@@ -765,86 +840,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
             </Menu.Item>
           </ItemMenu>
         </Group>
-        {!isFolded && (
-          <Table>
-            <Table.Tbody>
-              {categories.map((item) => {
-                const subCategories = visible(
-                  reference.subCategories.filter((s) => s.categoryId === item.id),
-                ).sort((a, b) => nameOf(a.names).localeCompare(nameOf(b.names)));
-                return (
-                  <Table.Tr key={item.id}>
-                    <Table.Td w={80} valign="top">
-                      <Badge variant="light">{item.code}</Badge>
-                    </Table.Td>
-                    <Table.Td valign="top">
-                      <Group gap="xs">
-                        <Text fw={500}>
-                          <EditLink
-                            canEdit={canEdit}
-                            onEdit={() => openEditor(categoryEditor(group.id, item))}
-                          >
-                            {nameOf(item.names)}
-                          </EditLink>
-                        </Text>
-                        <Badge size="xs" variant="dot">
-                          {natureName(item.natureId)}
-                        </Badge>
-                        <ArchivedBadge archived={item.archived} />
-                      </Group>
-                      <Stack gap={2} mt={4} pl="md">
-                        {subCategories.map((sub) => (
-                          <Group key={sub.id} gap="xs" wrap="nowrap">
-                            <Text size="sm">
-                              <EditLink
-                                canEdit={canEdit}
-                                onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
-                              >
-                                {nameOf(sub.names)}
-                              </EditLink>
-                            </Text>
-                            <ArchivedBadge archived={sub.archived} />
-                            <ItemMenu
-                              bookId={bookId}
-                              kind="sub-categories"
-                              id={sub.id}
-                              version={sub.version}
-                              archived={sub.archived}
-                              canEdit={canEdit}
-                              onEdit={() => openEditor(subCategoryEditor(item.id, sub))}
-                            />
-                          </Group>
-                        ))}
-                      </Stack>
-                      {canEdit && (
-                        <QuickAdd
-                          bookId={bookId}
-                          categoryId={item.id}
-                          language={reference.defaultLanguage}
-                        />
-                      )}
-                    </Table.Td>
-                    <Table.Td w={50} valign="top">
-                      <ItemMenu
-                        bookId={bookId}
-                        kind="categories"
-                        id={item.id}
-                        version={item.version}
-                        archived={item.archived}
-                        canEdit={canEdit}
-                        onEdit={() => openEditor(categoryEditor(group.id, item))}
-                      >
-                        <Menu.Item onClick={() => openEditor(subCategoryEditor(item.id))}>
-                          {t("reference.newSubCategory")}
-                        </Menu.Item>
-                      </ItemMenu>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        )}
+        {!isFolded && categoryTable(categories, group.id)}
         {!isFolded && children.length > 0 && (
           <Stack mt="sm" ml="md">
             {children.map((child) => renderGroup(child, depth + 1))}
@@ -860,6 +856,11 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
         {canEdit && (
           <Button onClick={() => openEditor(groupEditor())}>{t("reference.newGroup")}</Button>
         )}
+        {canEdit && (
+          <Button variant="default" onClick={() => openEditor(categoryEditor(null))}>
+            {t("reference.newCategory")}
+          </Button>
+        )}
         <Button variant="default" onClick={() => setFolded(new Set())}>
           {t("reference.expandAll")}
         </Button>
@@ -869,6 +870,16 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
       </Group>
       {groups.length === 0 && <Text c="dimmed">{t("reference.emptyCategories")}</Text>}
       {siblings(null).map((group) => renderGroup(group, 0))}
+      {ungrouped.length > 0 && (
+        <Paper withBorder p="sm">
+          <Group mb="xs">
+            <Title order={4} c="dimmed">
+              {t("reference.noGroup")}
+            </Title>
+          </Group>
+          {categoryTable(ungrouped, null)}
+        </Paper>
+      )}
     </Stack>
   );
 }

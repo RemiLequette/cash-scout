@@ -264,7 +264,8 @@ export const category = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     bookId: bookId(),
-    groupId: uuid("group_id").notNull(),
+    /** The group the category is shown under in the dashboard; none puts it directly under its nature. */
+    groupId: uuid("group_id"),
     /** Short code setting the sort order, unique in the book. */
     code: text("code").notNull(),
     natureId: uuid("nature_id").notNull(),

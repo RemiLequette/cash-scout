@@ -391,6 +391,45 @@ describe("nested groups", () => {
     expect(res.status).toBe(400);
   });
 
+  it("lets a category have no group, and take one later", async () => {
+    const { owner, ref } = await bilingualBook();
+    const nature = (await json<{ natures: { id: string }[] }>(owner.request("GET", ref())))
+      .natures[0]!;
+    const group = await newGroup(owner, ref, { names: { fr: "Maison" } });
+    const category = (body: object) =>
+      json<{ id: string; groupId: string | null; version: number }>(
+        owner.request("POST", ref("/categories"), {
+          natureId: nature.id,
+          names: { fr: "Loyer" },
+          ...body,
+        }),
+        201,
+      );
+    const alone = await category({ code: "L1" });
+    const explicit = await category({ code: "L2", groupId: null });
+    expect([alone.groupId, explicit.groupId]).toEqual([null, null]);
+
+    const grouped = await json<{ groupId: string | null }>(
+      owner.request("PATCH", ref(`/categories/${alone.id}`), {
+        groupId: group.id,
+        version: alone.version,
+      }),
+    );
+    expect(grouped.groupId).toBe(group.id);
+    // Letting go of the group, with the group itself.
+    const released = await owner.request("PATCH", ref(`/groups/${group.id}`), {
+      version: group.version,
+      categoryMoves: [{ id: alone.id, groupId: null }],
+    });
+    expect(released.status, await released.clone().text()).toBe(200);
+    const { categories } = await json<{ categories: { id: string; groupId: string | null }[] }>(
+      owner.request("GET", ref()),
+    );
+    expect(categories.find((c) => c.id === alone.id)?.groupId).toBeNull();
+    // With no category left in it, the group can be deleted.
+    expect((await owner.request("DELETE", ref(`/groups/${group.id}`))).status).toBe(204);
+  });
+
   it("orders sibling groups in one call", async () => {
     const { owner, ref } = await bilingualBook();
     const a = await newGroup(owner, ref, { names: { fr: "A" } });

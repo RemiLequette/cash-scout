@@ -365,6 +365,13 @@
       "when": 1796401617660,
       "tag": "0051_demo_date",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796558176408,
+      "tag": "0052_category_without_group",
+      "breakpoints": true
     }
   ]
 }

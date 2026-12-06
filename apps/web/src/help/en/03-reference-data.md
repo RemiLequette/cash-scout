@@ -4,7 +4,7 @@ Reference data describes a book. A new book starts **empty**: build it at the le
 
 ## Categories
 
-Categories have three levels: **group → category → sub-category**. Groups can nest to any depth.
+Categories have three levels: **group → category → sub-category**. Groups can nest to any depth. The group is optional: a category **with no group** appears directly under its nature in the dashboard, after the groups, and in the “No group” area of this screen. Groups only organise the dashboard; the budget is set per category.
 
 - Click the name of a group, category or sub-category to edit it. Under each category, the **+ Add a sub-category…** field creates one at each Enter.
 - A **category** has a short **code** (C01, P02…) that sets its order, and a **nature**.

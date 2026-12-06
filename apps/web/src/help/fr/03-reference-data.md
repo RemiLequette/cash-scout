@@ -4,7 +4,7 @@ Les données de référence décrivent un livre. Un nouveau livre démarre **vid
 
 ## Catégories
 
-Les catégories ont trois niveaux : **groupe → catégorie → sous-catégorie**. Les groupes peuvent s'imbriquer sans limite.
+Les catégories ont trois niveaux : **groupe → catégorie → sous-catégorie**. Les groupes peuvent s'imbriquer sans limite. Le groupe est facultatif : une catégorie **sans groupe** apparaît directement sous sa nature dans le tableau de bord, après les groupes, et dans la zone « Sans groupe » de cet écran. Les groupes ne servent qu'à présenter le tableau de bord ; le budget se fait par catégorie.
 
 - Un clic sur le nom d'un groupe, d'une catégorie ou d'une sous-catégorie l'ouvre en modification. Sous chaque catégorie, le champ **+ Ajouter une sous-catégorie…** crée une sous-catégorie à chaque Entrée.
 - Une **catégorie** a un **code** court (C01, P02…) qui fixe son ordre, et une **nature**.

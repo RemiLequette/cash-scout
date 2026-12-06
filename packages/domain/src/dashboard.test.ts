@@ -208,6 +208,62 @@ describe("dashboardRows with nested groups", () => {
   });
 });
 
+describe("categories without a group", () => {
+  const structure: DashboardStructure = {
+    groups: [{ id: "daily" }],
+    categories: [
+      { id: "food", groupId: "daily", natureId: "spend" },
+      { id: "rent", groupId: null, natureId: "spend" },
+      { id: "lost", groupId: "gone", natureId: "spend" },
+    ],
+    subCategories: [
+      { id: "s-food", categoryId: "food" },
+      { id: "s-rent", categoryId: "rent" },
+      { id: "s-lost", categoryId: "lost" },
+    ],
+  };
+  const cell = (subCategoryId: string, total: bigint) => ({ subCategoryId, month: 1, total });
+  const lines: DashboardLines = {
+    natures: [{ id: "spend", sign: -1, transfer: false, position: 0 }],
+    balances: [],
+  };
+
+  it("puts them after the groups, at the top, with no parent", () => {
+    const rows = dashboardRows(
+      structure,
+      [cell("s-food", -10n), cell("s-rent", -500n), cell("s-lost", -7n)],
+      [],
+    );
+    expect(rows.map((r) => [r.kind, r.id, r.depth, r.parentId])).toEqual([
+      ["group", "daily", 0, null],
+      ["category", "food", 1, "daily"],
+      ["sub", "s-food", 2, "food"],
+      ["category", "rent", 0, null],
+      ["sub", "s-rent", 1, "rent"],
+      ["category", "lost", 0, null],
+      ["sub", "s-lost", 1, "lost"],
+    ]);
+  });
+
+  it("puts them directly under their nature, which adds them up", () => {
+    const rows = dashboardLines(
+      structure,
+      lines,
+      [cell("s-food", -10n), cell("s-rent", -500n)],
+      [],
+    );
+    expect(rows.map((r) => [r.kind, r.id, r.depth, r.parentId])).toEqual([
+      ["nature", "spend", 0, null],
+      ["group", "daily", 1, "spend"],
+      ["category", "food", 2, "daily"],
+      ["sub", "s-food", 3, "food"],
+      ["category", "rent", 1, "spend"],
+      ["sub", "s-rent", 2, "rent"],
+    ]);
+    expect(rows[0]!.total).toBe(510n);
+  });
+});
+
 describe("dashboardLines", () => {
   const structure: DashboardStructure = {
     groups: [{ id: "daily" }, { id: "work" }, { id: "big" }],

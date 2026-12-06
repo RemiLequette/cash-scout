@@ -153,11 +153,23 @@ export function BudgetPage({
   const ref = reference.data;
   const groups = [...ref.groups].filter((g) => !g.archived).sort((a, b) => a.position - b.position);
   const transferNatures = new Set(ref.natures.filter((n) => n.transfer).map((n) => n.id));
-  const categories = groups.flatMap((group) =>
-    ref.categories
-      .filter((c) => c.groupId === group.id && !c.archived && !transferNatures.has(c.natureId))
-      .sort((a, b) => a.code.localeCompare(b.code)),
-  );
+  const planned = (c: (typeof ref.categories)[number]) =>
+    !c.archived && !transferNatures.has(c.natureId);
+  const byCode = (a: { code: string }, b: { code: string }) => a.code.localeCompare(b.code);
+  // The groups in order, then the categories that have none.
+  const sections = [
+    ...groups.map((group) => ({
+      id: group.id,
+      name: nameOf(group.names),
+      categories: ref.categories.filter((c) => c.groupId === group.id && planned(c)).sort(byCode),
+    })),
+    {
+      id: "none",
+      name: t("reference.noGroup"),
+      categories: ref.categories.filter((c) => c.groupId === null && planned(c)).sort(byCode),
+    },
+  ].filter((section) => section.categories.length > 0);
+  const categories = sections.flatMap((section) => section.categories);
   const index = categories.findIndex((c) => c.id === planning);
   const category = categories[index];
   const text = (minor: bigint) => formatMoney(money(minor, bookCurrency), i18n.language);
@@ -214,14 +226,13 @@ export function BudgetPage({
             placeholder={t("budget.searchCategory")}
             nothingFoundMessage={t("budget.noCategory")}
             // By code or by name, within the book's groups.
-            data={groups
-              .map((group) => ({
-                group: nameOf(group.names),
-                items: categories
-                  .filter((c) => c.groupId === group.id)
-                  .map((c) => ({ value: c.id, label: `${c.code} ${nameOf(c.names)}` })),
-              }))
-              .filter((group) => group.items.length > 0)}
+            data={sections.map((section) => ({
+              group: section.name,
+              items: section.categories.map((c) => ({
+                value: c.id,
+                label: `${c.code} ${nameOf(c.names)}`,
+              })),
+            }))}
             value={category.id}
             // The current name is selected, so that typing starts a search.
             onFocus={(event) => event.currentTarget.select()}
@@ -285,13 +296,12 @@ export function BudgetPage({
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {groups.map((group) => {
-              const rows = categories.filter((c) => c.groupId === group.id);
-              if (rows.length === 0) return null;
+            {sections.map((section) => {
+              const rows = section.categories;
               return [
-                <Table.Tr key={group.id}>
+                <Table.Tr key={section.id}>
                   <Table.Td colSpan={7} bg="var(--mantine-color-gray-light)">
-                    <Text fw={600}>{nameOf(group.names)}</Text>
+                    <Text fw={600}>{section.name}</Text>
                   </Table.Td>
                 </Table.Tr>,
                 ...rows.map((c) => {
