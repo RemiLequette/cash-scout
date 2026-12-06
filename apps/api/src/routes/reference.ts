@@ -628,14 +628,17 @@ export function referenceRoutes(db: Db) {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
         const id = idOf(c.req.param("id"), "Item");
-        const { names, archived, version, ...input } = c.req.valid("json");
+        const { names, archived, version, categoryMoves, groupMoves, ...input } =
+          c.req.valid("json");
         const row = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           if (input.parentId !== undefined) await checkParent(tx, bookId, id, input.parentId);
-          return updatedOne(
+          const updated = updatedOne(
             await tx
               .update(categoryGroup)
               .set({
+                // A change of members alone leaves the group's own columns as they are.
+                position: categoryGroup.position,
                 ...input,
                 ...archiveValue(archived),
                 ...(names && { names: await mergedNames(tx, bookId, categoryGroup, id, names) }),
@@ -644,6 +647,33 @@ export function referenceRoutes(db: Db) {
               .returning(groupColumns),
             version,
           );
+          // Members taken in or let go, in the same change; a group only goes inside a group.
+          for (const move of groupMoves ?? []) {
+            if (move.id === id) {
+              throw new HTTPException(400, { message: "A group cannot be inside itself" });
+            }
+            await checkParent(tx, bookId, move.id, move.parentId);
+            const moved = await tx
+              .update(categoryGroup)
+              .set({ parentId: move.parentId })
+              .where(and(eq(categoryGroup.id, move.id), eq(categoryGroup.bookId, bookId)))
+              .returning({ id: categoryGroup.id });
+            if (moved.length === 0) throw new HTTPException(400, { message: "Unknown group" });
+          }
+          for (const move of categoryMoves ?? []) {
+            const [target] = await tx
+              .select({ id: categoryGroup.id })
+              .from(categoryGroup)
+              .where(and(eq(categoryGroup.id, move.groupId), eq(categoryGroup.bookId, bookId)));
+            if (!target) throw new HTTPException(400, { message: "Unknown group" });
+            const moved = await tx
+              .update(category)
+              .set({ groupId: move.groupId })
+              .where(and(eq(category.id, move.id), eq(category.bookId, bookId)))
+              .returning({ id: category.id });
+            if (moved.length === 0) throw new HTTPException(400, { message: "Unknown category" });
+          }
+          return updated;
         });
         return c.json(out(row));
       })

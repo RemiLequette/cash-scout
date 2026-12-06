@@ -344,6 +344,53 @@ describe("nested groups", () => {
     expect((await owner.request("DELETE", ref(`/groups/${parent.id}`))).status).toBe(204);
   });
 
+  it("takes in and lets go of groups and categories with the group itself", async () => {
+    const { owner, ref } = await bilingualBook();
+    const nature = (await json<{ natures: { id: string }[] }>(owner.request("GET", ref())))
+      .natures[0]!;
+    const home = await newGroup(owner, ref, { names: { fr: "Maison" } });
+    const other = await newGroup(owner, ref, { names: { fr: "Autre" } });
+    const inner = await newGroup(owner, ref, { names: { fr: "Dedans" }, parentId: other.id });
+    const cat = await json<{ id: string }>(
+      owner.request("POST", ref("/categories"), {
+        groupId: other.id,
+        code: "ZZ1",
+        natureId: nature.id,
+        names: { fr: "Cat" },
+      }),
+      201,
+    );
+    const patch = async (body: object, status = 200) => {
+      const res = await owner.request("PATCH", ref(`/groups/${home.id}`), {
+        version: home.version,
+        ...body,
+      });
+      expect(res.status, await res.clone().text()).toBe(status);
+    };
+
+    // A group goes inside a group, never inside a category: the target is a group id.
+    await patch({ groupMoves: [{ id: home.id, parentId: null }] }, 400);
+    await patch({ categoryMoves: [{ id: cat.id, groupId: cat.id }] }, 400);
+    await patch({
+      groupMoves: [{ id: inner.id, parentId: home.id }],
+      categoryMoves: [{ id: cat.id, groupId: home.id }],
+    });
+    const { groups, categories } = await json<{
+      groups: GroupOut[];
+      categories: { id: string; groupId: string }[];
+    }>(owner.request("GET", ref()));
+    expect(groups.find((g) => g.id === inner.id)?.parentId).toBe(home.id);
+    expect(categories.find((c) => c.id === cat.id)?.groupId).toBe(home.id);
+
+    // Taking in a group's own ancestor would make a cycle.
+    const reread = groups.find((g) => g.id === inner.id)!;
+    const res = await owner.request("PATCH", ref(`/groups/${inner.id}`), {
+      version: reread.version,
+      groupMoves: [{ id: home.id, parentId: inner.id }],
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("orders sibling groups in one call", async () => {
     const { owner, ref } = await bilingualBook();
     const a = await newGroup(owner, ref, { names: { fr: "A" } });

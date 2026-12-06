@@ -344,6 +344,8 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
       position: reference.groups.filter((g) => g.parentId === parentId).length,
       parentId: group ? group.parentId : parentId,
       color: group?.color ?? null,
+      categoryMoves: {},
+      groupMoves: {},
     },
     extra: (fields, set) => {
       const excluded = group ? new Set([group.id, ...descendantsOf(group.id)]) : new Set<string>();
@@ -364,6 +366,7 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
             value={(fields.color as string | null) ?? null}
             onChange={(color) => set({ color })}
           />
+          {group && members(group, fields, set)}
         </>
       );
     },
@@ -373,8 +376,145 @@ function CategoriesTab({ bookId, reference, canEdit, showArchived, openEditor }:
       ...(group ? {} : { position: fields.position }),
       parentId: (fields.parentId as string | null) ?? null,
       color: (fields.color as string | null) ?? null,
+      ...(group && {
+        categoryMoves: Object.entries(fields.categoryMoves as Record<string, string>).map(
+          ([id, groupId]) => ({ id, groupId }),
+        ),
+        groupMoves: Object.entries(fields.groupMoves as Record<string, string | null>).map(
+          ([id, parentId]) => ({ id, parentId }),
+        ),
+      }),
     }),
   });
+
+  /**
+   * The categories and groups inside a group, with the means to take more in or
+   * let some go. Changes are kept in the editor's fields and sent with Save:
+   * `categoryMoves` and `groupMoves` give the new place of each item moved.
+   */
+  const members = (
+    group: Reference["groups"][number],
+    fields: Record<string, unknown>,
+    set: (f: Record<string, unknown>) => void,
+  ) => {
+    const catMoves = fields.categoryMoves as Record<string, string>;
+    const groupMoves = fields.groupMoves as Record<string, string | null>;
+    const catHome = (c: Reference["categories"][number]) => catMoves[c.id] ?? c.groupId;
+    const groupHome = (g: Reference["groups"][number]) =>
+      g.id in groupMoves ? groupMoves[g.id] : g.parentId;
+    const inside = {
+      categories: reference.categories.filter((c) => catHome(c) === group.id),
+      groups: reference.groups.filter((g) => g.id !== group.id && groupHome(g) === group.id),
+    };
+    // A group cannot take in itself or the groups it is part of.
+    const above = new Set<string>([group.id]);
+    for (
+      let at = reference.groups.find((g) => g.id === group.id);
+      at?.parentId && !above.has(at.parentId);
+      at = reference.groups.find((g) => g.id === at!.parentId)
+    ) {
+      above.add(at.parentId);
+    }
+    const setCategory = (c: Reference["categories"][number], to: string) => {
+      const next = { ...catMoves };
+      if (to === c.groupId) delete next[c.id];
+      else next[c.id] = to;
+      set({ categoryMoves: next });
+    };
+    const setGroup = (g: Reference["groups"][number], to: string | null) => {
+      const next = { ...groupMoves };
+      if (to === g.parentId) delete next[g.id];
+      else next[g.id] = to;
+      set({ groupMoves: next });
+    };
+    const addable = [
+      {
+        group: t("reference.categories"),
+        items: reference.categories
+          .filter((c) => catHome(c) !== group.id && !c.archived)
+          .map((c) => ({
+            value: `c:${c.id}`,
+            label: `${c.code} ${nameOf(c.names)} (${groupPath(catHome(c))})`,
+          })),
+      },
+      {
+        group: t("reference.groupsLabel"),
+        items: reference.groups
+          .filter((g) => !above.has(g.id) && groupHome(g) !== group.id && !g.archived)
+          .map((g) => ({ value: `g:${g.id}`, label: groupPath(g.id) })),
+      },
+    ].filter((section) => section.items.length > 0);
+    const elsewhere = reference.groups
+      .filter((g) => g.id !== group.id && !g.archived)
+      .map((g) => ({ value: g.id, label: groupPath(g.id) }));
+    return (
+      <Stack gap="xs">
+        <Text size="sm" fw={500}>
+          {t("reference.members")}
+        </Text>
+        {inside.groups.length + inside.categories.length === 0 && (
+          <Text size="sm" c="dimmed">
+            {t("reference.noMembers")}
+          </Text>
+        )}
+        {inside.groups.map((g) => (
+          <Group key={g.id} gap="xs" wrap="nowrap">
+            <Badge variant="outline" color="gray">
+              {t("reference.group")}
+            </Badge>
+            <Text size="sm" style={{ flex: 1 }}>
+              {nameOf(g.names)}
+            </Text>
+            <Button size="compact-xs" variant="default" onClick={() => setGroup(g, null)}>
+              {t("reference.removeMember")}
+            </Button>
+          </Group>
+        ))}
+        {inside.categories.map((c) => (
+          <Group key={c.id} gap="xs" wrap="nowrap">
+            <Badge variant="light">{c.code}</Badge>
+            <Text size="sm" style={{ flex: 1 }}>
+              {nameOf(c.names)}
+            </Text>
+            {c.groupId === group.id ? (
+              <Select
+                size="xs"
+                w={170}
+                searchable
+                placeholder={t("reference.moveTo")}
+                aria-label={t("reference.moveTo")}
+                data={elsewhere}
+                value={null}
+                onChange={(value) => value && setCategory(c, value)}
+              />
+            ) : (
+              <Button size="compact-xs" variant="default" onClick={() => setCategory(c, c.groupId)}>
+                {t("reference.removeMember")}
+              </Button>
+            )}
+          </Group>
+        ))}
+        <Select
+          placeholder={t("reference.addMember")}
+          aria-label={t("reference.addMember")}
+          searchable
+          data={addable}
+          value={null}
+          onChange={(value) => {
+            if (!value) return;
+            const id = value.slice(2);
+            if (value.startsWith("c:")) {
+              const found = reference.categories.find((c) => c.id === id);
+              if (found) setCategory(found, group.id);
+            } else {
+              const found = reference.groups.find((g) => g.id === id);
+              if (found) setGroup(found, group.id);
+            }
+          }}
+        />
+      </Stack>
+    );
+  };
 
   const categoryEditor = (
     groupId: string,
