@@ -51,11 +51,11 @@ Les flèches **↶** et **↷**, en haut à droite, annulent et rétablissent vo
 
 ## Exporter et importer un livre
 
-**Exporter le livre**, dans le menu du livre (propriétaires seulement), télécharge tout le livre dans un fichier : données de référence, comptes, journal, emprunts, actifs et leurs valorisations, budgets, règles et relevés importés. Les membres n'en font pas partie.
+**Exporter le livre**, dans le menu du livre (tous les rôles, lecteurs compris), télécharge tout le livre dans un fichier : données de référence, comptes, journal, emprunts, actifs et leurs valorisations, budgets, règles et relevés importés. Les membres n'en font pas partie.
 
 **Importer un livre**, sur la liste des livres, crée un **nouveau** livre à partir d'un tel fichier, sur cette installation ou une autre ; vous en êtes le propriétaire. Rien n'est jamais fusionné ni remplacé : pour revenir à une copie, importez-la, comparez, puis supprimez l'ancien livre. Une installation plus ancienne que celle qui a écrit le fichier peut le refuser : mettez-la à jour d'abord.
 
-Le fichier contient en clair les numéros de compte et les libellés de la banque : rangez-le comme un relevé.
+Le fichier contient en clair les numéros de compte et les libellés de la banque : rangez-le comme un relevé. Celui d'un lecteur est complet lui aussi, relevés importés et règles compris. Un membre qui l'a exporté en garde la copie, et peut l'importer, même après avoir été retiré du livre.
 
 ## Le super utilisateur
 

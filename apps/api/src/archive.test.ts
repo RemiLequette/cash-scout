@@ -303,11 +303,17 @@ describe("book export and import", () => {
     expect(await refused.text()).toContain("virtual account in use");
   });
 
-  it("is for owners to export", async () => {
+  it("is for every member to export", async () => {
     const { owner, at } = await filledBook();
     const editor = await h.signedInUser();
     await owner.request("POST", at("/members"), { email: editor.email, role: "editor" });
-    expect((await editor.request("GET", at("/export"))).status).toBe(403);
+    expect((await editor.request("GET", at("/export"))).status).toBe(200);
+    const viewer = await h.signedInUser();
+    await owner.request("POST", at("/members"), { email: viewer.email, role: "viewer" });
+    const theirs = await json<BookArchive>(viewer.request("GET", at("/export")));
+    const { tables } = await json<BookArchive>(owner.request("GET", at("/export")));
+    // Row-level security hides nothing of the book from a viewer.
+    expect(theirs.tables).toEqual(tables);
     const stranger = await h.signedInUser();
     expect((await stranger.request("GET", at("/export"))).status).toBe(404);
   });

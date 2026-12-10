@@ -51,11 +51,11 @@ The **↶** and **↷** arrows, at the top right, undo and redo your last change
 
 ## Exporting and importing a book
 
-**Export the book**, in the book's menu (owners only), downloads the whole book as one file: reference data, accounts, journal, loans, holdings and their valuations, budgets, rules and imported statements. Members are not part of it.
+**Export the book**, in the book's menu (every role, viewers included), downloads the whole book as one file: reference data, accounts, journal, loans, holdings and their valuations, budgets, rules and imported statements. Members are not part of it.
 
 **Import a book**, on the list of books, creates a **new** book from such a file, on this installation or another one; you are its owner. Nothing is ever merged or replaced: to go back to a copy, import it, compare, then delete the old book. An installation older than the one that wrote the file may refuse it: update it first.
 
-The file holds account numbers and bank labels in clear text: keep it as you would a bank statement.
+The file holds account numbers and bank labels in clear text: keep it as you would a bank statement. A viewer's file is complete too, imported statements and rules included. A member who exported it keeps that copy, and can import it, even after being removed from the book.
 
 ## The super user
 
