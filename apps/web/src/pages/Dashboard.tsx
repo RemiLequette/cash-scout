@@ -106,10 +106,12 @@ function usePanel() {
 
 export function Dashboard({
   bookId,
+  bookName,
   bookCurrency,
   canEdit,
 }: {
   bookId: string;
+  bookName: string;
   bookCurrency: string;
   canEdit: boolean;
 }) {
@@ -225,7 +227,11 @@ export function Dashboard({
     setExportError(null);
     try {
       await downloadDashboard({
-        fileName: `${t("dashboard.export.fileName")}-${data.year}.xlsx`,
+        // Without the characters a file name cannot hold.
+        fileName: `${bookName} - ${t("dashboard.export.fileName")} ${data.year}.xlsx`.replace(
+          /[\\/:*?"<>|]/g,
+          "-",
+        ),
         year: data.year,
         currency: bookCurrency,
         digits,
