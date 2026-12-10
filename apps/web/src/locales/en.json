@@ -389,7 +389,19 @@
     "showDetail": "Show the entries",
     "hideDetail": "Hide the entries",
     "resize": "Resize the entries",
-    "budgetRow": "Budget"
+    "budgetRow": "Budget",
+    "export": {
+      "action": "Export to Excel",
+      "fileName": "dashboard",
+      "sheet": "Dashboard",
+      "data": "Data",
+      "year": "Year",
+      "month": "Month",
+      "nature": "Nature",
+      "group": "Group",
+      "source": "Source",
+      "entries": "Entries"
+    }
   },
   "evolution": {
     "natures": "Natures in the chart",

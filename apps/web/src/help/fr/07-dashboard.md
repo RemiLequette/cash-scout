@@ -16,6 +16,15 @@ Le **tableau de bord** lit une année d'un coup d'œil. Il ne modifie jamais les
 
 Sélectionnez une cellule : le panneau du bas liste les **écritures** correspondantes, en lecture seule. Redimensionnez-le ou masquez-le, et ouvrez le journal depuis là.
 
+## Exporter vers Excel
+
+Le bouton **Excel** enregistre l'année affichée dans un classeur de deux feuilles.
+
+- La première reprend le tableau, repliée comme à l'écran : les boutons du plan, à gauche, déplient les lignes. Les totaux, les groupes et les soldes calculés sont des formules : changez le montant d'une sous-catégorie ou d'une ligne Budget et ils suivent. Les transferts d'ensemble et le total des comptes aussi. Les soldes des comptes restent des valeurs.
+- La seconde, **Données**, liste un montant par sous-catégorie (ou ligne Budget) et par mois, avec sa nature, ses groupes et sa catégorie, pour un tableau croisé dynamique. Les transferts n'y sont pas.
+
+Les montants sont exacts : _Arrondir_ ne change que leur affichage.
+
 ## Évolution
 
 La page **Évolution** reprend les lignes du tableau de bord avec une colonne par année, de la première à la dernière année qui a des écritures ou un budget.

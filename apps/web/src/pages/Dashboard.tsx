@@ -1,6 +1,8 @@
 import {
   currencyDigits,
+  dashboardFacts,
   dashboardLines,
+  dashboardTerms,
   formatMoney,
   parseAmount,
   type DashboardRow,
@@ -19,11 +21,13 @@ import {
   Switch,
   Table,
   Text,
+  useMantineTheme,
 } from "@mantine/core";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useDashboard, type DashboardData } from "../dashboard";
+import { downloadDashboard } from "../dashboardExport";
 import {
   formatDate,
   monthsOfYear,
@@ -102,10 +106,12 @@ function usePanel() {
 
 export function Dashboard({
   bookId,
+  bookName,
   bookCurrency,
   canEdit,
 }: {
   bookId: string;
+  bookName: string;
   bookCurrency: string;
   canEdit: boolean;
 }) {
@@ -178,6 +184,113 @@ export function Dashboard({
       ]),
     );
 
+  const theme = useMantineTheme();
+  const monthNames = useMonthNames("short");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  /** The year shown as a workbook, folded like the grid. */
+  async function exportExcel() {
+    if (!data || !refData) return;
+    const names = new Map(
+      [
+        ...refData.natures,
+        ...refData.balances,
+        ...refData.groups,
+        ...refData.categories,
+        ...refData.subCategories,
+        ...refData.accounts,
+      ].map((item) => [item.id, nameOf(item.names)]),
+    );
+    const name = (id: string) => names.get(id) ?? "";
+    const groupColors = new Map(refData.groups.map((g) => [g.id, g.color]));
+    // The tints of `rowTint`, as plain colours over a white sheet.
+    const fillOf = (row: DashboardRow) => {
+      if (row.kind === "balance") return "CED4DA";
+      if (row.kind === "nature") return "E9ECEF";
+      if (row.kind !== "group") return null;
+      const color = groupColors.get(row.id);
+      const shade = color ? theme.colors[color]?.[6] : undefined;
+      if (!shade) return "F8F9FA";
+      return [1, 3, 5]
+        .map((at) => parseInt(shade.slice(at, at + 2), 16))
+        .map((channel) => Math.round(255 - (255 - channel) * 0.14))
+        .map((channel) => channel.toString(16).padStart(2, "0"))
+        .join("")
+        .toUpperCase();
+    };
+    const money = (amounts: string[]) => amounts.map((a) => parseAmount(a, bookCurrency).minor);
+    const shownKeys = new Set(visible.map(rowKey));
+    const digits = currencyDigits(bookCurrency);
+
+    setExporting(true);
+    setExportError(null);
+    try {
+      await downloadDashboard({
+        // Without the characters a file name cannot hold.
+        fileName: `${bookName} - ${t("dashboard.export.fileName")} ${data.year}.xlsx`.replace(
+          /[\\/:*?"<>|]/g,
+          "-",
+        ),
+        year: data.year,
+        currency: bookCurrency,
+        digits,
+        shownDigits: rounded ? 0 : digits,
+        currentMonth: data.currentMonth,
+        months: monthNames,
+        rows: rows.map((row) => ({
+          ...row,
+          name: row.kind === "budget" ? t("dashboard.budgetRow") : name(row.id),
+          fill: fillOf(row),
+          hidden: !shownKeys.has(row.key),
+        })),
+        terms: dashboardTerms(rows, {
+          natures: refData.natures,
+          balances: refData.balances.filter((b) => !b.archived),
+        }),
+        transfers: {
+          accounts: data.transfers.map((a) => ({
+            name: name(a.accountId),
+            months: money(a.months),
+          })),
+          open: isExpanded(TRANSFERS_KEY),
+        },
+        balances: data.balances.map((a) => ({ name: name(a.accountId), months: money(a.ends) })),
+        facts: dashboardFacts(rows).map((fact) => ({
+          month: fact.month,
+          amount: fact.amount,
+          nature: name(fact.natureId),
+          group: fact.groupIds.map(name).join(" › "),
+          category: name(fact.categoryId),
+          subCategory: fact.subCategoryId === null ? null : name(fact.subCategoryId),
+        })),
+        labels: {
+          sheet: t("dashboard.export.sheet"),
+          data: t("dashboard.export.data"),
+          total: t("dashboard.total"),
+          perMonth: t("dashboard.perMonth"),
+          transfers: t("dashboard.transfers"),
+          balances: t("dashboard.balances"),
+          balanceTotal: t("dashboard.balanceTotal"),
+          year: t("dashboard.export.year"),
+          month: t("dashboard.export.month"),
+          nature: t("dashboard.export.nature"),
+          group: t("dashboard.export.group"),
+          category: t("dashboard.row"),
+          subCategory: t("journal.subCategory"),
+          source: t("dashboard.export.source"),
+          entries: t("dashboard.export.entries"),
+          budget: t("dashboard.budgetRow"),
+          amount: t("journal.amount"),
+        },
+      });
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const error = reference.error ?? dashboard.error;
   if (error) {
     return <Alert color="red">{t("common.error", { message: error.message })}</Alert>;
@@ -232,8 +345,24 @@ export function Dashboard({
           <Button size="compact-sm" variant="default" onClick={() => setExpanded(new Set())}>
             {t("dashboard.collapseAll")}
           </Button>
+          <Button
+            size="compact-sm"
+            variant="default"
+            title={t("dashboard.export.action")}
+            loading={exporting}
+            disabled={loadingYear}
+            onClick={() => void exportExcel()}
+          >
+            Excel
+          </Button>
         </Group>
       </Group>
+
+      {exportError && (
+        <Alert color="red" withCloseButton onClose={() => setExportError(null)}>
+          {t("common.error", { message: exportError })}
+        </Alert>
+      )}
 
       <Paper
         withBorder

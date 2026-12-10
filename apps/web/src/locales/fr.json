@@ -389,7 +389,19 @@
     "showDetail": "Afficher les écritures",
     "hideDetail": "Masquer les écritures",
     "resize": "Redimensionner les écritures",
-    "budgetRow": "Budget"
+    "budgetRow": "Budget",
+    "export": {
+      "action": "Exporter vers Excel",
+      "fileName": "tableau-de-bord",
+      "sheet": "Tableau de bord",
+      "data": "Données",
+      "year": "Année",
+      "month": "Mois",
+      "nature": "Nature",
+      "group": "Groupe",
+      "source": "Origine",
+      "entries": "Écritures"
+    }
   },
   "evolution": {
     "natures": "Natures du graphique",

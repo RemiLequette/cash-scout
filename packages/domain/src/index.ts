@@ -8,6 +8,7 @@ export * from "./grid.js";
 export * from "./plan.js";
 export * from "./projection.js";
 export * from "./dashboard.js";
+export * from "./dashboard-export.js";
 export * from "./opening.js";
 export * from "./statement.js";
 export * from "./statement-format.js";

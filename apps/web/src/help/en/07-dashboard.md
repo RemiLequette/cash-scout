@@ -16,6 +16,15 @@ The **Dashboard** reads one year at a glance. It never changes data, and every m
 
 Select a cell: the panel at the bottom lists the **entries** behind it, read-only. Resize or hide it, and open the journal from there.
 
+## Export to Excel
+
+The **Excel** button saves the year shown as a workbook of two sheets.
+
+- The first one is the grid, folded as on screen: the outline buttons on the left open the rows. Totals, groups and computed balances are formulas: change the amount of a sub-category or of a Budget line and they follow. So do the transfers line and the total of the accounts. The account balances stay values.
+- The second one, **Data**, lists one amount per sub-category (or Budget line) and month, with its nature, groups and category, for a pivot table. Transfers are not in it.
+
+Amounts are exact: _Round_ only changes how they show.
+
 ## Evolution
 
 The **Evolution** page takes the rows of the dashboard with one column per year, from the first to the last year holding entries or a budget.

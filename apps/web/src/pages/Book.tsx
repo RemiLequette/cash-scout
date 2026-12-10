@@ -83,7 +83,14 @@ function BookView({
     case "journal":
       return <Journal bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
     case "dashboard":
-      return <Dashboard bookId={bookId} bookCurrency={book.data.currency} canEdit={canEdit} />;
+      return (
+        <Dashboard
+          bookId={bookId}
+          bookName={book.data.name}
+          bookCurrency={book.data.currency}
+          canEdit={canEdit}
+        />
+      );
     case "evolution":
       return <Evolution bookId={bookId} bookCurrency={book.data.currency} />;
     case "budget":
