@@ -142,7 +142,8 @@ export function booksRoutes(db: Db, events: BookEvents) {
         },
       )
 
-      // The whole book as one file. Owners only: it holds account numbers and labels.
+      // The whole book as one file, for any member. A viewer's holds the statements
+      // and rules too, which the interface does not show them.
       .get("/:bookId/export", async (c) => {
         const me = c.var.user.id;
         const bookId = bookIdOf(c.req.param("bookId"));
@@ -150,7 +151,7 @@ export function booksRoutes(db: Db, events: BookEvents) {
           db,
           me,
           async (tx) => {
-            await requireRole(tx, bookId, me, "owner");
+            await requireRole(tx, bookId, me, "viewer");
             return exportBook(tx, bookId);
           },
           "repeatable read",

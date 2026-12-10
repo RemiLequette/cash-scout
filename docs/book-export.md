@@ -36,7 +36,7 @@ Schedules are not built yet. When they are, they join the export.
 
 ## Rules
 
-- Only an owner of the book can export it.
+- Every member of the book can export it, viewers included, and gets the whole of it. A viewer's file holds the statements, rules and import formats, which the interface does not show them: the database lets every member read these, and the routes of the import stay for editors. A copy outlives the membership.
 - **Identifiers** are new on import, and every reference is remapped, so a book can be imported next to its original. A reference to a row the file does not hold is refused.
 - **Names:** the book name is proposed at import and can be changed.
 - **Format version:** a file newer than the application is refused. A column added later takes its default when the file does not have it; a change that cannot be read this way raises the version and converts older files.
