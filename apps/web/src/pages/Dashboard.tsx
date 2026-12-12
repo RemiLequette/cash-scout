@@ -1,4 +1,5 @@
 import {
+  budgetSeries,
   currencyDigits,
   dashboardFacts,
   dashboardLines,
@@ -18,6 +19,7 @@ import {
   Loader,
   Paper,
   Popover,
+  SegmentedControl,
   Switch,
   Table,
   Text,
@@ -26,6 +28,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { categoryMonths, useBudgetYear } from "../budget";
 import { useDashboard, type DashboardData } from "../dashboard";
 import { downloadDashboard } from "../dashboardExport";
 import {
@@ -39,6 +42,7 @@ import {
 } from "../journal";
 import { useMonthNames } from "../options";
 import { useNameOf, useReference, useReferenceChange } from "../reference";
+import { BudgetChart } from "./DashboardBudget";
 import { ColorPicker } from "./Reference";
 import classes from "./Dashboard.module.css";
 
@@ -72,6 +76,9 @@ const isSelected = (selection: Selection | null, key: string, month: number | nu
 interface PanelState {
   open: boolean;
   height: number;
+  /** What the panel shows of the selection: its entries, or its budget as a chart. */
+  tab: "entries" | "budget";
+  view: "monthly" | "cumulative";
 }
 
 const PANEL_KEY = "dashboardPanel";
@@ -91,9 +98,14 @@ function usePanel() {
   const [panel, setPanel] = useState<PanelState>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(PANEL_KEY) ?? "null") as Partial<PanelState>;
-      return { open: saved?.open !== false, height: clampHeight(Number(saved?.height) || 280) };
+      return {
+        open: saved?.open !== false,
+        height: clampHeight(Number(saved?.height) || 280),
+        tab: saved?.tab === "budget" ? "budget" : "entries",
+        view: saved?.view === "cumulative" ? "cumulative" : "monthly",
+      };
     } catch {
-      return { open: true, height: 280 };
+      return { open: true, height: 280, tab: "entries", view: "monthly" };
     }
   });
   useEffect(() => localStorage.setItem(PANEL_KEY, JSON.stringify(panel)), [panel]);
@@ -125,6 +137,8 @@ export function Dashboard({
   const [expanded, setExpanded] = useState<Set<string> | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [panel, setPanel] = usePanel();
+  /** The scrolling grid, which the budget chart stands under. */
+  const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
 
   const data = dashboard.data;
   const refData = reference.data;
@@ -365,6 +379,7 @@ export function Dashboard({
       )}
 
       <Paper
+        ref={setGridElement}
         withBorder
         style={{ flex: 1, minHeight: 0, overflow: "auto", opacity: loadingYear ? 0.5 : 1 }}
       >
@@ -390,7 +405,10 @@ export function Dashboard({
         bookId={bookId}
         bookCurrency={bookCurrency}
         year={data.year}
+        // The month under way: 13 once the year is over, since `currentMonth` is 12 for it too.
+        currentMonth={data.year < currentYear() ? 13 : data.currentMonth}
         rows={rows}
+        grid={gridElement}
         selection={selection}
         panel={panel}
         setPanel={setPanel}
@@ -864,7 +882,9 @@ function DetailPanel({
   bookId,
   bookCurrency,
   year,
+  currentMonth,
   rows,
+  grid,
   selection,
   panel,
   setPanel,
@@ -872,7 +892,9 @@ function DetailPanel({
   bookId: string;
   bookCurrency: string;
   year: number;
+  currentMonth: number;
   rows: DashboardRow[];
+  grid: HTMLElement | null;
   selection: Selection | null;
   panel: PanelState;
   setPanel: (update: (previous: PanelState) => PanelState) => void;
@@ -916,6 +938,19 @@ function DetailPanel({
           .filter((r) => r.kind === "sub" && within.some((ancestor) => isInside(r, ancestor)))
           .map((r) => r.id);
   const budgetOnly = row?.kind === "budget";
+  const showBudget = panel.tab === "budget";
+  const budgetYear = useBudgetYear(bookId, year, showBudget);
+  // Budgets are per category: a sub-category or a Budget line stands for its category.
+  const series =
+    showBudget && row && budgetYear.data
+      ? budgetSeries(
+          rows,
+          row,
+          categoryMonths(budgetYear.data),
+          reference.natures,
+          reference.balances,
+        )
+      : null;
   // The categories whose budget lines the selection adds up: the lines are not entries.
   const lineCategories = new Set(
     !row
@@ -937,7 +972,7 @@ function DetailPanel({
 
   const month = selection?.month ?? null;
   const filters: JournalFilters | null =
-    selection === null || budgetOnly
+    selection === null || budgetOnly || showBudget
       ? null
       : {
           ...(selection.kind !== "row" ? { accountId: selection.accountId } : {}),
@@ -956,7 +991,12 @@ function DetailPanel({
   const monthEnds = useMonthEnds(bookId, [year]);
 
   const title = (() => {
-    if (!selection) return t("dashboard.detail");
+    if (!selection) return t(showBudget ? "dashboard.budgetTab" : "dashboard.detail");
+    if (showBudget && series?.categoryId && row && (row.kind === "sub" || row.kind === "budget")) {
+      return t("dashboard.budgetOfCategory", {
+        name: nameOf(categories.get(series.categoryId)?.names ?? {}),
+      });
+    }
     const what =
       selection.kind === "account"
         ? nameOf(accounts.get(selection.accountId)?.names ?? {})
@@ -1023,7 +1063,7 @@ function DetailPanel({
           <Text fw={600} size="sm" truncate>
             {title}
           </Text>
-          {selection && (!filters || journal.data) && (
+          {selection && !showBudget && (!filters || journal.data) && (
             <Badge variant="light" color="gray">
               {(journal.data?.total ?? 0) > entries.length && filters
                 ? t("dashboard.showing", { shown: entries.length, total: journal.data!.total })
@@ -1032,6 +1072,28 @@ function DetailPanel({
           )}
         </Group>
         <Group gap="xs" wrap="nowrap">
+          <SegmentedControl
+            size="xs"
+            value={panel.tab}
+            onChange={(tab) =>
+              setPanel((p) => ({ ...p, tab: tab as PanelState["tab"], open: true }))
+            }
+            data={[
+              { value: "entries", label: t("dashboard.detail") },
+              { value: "budget", label: t("dashboard.budgetTab") },
+            ]}
+          />
+          {showBudget && (
+            <SegmentedControl
+              size="xs"
+              value={panel.view}
+              onChange={(view) => setPanel((p) => ({ ...p, view: view as PanelState["view"] }))}
+              data={[
+                { value: "monthly", label: t("dashboard.budgetMonthly") },
+                { value: "cumulative", label: t("dashboard.budgetCumulative") },
+              ]}
+            />
+          )}
           <Button
             size="compact-sm"
             variant="subtle"
@@ -1050,7 +1112,31 @@ function DetailPanel({
       </Group>
       {panel.open && (
         <div style={{ height: panel.height, overflow: "auto" }}>
-          {!selection ? (
+          {showBudget ? (
+            !selection || selection.kind !== "row" ? (
+              <Text c="dimmed" size="sm" p="sm">
+                {t("dashboard.budgetHint")}
+              </Text>
+            ) : !series ? (
+              <Text c="dimmed" size="sm" p="sm">
+                {budgetYear.isPending ? <Loader size="xs" /> : t("dashboard.budgetNone")}
+              </Text>
+            ) : series.budget.every((m) => m === 0n) && series.reconciled.every((m) => m === 0n) ? (
+              <Text c="dimmed" size="sm" p="sm">
+                {t("dashboard.budgetEmpty")}
+              </Text>
+            ) : (
+              <BudgetChart
+                grid={grid}
+                series={series}
+                current={currentMonth}
+                month={selection.month}
+                view={panel.view}
+                currency={bookCurrency}
+                height={panel.height}
+              />
+            )
+          ) : !selection ? (
             <Text c="dimmed" size="sm" p="sm">
               {t("dashboard.selectHint")}
             </Text>

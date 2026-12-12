@@ -16,6 +16,16 @@ The **Dashboard** reads one year at a glance. It never changes data, and every m
 
 Select a cell: the panel at the bottom lists the **entries** behind it, read-only. Resize or hide it, and open the journal from there.
 
+## Budget tab
+
+The bottom panel has two tabs: **Entries** and **Budget**. The second is a chart without figures: hover a month to read the amounts. It stands under the month columns of the table and scrolls with it. The month of the selected cell is highlighted.
+
+- **Line shown**: the selected line. A category gives its budget; a group, a nature or a balance adds up its categories. A sub-category or a Budget line shows its **category**, since budgets are per category. Transfers and account balances have no budget.
+- **Monthly**: two bars per month, the **budget** (the grid plus the planned amounts of the entries) and the **actual**, **reconciled** entries only, like _Reconciled_ on the [Budget](06-budget.md) page.
+- **Cumulative**: two running totals. The budget runs from January to December. The actual stops at the last month past and is carried on, dashed, with the budget of the months left; the month under way counts for the larger of the two, so that an overspend already seen is not wiped out.
+
+Amounts read as in the table. The tab and the view chosen are kept.
+
 ## Export to Excel
 
 The **Excel** button saves the year shown as a workbook of two sheets.
