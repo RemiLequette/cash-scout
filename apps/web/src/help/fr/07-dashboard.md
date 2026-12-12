@@ -16,6 +16,16 @@ Le **tableau de bord** lit une année d'un coup d'œil. Il ne modifie jamais les
 
 Sélectionnez une cellule : le panneau du bas liste les **écritures** correspondantes, en lecture seule. Redimensionnez-le ou masquez-le, et ouvrez le journal depuis là.
 
+## Onglet Budget
+
+Le panneau du bas a deux onglets : **Écritures** et **Budget**. Le second est un graphique, sans chiffres : survolez un mois pour lire les montants. Il est aligné sous les colonnes de mois du tableau et défile avec lui. Le mois de la case sélectionnée est surligné.
+
+- **Ligne montrée** : la ligne sélectionnée. Une catégorie donne son budget ; un groupe, une nature ou un solde additionne leurs catégories. Une sous-catégorie ou une ligne Budget montre sa **catégorie**, puisque le budget se fait par catégorie. Les transferts et les soldes des comptes n'ont pas de budget.
+- **Par mois** : deux barres par mois, le **budget** (la grille plus les montants prévus des écritures) et le **réel**, les écritures **rapprochées** seulement, comme _Réalisé_ de la page [Budget](06-budget.md).
+- **Cumulé** : deux courbes de total cumulé. Le budget va de janvier à décembre. Le réel s'arrête au dernier mois passé et se prolonge en pointillé avec le budget des mois restants ; le mois en cours compte pour le plus grand des deux, pour qu'un dépassement déjà constaté ne soit pas effacé.
+
+Les montants se lisent comme dans le tableau. Le choix de l'onglet et de la vue est conservé.
+
 ## Exporter vers Excel
 
 Le bouton **Excel** enregistre l'année affichée dans un classeur de deux feuilles.

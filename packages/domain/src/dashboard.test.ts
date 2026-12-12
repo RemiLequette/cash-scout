@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   currentMonthOf,
   dashboardLines,
+  budgetSeries,
+  cumulative,
   dashboardRows,
+  projectedMonths,
   orderedLines,
   type DashboardLines,
   monthEndBalances,
@@ -420,5 +423,95 @@ describe("yearlyLines", () => {
 
   it("leaves out what only belongs to other years", () => {
     expect(yearlyLines(structure, lines, cells, budgets, [2025])).toEqual([]);
+  });
+});
+
+describe("budgetSeries", () => {
+  const structure: DashboardStructure = {
+    groups: [{ id: "g-daily" }],
+    categories: [
+      { id: "c-food", groupId: "g-daily", natureId: "n-spend" },
+      { id: "c-fuel", groupId: "g-daily", natureId: "n-spend" },
+      { id: "c-pay", groupId: null, natureId: "n-income" },
+    ],
+    subCategories: [
+      { id: "s-bread", categoryId: "c-food" },
+      { id: "s-petrol", categoryId: "c-fuel" },
+      { id: "s-salary", categoryId: "c-pay" },
+    ],
+  };
+  const lines: DashboardLines = {
+    natures: [
+      { id: "n-income", transfer: false, sign: 1, position: 0 },
+      { id: "n-spend", transfer: false, sign: -1, position: 1 },
+    ],
+    balances: [{ id: "b-all", natureIds: ["n-income", "n-spend"], position: 2 }],
+  };
+  const cell = (subCategoryId: string, total: bigint) => ({ subCategoryId, month: 1, total });
+  const rows = dashboardLines(
+    structure,
+    lines,
+    [cell("s-bread", -100n), cell("s-petrol", -50n), cell("s-salary", 900n)],
+    [],
+  );
+  const row = (kind: string, id: string) => rows.find((r) => r.kind === kind && r.id === id)!;
+  const month = (m: number, amount: bigint) => {
+    const months = Array<bigint>(12).fill(0n);
+    months[m - 1] = amount;
+    return months;
+  };
+  const categories = [
+    { categoryId: "c-food", budget: month(1, 120n), reconciled: month(1, 100n) },
+    { categoryId: "c-fuel", budget: month(1, 60n), reconciled: month(1, 50n) },
+    { categoryId: "c-pay", budget: month(1, 1_000n), reconciled: month(1, 900n) },
+  ];
+  const natures = lines.natures;
+  const series = (kind: string, id: string) =>
+    budgetSeries(rows, row(kind, id), categories, natures, lines.balances);
+
+  it("is the category's own figures for a category", () => {
+    expect(series("category", "c-food")).toMatchObject({
+      categoryId: "c-food",
+      budget: month(1, 120n),
+      reconciled: month(1, 100n),
+    });
+  });
+
+  it("stands for the category when a sub-category is selected", () => {
+    expect(series("sub", "s-bread")?.categoryId).toBe("c-food");
+    expect(series("sub", "s-bread")?.budget).toEqual(month(1, 120n));
+  });
+
+  it("adds up the categories of a group and of a nature", () => {
+    expect(series("group", "g-daily")?.budget).toEqual(month(1, 180n));
+    expect(series("nature", "n-spend")?.reconciled).toEqual(month(1, 150n));
+    expect(series("nature", "n-spend")?.categoryId).toBeNull();
+  });
+
+  it("adds up a balance as entered, undoing the signs of its natures", () => {
+    // 1000 income less 120 + 60 of spending.
+    expect(series("balance", "b-all")?.budget).toEqual(month(1, 820n));
+    expect(series("balance", "b-all")?.reconciled).toEqual(month(1, 750n));
+  });
+});
+
+describe("cumulative and projectedMonths", () => {
+  const series = {
+    categoryId: null,
+    budget: Array<bigint>(12).fill(100n),
+    reconciled: [90n, 110n, 150n, ...Array<bigint>(9).fill(0n)],
+  };
+
+  it("runs a total", () => {
+    expect(cumulative([1n, 2n, 3n])).toEqual([1n, 3n, 6n]);
+  });
+
+  it("keeps the reconciled months past, then the budget unless it is already exceeded", () => {
+    // March is under way: 150 is already past its budget of 100.
+    expect(projectedMonths(series, 3).slice(0, 5)).toEqual([90n, 110n, 150n, 100n, 100n]);
+    // A year not begun is its budget.
+    expect(projectedMonths(series, 0)[0]).toBe(100n);
+    // A past year is what was reconciled.
+    expect(projectedMonths(series, 13)).toEqual(series.reconciled);
   });
 });

@@ -404,3 +404,116 @@ export function yearlyLines(
     years.length,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Budget against what happened, for the line selected in the grid
+// ---------------------------------------------------------------------------
+
+/**
+ * What a category's budget and its reconciled entries hold per month, both
+ * read with the sign of the category's nature, as in the dashboard rows.
+ * `budget` is the grid plus the planned amounts of the month's entries.
+ */
+export interface CategoryMonths {
+  categoryId: string;
+  budget: readonly bigint[];
+  reconciled: readonly bigint[];
+}
+
+/** The budget and the reconciled amount of a line, month by month, in minor units. */
+export interface BudgetSeries {
+  /** The category the figures are those of, when the line is a sub-category or Budget line. */
+  categoryId: string | null;
+  budget: bigint[];
+  reconciled: bigint[];
+}
+
+/**
+ * The budget of the line selected in the grid, with what the reconciled
+ * entries hold, month by month. A category, a group or a nature adds up the
+ * categories in it; a sub-category or a Budget line stands for its category,
+ * since budgets are per category; a balance adds up its natures as entered,
+ * like its own row. Nothing for a line that has no categories.
+ */
+export function budgetSeries(
+  rows: readonly DashboardRow[],
+  selected: DashboardRow,
+  categories: readonly CategoryMonths[],
+  natures: readonly { id: string; sign: NatureSign }[],
+  balances: readonly { id: string; natureIds: readonly string[] }[] = [],
+): BudgetSeries | null {
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const isInside = (row: DashboardRow, ancestor: DashboardRow) => {
+    for (let at: DashboardRow | undefined = row; at && at.parentKey !== null;) {
+      if (at.parentKey === ancestor.key) return true;
+      at = byKey.get(at.parentKey);
+    }
+    return false;
+  };
+  const natureOf = (row: DashboardRow) => {
+    let at: DashboardRow | undefined = row;
+    while (at && at.parentKey !== null) at = byKey.get(at.parentKey);
+    return at?.kind === "nature" ? at.id : null;
+  };
+
+  let scope: DashboardRow[];
+  let single: string | null = null;
+  if (selected.kind === "category") {
+    scope = [selected];
+    single = selected.id;
+  } else if (selected.kind === "sub" || selected.kind === "budget") {
+    const category = selected.parentKey === null ? undefined : byKey.get(selected.parentKey);
+    if (!category || category.kind !== "category") return null;
+    scope = [category];
+    single = category.id;
+  } else if (selected.kind === "balance") {
+    const inBalance = new Set(balances.find((b) => b.id === selected.id)?.natureIds ?? []);
+    const within = rows.filter((r) => r.kind === "nature" && inBalance.has(r.id));
+    scope = rows.filter(
+      (r) => r.kind === "category" && within.some((nature) => isInside(r, nature)),
+    );
+  } else {
+    scope = rows.filter((r) => r.kind === "category" && isInside(r, selected));
+  }
+
+  const signs = new Map(natures.map((n) => [n.id, BigInt(n.sign)]));
+  const held = new Map(categories.map((c) => [c.categoryId, c]));
+  const series: BudgetSeries = {
+    categoryId: single,
+    budget: zeros(MONTHS),
+    reconciled: zeros(MONTHS),
+  };
+  for (const category of scope) {
+    const months = held.get(category.id);
+    if (!months) continue;
+    // A balance is the sum of the amounts as entered: the nature's sign is undone.
+    const factor = selected.kind === "balance" ? (signs.get(natureOf(category) ?? "") ?? 1n) : 1n;
+    for (let m = 0; m < MONTHS; m++) {
+      series.budget[m] = series.budget[m]! + (months.budget[m] ?? 0n) * factor;
+      series.reconciled[m] = series.reconciled[m]! + (months.reconciled[m] ?? 0n) * factor;
+    }
+  }
+  return scope.length === 0 ? null : series;
+}
+
+/** A running total of `months`. */
+export function cumulative(months: readonly bigint[]): bigint[] {
+  let sum = 0n;
+  return months.map((amount) => (sum += amount));
+}
+
+/**
+ * What the year is expected to total, month by month, from what is
+ * reconciled so far: the reconciled amount for the months past, and for the
+ * month under way and the ones ahead the budget, unless more is already
+ * reconciled. `current` is the month under way: 0 for a year not begun, 13
+ * for a year over (`currentMonthOf` gives 12 for it, which is a month under way).
+ */
+export function projectedMonths(series: BudgetSeries, current: number): bigint[] {
+  const abs = (n: bigint) => (n < 0n ? -n : n);
+  return series.budget.map((budget, m) => {
+    const reconciled = series.reconciled[m]!;
+    if (m + 1 < current) return reconciled;
+    return abs(reconciled) > abs(budget) ? reconciled : budget;
+  });
+}
