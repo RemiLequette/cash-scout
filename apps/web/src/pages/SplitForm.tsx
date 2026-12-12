@@ -36,6 +36,7 @@ import {
   type Split,
 } from "../journal";
 import { useNameOf, useSubCategoryOptions, type Reference } from "../reference";
+import { DateField } from "./DateField";
 import type { Draft } from "./Journal";
 
 interface PartDraft {
@@ -242,12 +243,11 @@ function Fields({
           <Alert color="red">{t("common.error", { message: change.error.message })}</Alert>
         )}
         <Group grow align="flex-start">
-          <TextInput
-            type="date"
+          <DateField
             label={t("journal.date")}
             required
             value={draft.date}
-            onChange={(e) => set({ date: e.currentTarget.value })}
+            onChange={(date) => set({ date })}
           />
           <Select
             label={t("journal.account")}

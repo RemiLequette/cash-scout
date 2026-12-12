@@ -68,6 +68,7 @@ import { currencyOptions } from "../options";
 import { useNameOf, usePlainSubCategoryOptions, useReference, type Reference } from "../reference";
 import { AccountChart } from "./AccountChart";
 import { BulkBar } from "./BulkBar";
+import { DateField } from "./DateField";
 import { CompensationForm, type CompensationDraft } from "./CompensationForm";
 import { SplitForm, splitFromEntry, type SplitDraft } from "./SplitForm";
 import { TransferForm } from "./TransferForm";
@@ -278,13 +279,12 @@ export function EntryForm({
       <Stack>
         <ErrorAlert error={change.error} />
         <Group grow align="flex-start">
-          <TextInput
-            type="date"
+          <DateField
             label={t("journal.date")}
             required
             value={draft.date}
             error={error("date")}
-            onChange={(e) => set({ date: e.currentTarget.value })}
+            onChange={(date) => set({ date })}
             data-autofocus
           />
           <Select
