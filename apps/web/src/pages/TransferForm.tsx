@@ -18,6 +18,7 @@ import {
   type Transfer,
 } from "../journal";
 import { useNameOf, type Reference } from "../reference";
+import { DateField } from "./DateField";
 
 /** What the form edits: an existing transfer (id) or a new one. */
 export interface TransferDraft {
@@ -263,14 +264,13 @@ function TransferFields({
           />
         </Group>
         <Group grow align="flex-start">
-          <TextInput
-            type="date"
+          <DateField
             label={t("transfer.date")}
             description={t("transfer.dateHint")}
             required
             value={draft.date}
             error={error("date")}
-            onChange={(e) => set({ date: e.currentTarget.value })}
+            onChange={(date) => set({ date })}
           />
           <TextInput
             type="number"
