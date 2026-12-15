@@ -29,7 +29,26 @@ Requirements on the server: Docker with Compose 2.24 or later (`docker compose v
    ```
    15 3 * * * /home/<user>/cash-scout/scripts/backup.sh >> /home/<user>/cash-scout/backups/cron.log 2>&1
    ```
-   Dumps go to `backups/` and are kept 14 days. They stay on the server: copy them elsewhere regularly (for example `scp` or `rsync` from the workstation) until an off-site copy is automated.
+   Dumps go to `backups/` and are kept 14 days. They stay on the server: set up the [off-site copy](#off-site-backup) too, which replaces this line of the crontab.
+
+## Off-site backup
+
+The nightly dumps and `.env` are sent, encrypted on the server, to a [restic](https://restic.net) repository elsewhere. It protects against the loss of the server or of its disk; restic runs from its Docker image, so nothing else is installed. The `.env` is included because the application cannot be rebuilt without `BETTER_AUTH_SECRET`.
+
+1. **Storage**: an OVH Object Storage container (S3 API) in a region other than the server's, and an S3 user with read and write access to it. Any other restic backend works with another `RESTIC_REPOSITORY`.
+2. **Settings**: uncomment the off-site block of `.env` and fill it. `RESTIC_PASSWORD` is long and random, and **also kept in your password manager**: it is the only way to read the copy once the server is lost.
+3. **Monitor** (recommended): create a check on [healthchecks.io](https://healthchecks.io) with a daily period and put its ping address in `HEALTHCHECK_URL`. The script pings at start, at success and at failure, so a night that did not run or failed sends an alert.
+4. **First run**, by hand: `scripts/backup.sh && scripts/offsite.sh`. It creates the repository.
+5. **Crontab**: replace the dump line by
+   ```
+   15 3 * * * cd /home/<user>/cash-scout && scripts/backup.sh && scripts/offsite.sh >> backups/cron.log 2>&1
+   ```
+
+The copy keeps 7 daily, 4 weekly and 12 monthly snapshots, and each run verifies a sample of the stored data.
+
+**Test the restore every month**: `scripts/restore-check.sh` takes the latest snapshot, restores its newest dump into a temporary PostgreSQL container and checks that it holds books and entries. It touches nothing in production.
+
+**After losing the server**: install Docker and Git on a new one, clone, restore `.env` from the password manager notes or from the repository (`docker run --rm -e RESTIC_PASSWORD -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e RESTIC_REPOSITORY -v "$PWD:/restore" restic/restic:0.18.0 restore latest --target /restore`), run `scripts/deploy.sh`, then `scripts/restore.sh backups/<dump>`. The S3 keys and the restic password must be in your password manager: they are what you need to reach the repository.
 
 ## Releasing
 
