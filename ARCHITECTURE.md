@@ -144,7 +144,8 @@ The database holds years of financial history that cannot be rebuilt, on a priva
 - **Encryption**: the restic password is kept outside the server, in the administrator's password manager. Without it the off-site copy is unreadable, by anyone.
 - **Restore is tested**: `scripts/restore-check` restores the latest dump into a temporary PostgreSQL container and checks it (migrations level, row counts per book, journal balances). The `backup` service runs it weekly and reports the result in the super user's admin page; CI runs it against a test dump.
 - **Mistakes by users** (a wrong deletion, a bad import) are handled in the application first: the audit log shows what changed, and an import can be undone as one batch. A full restore is the last resort, because all books share one database and it would roll them all back; the book export covers the case of one book.
-- **Monitoring**: the admin page shows the date and size of the last dump and of the last off-site copy, and warns when either is older than two days.
+- **As built**: the layers run as host scripts and a crontab rather than a `backup` service: `scripts/backup.sh` (dump), `scripts/offsite.sh` (restic copy of the dumps and `.env`) and `scripts/restore-check.sh` (restore test, run by hand). Failures are signalled by a healthchecks.io ping instead of the admin page ([deployment](docs/deployment.md#off-site-backup)).
+- **Monitoring** (planned): the admin page shows the date and size of the last dump and of the last off-site copy, and warns when either is older than two days.
 
 ## Quality
 
