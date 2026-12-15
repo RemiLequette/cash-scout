@@ -29,6 +29,9 @@ echo "Checking $(basename "$dump")"
 
 docker run -d --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_DB=check postgres:18-alpine >/dev/null
 until docker exec "$name" pg_isready -U postgres -d check >/dev/null 2>&1; do sleep 1; done
+# Roles belong to the server, not to the dump: create the one the dump grants rights to
+# (migration 0002), as the application's first start does.
+docker exec "$name" psql -U postgres -d check -c "CREATE ROLE cashscout_app NOLOGIN NOSUPERUSER NOBYPASSRLS" >/dev/null
 docker exec -i "$name" pg_restore -U postgres -d check --no-owner < "$dump"
 
 q() { docker exec "$name" psql -U postgres -d check -tAc "$1"; }
