@@ -48,7 +48,7 @@ The copy keeps 7 daily, 4 weekly and 12 monthly snapshots, and each run verifies
 
 **Test the restore every month**: `scripts/restore-check.sh` takes the latest snapshot, restores its newest dump into a temporary PostgreSQL container and checks that it holds books and entries. It touches nothing in production.
 
-**After losing the server**: install Docker and Git on a new one, clone, restore `.env` from the password manager notes or from the repository (`docker run --rm -e RESTIC_PASSWORD -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e RESTIC_REPOSITORY -v "$PWD:/restore" restic/restic:0.18.0 restore latest --target /restore`), run `scripts/deploy.sh`, then `scripts/restore.sh backups/<dump>`. The S3 keys and the restic password must be in your password manager: they are what you need to reach the repository.
+**After losing the server**: install Docker and Git on a new one, clone, restore `.env` from the password manager notes or from the repository (`docker run --rm -e RESTIC_PASSWORD -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e RESTIC_REPOSITORY -v "$PWD:/restore" restic/restic:0.18.0 restore latest --target /restore`), run `scripts/deploy.sh`, then `scripts/restore.sh backups/<dump>`. The application must have started once before the restore: its migrations create the `cashscout_app` role, which the dump grants rights to but does not create. The database owner (`POSTGRES_USER`) exists from the first start of the `db` service. `scripts/restore-check.sh` creates both roles itself in its throwaway container. The S3 keys and the restic password must be in your password manager: they are what you need to reach the repository.
 
 ## Releasing
 
@@ -66,7 +66,7 @@ It checks that CI passed on the commit, creates the tag and pushes it. Raise the
 cd cash-scout && scripts/deploy.sh
 ```
 
-It fetches the tags, dumps the database as `backups/<date>-pre-deploy.dump`, checks out the latest release, rebuilds and restarts. Migrations run when the app starts. The clone is left on the tag, not on `main`.
+It fetches the tags, dumps the database as `backups/<date>-pre-deploy.dump`, checks out the latest release, rebuilds and restarts. Migrations run when the app starts. The clone is left on the tag, not on `main`. To pull the latest scripts without releasing, run `git checkout main && git pull` first: on a tag, `git pull` fails with "You are not currently on a branch". The next `scripts/deploy.sh` puts the clone back on the latest tag.
 
 `scripts/deploy.sh v0.2.0` installs a given release. Going back to an earlier one does not undo the migrations made since: [restore](#restoring) the dump taken before them too.
 
