@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 : "${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY in .env}"
 : "${RESTIC_PASSWORD:?set RESTIC_PASSWORD in .env}"
+: "${POSTGRES_USER:?set POSTGRES_USER in .env}"
 
 here="$(pwd)"
 work="$(mktemp -d "$here/restore-check.XXXXXX")"
@@ -27,14 +28,14 @@ MSYS_NO_PATHCONV=1 docker run "${args[@]}" -e "RESTIC_REPOSITORY=$repo" restic/r
 dump="$(ls -1t "$work"/backups/*.dump | head -n 1)"
 echo "Checking $(basename "$dump")"
 
-docker run -d --name "$name" -e POSTGRES_PASSWORD=check -e POSTGRES_DB=check postgres:18-alpine >/dev/null
-until docker exec "$name" pg_isready -U postgres -d check >/dev/null 2>&1; do sleep 1; done
+docker run -d --name "$name" -e POSTGRES_USER="$POSTGRES_USER" -e POSTGRES_PASSWORD=check -e POSTGRES_DB=check postgres:18-alpine >/dev/null
+until docker exec "$name" pg_isready -U "$POSTGRES_USER" -d check >/dev/null 2>&1; do sleep 1; done
 # Roles belong to the server, not to the dump: create the one the dump grants rights to
 # (migration 0002), as the application's first start does.
-docker exec "$name" psql -U postgres -d check -c "CREATE ROLE cashscout_app NOLOGIN NOSUPERUSER NOBYPASSRLS" >/dev/null
-docker exec -i "$name" pg_restore -U postgres -d check --no-owner < "$dump"
+docker exec "$name" psql -U "$POSTGRES_USER" -d check -c "CREATE ROLE cashscout_app NOLOGIN NOSUPERUSER NOBYPASSRLS" >/dev/null
+docker exec -i "$name" pg_restore -U "$POSTGRES_USER" -d check --no-owner < "$dump"
 
-q() { docker exec "$name" psql -U postgres -d check -tAc "$1"; }
+q() { docker exec "$name" psql -U "$POSTGRES_USER" -d check -tAc "$1"; }
 tables="$(q "select count(*) from information_schema.tables where table_schema = 'public'")"
 books="$(q "select count(*) from book")"
 entries="$(q "select count(*) from journal_entry")"
