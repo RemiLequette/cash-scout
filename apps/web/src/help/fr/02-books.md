@@ -22,11 +22,22 @@ Ouvrez **Paramètres et membres** dans le menu du livre. Un propriétaire peut :
 
 - **renommer** le livre ;
 - choisir les **langues** du livre. Les catégories et comptes ont un nom dans chacune ; chaque membre les lit dans sa langue, ou dans la langue par défaut du livre quand une traduction manque ;
+- choisir le **premier mois de l'année** (voir plus bas) ;
 - en faire un **livre de démo** (voir plus bas) ;
 - **ajouter ou retirer des membres**. Les utilisateurs sont créés par le super utilisateur, sur la page **Utilisateurs** ;
 - supprimer le livre.
 
 Un membre peut quitter un livre.
+
+## Le premier mois de l'année
+
+Par défaut l'année va de janvier à décembre. Si vos comptes suivent un autre rythme (une année scolaire, un exercice qui commence en juillet), choisissez son **premier mois** : une année compte toujours **12 mois**, à partir de celui-là.
+
+- Une année porte le nom de l'année où elle **commence** : avec juillet, « 2026 » va de juillet 2026 à juin 2027, et s'affiche « 2026-2027 ».
+- Les budgets, le tableau de bord, l'évolution et la planification des transferts suivent ce découpage, et les colonnes de mois commencent au premier mois.
+- Les rendements, le patrimoine net et les emprunts restent en années civiles.
+- Le mois ne peut plus changer dès qu'un **budget** existe, parce qu'une grille de 12 montants serait relue sur d'autres mois. Choisissez-le avant de budgéter.
+- Il fait partie du fichier exporté.
 
 ## Livre de démo
 

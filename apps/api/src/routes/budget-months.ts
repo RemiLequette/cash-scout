@@ -5,11 +5,13 @@ import {
   remainingBudget,
   toDecimalString,
   unconvert,
+  yearMonthEnd,
 } from "@cash-scout/domain";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { BUDGET_MONTH, inBudgetYear } from "../db/budget-date.js";
 import type { Tx } from "../db/client.js";
 import {
+  book,
   bookAccount,
   budgetSettlement,
   category,
@@ -43,6 +45,15 @@ export interface CategoryJournal {
 }
 
 const zeros = () => Array<bigint>(MONTHS).fill(0n);
+
+/** The first month of the book's year, 1 for January. */
+export async function yearStartOf(tx: Tx, bookId: string): Promise<number> {
+  const [row] = await tx
+    .select({ start: book.yearStartMonth })
+    .from(book)
+    .where(eq(book.id, bookId));
+  return row?.start ?? 1;
+}
 
 /**
  * The budgets of a year and what the journal holds for every category with
@@ -130,7 +141,7 @@ export interface MonthEnd {
   accountId: string;
   year: number;
   month: number;
-  /** The month's last day, "2026-11-30". */
+  /** The month's last day, "2026-11-30"; `month` is its place in the year, from the book's first month. */
   date: string;
   /** Currency of the account. */
   currency: string;
@@ -147,9 +158,6 @@ export interface MonthEnd {
   reconciled: boolean;
 }
 
-const lastDay = (year: number, month: number) =>
-  new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-
 /**
  * The budget lines of a year: one for every month whose grid amount is not
  * zero, even used up or reconciled. A budget without an account has none.
@@ -160,7 +168,7 @@ export async function monthEnds(
   bookCurrency: string,
   year: number,
 ): Promise<MonthEnd[]> {
-  const [{ rows, journal }, settled, accounts] = await Promise.all([
+  const [{ rows, journal }, settled, accounts, start] = await Promise.all([
     loadYear(tx, bookId, bookCurrency, year),
     tx
       .select({ categoryId: budgetSettlement.categoryId, month: budgetSettlement.month })
@@ -170,6 +178,7 @@ export async function monthEnds(
       .select({ id: bookAccount.id, currency: bookAccount.currency })
       .from(bookAccount)
       .where(eq(bookAccount.bookId, bookId)),
+    yearStartOf(tx, bookId),
   ]);
   const currencyOf = new Map(accounts.map((a) => [a.id, a.currency]));
   const isSettled = new Set(settled.map((s) => `${s.categoryId}:${s.month}`));
@@ -194,7 +203,7 @@ export async function monthEnds(
         accountId: row.accountId!,
         year,
         month,
-        date: lastDay(year, month),
+        date: yearMonthEnd(year, month, start),
         currency,
         amount: toDecimalString(own(inBook)),
         bookAmount: toDecimalString(inBook),

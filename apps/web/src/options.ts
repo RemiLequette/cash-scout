@@ -16,12 +16,15 @@ export function currencyOptions(displayLocale: string) {
   }));
 }
 
-/** The 12 month names in the interface language. */
-export function useMonthNames(style: "short" | "long") {
+/**
+ * The 12 month names in the interface language, from January or, for the places
+ * that read the months of a year of the book, from its first month `start`.
+ */
+export function useMonthNames(style: "short" | "long", start = 1) {
   const { i18n } = useTranslation();
   return Array.from({ length: 12 }, (_, m) =>
     new Intl.DateTimeFormat(i18n.language, { month: style, timeZone: "UTC" }).format(
-      new Date(Date.UTC(2026, m, 1)),
+      new Date(Date.UTC(2026, (start - 1 + m) % 12, 1)),
     ),
   );
 }

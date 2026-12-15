@@ -1,0 +1,2 @@
+ALTER TABLE "book" ADD COLUMN "year_start_month" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "book" ADD CONSTRAINT "book_year_start_month_check" CHECK ("book"."year_start_month" BETWEEN 1 AND 12);

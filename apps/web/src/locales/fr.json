@@ -72,6 +72,8 @@
     "noOtherUser": "Aucun autre utilisateur. Le super utilisateur crée les utilisateurs dans la page Utilisateurs.",
     "loans": "Emprunts",
     "wealth": "Patrimoine",
+    "yearStart": "Premier mois de l'année",
+    "yearStartLocked": "Un budget existe : le mois ne peut plus changer.",
     "demoDate": "Date de démo",
     "demoDateHint": "Livre de démo : il est montré à cette date au lieu d'aujourd'hui. Vide pour un vrai livre.",
     "demoBadge": "Démo · {date}"

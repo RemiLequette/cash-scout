@@ -268,6 +268,51 @@ describe("year dashboard", () => {
     expect(december.balances.find((a) => a.accountId === b.current.id)!.ends[11]).toBe(ends[2]);
   });
 
+  it("runs a year of 12 months from the book's first month", async () => {
+    const b = await setup();
+    const start = (yearStartMonth: number) =>
+      b.owner.request("PATCH", `/books/${b.bookId}`, {
+        name: "Household",
+        defaultLanguage: "fr",
+        languages: ["fr"],
+        yearStartMonth,
+      });
+    expect((await start(7)).status).toBe(200);
+    await b.entry(b.current.id, b.bakery.id, "2026-08-10", "-10"); // 2nd month of 2026
+    await b.entry(b.current.id, b.bakery.id, "2027-02-10", "-20"); // 8th month of 2026
+    await b.entry(b.current.id, b.bakery.id, "2026-05-10", "-99"); // the year 2025
+    await b.entry(b.current.id, b.bakery.id, "2027-07-10", "-77"); // the year 2027
+
+    const data = await json<Dashboard>(b.dashboard(b.owner, "year=2026&today=2027-02-15"));
+    expect(data.currentMonth).toBe(8);
+    expect([...data.cells].sort((x, y) => x.month - y.month)).toEqual([
+      { subCategoryId: b.bakery.id, month: 2, total: "-10.00", entries: 1 },
+      { subCategoryId: b.bakery.id, month: 8, total: "-20.00", entries: 1 },
+    ]);
+    const ends = data.balances.find((a) => a.accountId === b.current.id)!.ends;
+    // The balance opens on what the entries before July 2026 left.
+    expect(ends[0]).toBe("-99.00");
+    expect(ends[11]).toBe("-129.00");
+    // A past year reads 12; a year not begun, 0.
+    expect(
+      (await json<Dashboard>(b.dashboard(b.owner, "year=2026&today=2028-01-01"))).currentMonth,
+    ).toBe(12);
+    expect(
+      (await json<Dashboard>(b.dashboard(b.owner, "year=2026&today=2026-06-30"))).currentMonth,
+    ).toBe(0);
+
+    // The budget lines end on the last day of their month in the calendar.
+    await b.budgetFood();
+    const lines = await json<{ month: number; date: string }[]>(
+      b.owner.request("GET", `/books/${b.bookId}/budgets/month-ends?year=2026`),
+    );
+    expect(lines.find((l) => l.month === 1)!.date).toBe("2026-07-31");
+    expect(lines.find((l) => l.month === 8)!.date).toBe("2027-02-28");
+    // Once a budget exists, the first month no longer moves.
+    expect((await start(1)).status).toBe(409);
+    expect((await start(7)).status).toBe(200);
+  });
+
   it("is open to members and closed to others", async () => {
     const b = await setup();
     const stranger = await h.signedInUser();

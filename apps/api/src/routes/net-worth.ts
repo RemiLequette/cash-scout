@@ -88,14 +88,16 @@ async function netWorth(tx: Tx, bookId: string, today: string, year: number | un
 
   // The budget lines count in the balances, as in the year dashboard.
   const linesOf = new Map<string, MonthChange[]>();
-  const wanted = new Set(periods.map((p) => p.year));
+  // The periods are calendar months: a year of the book can begin in the year
+  // before, and its lines are put at their calendar month.
+  const wanted = new Set(periods.flatMap((p) => [p.year, p.year - 1]));
   for (const budget of budgeted) {
     if (!wanted.has(budget.year)) continue;
     for (const line of await monthEnds(tx, bookId, bookCurrency, budget.year)) {
       const own = linesOf.get(line.accountId) ?? [];
       own.push({
-        year: budget.year,
-        month: line.month,
+        year: Number(line.date.slice(0, 4)),
+        month: Number(line.date.slice(5, 7)),
         amount: parseAmount(line.bookAmount, bookCurrency).minor,
       });
       linesOf.set(line.accountId, own);

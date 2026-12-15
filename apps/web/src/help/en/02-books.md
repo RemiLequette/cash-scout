@@ -22,11 +22,22 @@ Open **Settings and members** in the book's menu. An owner can:
 
 - **rename** the book;
 - choose the **languages** of the book. Categories and accounts get a name in each; every member reads them in their own language, or in the book's default one when a translation is missing;
+- choose the **first month of the year** (see below);
 - make it a **demo book** (see below);
 - **add or remove members**. Users are created by the super user, on the **Users** page;
 - delete the book.
 
 A member can leave a book.
+
+## The first month of the year
+
+By default the year runs from January to December. If your accounts follow another rhythm (a school year, a financial year starting in July), choose its **first month**: a year always has **12 months**, from that one.
+
+- A year is named after the year it **begins** in: with July, "2026" runs from July 2026 to June 2027, and shows as "2026-2027".
+- Budgets, the dashboard, the evolution page and the planning of transfers follow it, and the month columns start at the first month.
+- Returns, net worth and loans stay in calendar years.
+- The month can no longer change once a **budget** exists, because a grid of 12 amounts would be read at other months. Choose it before budgeting.
+- It is part of the exported file.
 
 ## Demo book
 

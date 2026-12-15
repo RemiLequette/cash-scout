@@ -16,7 +16,7 @@ import { exportBook } from "../archive/export.js";
 import { importBook, readArchive } from "../archive/import.js";
 import { withUser, type Db, type Tx } from "../db/client.js";
 import { scopeOfPath, type BookEvents } from "../events.js";
-import { book, bookLanguage, bookMember, nature, user } from "../db/schema.js";
+import { book, bookLanguage, bookMember, categoryBudget, nature, user } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { idOf, languagesOf, missing, requireRole, roleOf } from "./access.js";
 import { budgetsRoutes } from "./budgets.js";
@@ -40,6 +40,16 @@ async function ownerCount(tx: Tx, bookId: string): Promise<number> {
   return owners.length;
 }
 
+/** Whether a budget grid exists in the book. */
+async function hasBudgets(tx: Tx, bookId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: categoryBudget.id })
+    .from(categoryBudget)
+    .where(eq(categoryBudget.bookId, bookId))
+    .limit(1);
+  return row !== undefined;
+}
+
 const bookColumns = {
   version: book.version,
   id: book.id,
@@ -47,6 +57,7 @@ const bookColumns = {
   currency: book.currency,
   defaultLanguage: book.defaultLanguage,
   demoDate: book.demoDate,
+  yearStartMonth: book.yearStartMonth,
 };
 
 const bookIdOf = (param: string) => idOf(param);
@@ -108,6 +119,7 @@ export function booksRoutes(db: Db, events: BookEvents) {
             id,
             ...input,
             demoDate: null,
+            yearStartMonth: 1,
             languages: [input.defaultLanguage],
             role: "owner" as BookRole,
           },
@@ -173,7 +185,7 @@ export function booksRoutes(db: Db, events: BookEvents) {
           const role = await requireRole(tx, bookId, me, "viewer");
           const [row] = await tx.select(bookColumns).from(book).where(eq(book.id, bookId));
           const { languages } = await languagesOf(tx, bookId);
-          return { ...row!, languages, role };
+          return { ...row!, languages, role, yearStartLocked: await hasBudgets(tx, bookId) };
         });
         return c.json(result);
       })
@@ -184,6 +196,21 @@ export function booksRoutes(db: Db, events: BookEvents) {
         const { languages, version, ...input } = c.req.valid("json");
         const result = await withUser(db, me, async (tx) => {
           const role = await requireRole(tx, bookId, me, "owner");
+          if (input.yearStartMonth !== undefined) {
+            const [current] = await tx
+              .select({ start: book.yearStartMonth })
+              .from(book)
+              .where(eq(book.id, bookId));
+            // A budget grid is 12 months of a year: moving the first month would read
+            // every grid at other months.
+            if (current && current.start !== input.yearStartMonth) {
+              if (await hasBudgets(tx, bookId)) {
+                throw new HTTPException(409, {
+                  message: "The first month of the year cannot change once a budget exists",
+                });
+              }
+            }
+          }
           const [row] = await tx
             .update(book)
             .set(input)

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MONTHS, budgetYearSchema } from "./budget.js";
+import { positionOf, yearOf } from "./budget-month.js";
 import { entryDateSchema } from "./journal.js";
 import type { NatureSign } from "./reference.js";
 
@@ -11,13 +12,14 @@ export const dashboardQuerySchema = z.object({
 
 /**
  * The last month of `year` that is past or current at `today`: 12 for a past
- * year, 0 for a year that has not begun, the month number for the current one.
+ * year, 0 for a year that has not begun, the place of the month in the year for
+ * the current one (counted from the book's first month, `start`).
  */
-export function currentMonthOf(year: number, today: string): number {
-  const todayYear = Number(today.slice(0, 4));
+export function currentMonthOf(year: number, today: string, start = 1): number {
+  const todayYear = yearOf(today, start);
   if (year < todayYear) return MONTHS;
   if (year > todayYear) return 0;
-  return Number(today.slice(5, 7));
+  return positionOf(today, start);
 }
 
 /** The balance at the end of each month, from the opening balance and each month's change. */

@@ -1,4 +1,9 @@
-import { columnMappingSchema, currencySchema, languageSchema } from "@cash-scout/domain";
+import {
+  columnMappingSchema,
+  currencySchema,
+  languageSchema,
+  yearStartMonthSchema,
+} from "@cash-scout/domain";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -75,6 +80,8 @@ const archiveSchema = z.object({
     defaultLanguage: languageSchema,
     // Files from before demo books have none.
     demoDate: z.iso.date().nullable().optional(),
+    // Files from before the year could begin in another month have none: January.
+    yearStartMonth: yearStartMonthSchema.optional(),
     createdAt: timestamp,
   }),
   languages: z.array(languageSchema).min(1).max(10),
