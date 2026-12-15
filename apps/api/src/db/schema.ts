@@ -114,21 +114,30 @@ export const verification = pgTable("verification", {
 export const bookRole = pgEnum("book_role", ["owner", "editor", "viewer"]);
 export type BookRole = (typeof bookRole.enumValues)[number];
 
-export const book = pgTable("book", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  /** ISO 4217 code of the book currency. */
-  currency: char("currency", { length: 3 }).notNull(),
-  /** Default language of the book's reference data (BCP 47). */
-  defaultLanguage: text("default_language").notNull(),
-  /**
-   * Set on a demo book: the date it is shown at, in place of today's date, so
-   * its story stays the same whenever it is shown (docs/demo.md).
-   */
-  demoDate: date("demo_date", { mode: "string" }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  version: version(),
-});
+export const book = pgTable(
+  "book",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    /** ISO 4217 code of the book currency. */
+    currency: char("currency", { length: 3 }).notNull(),
+    /** Default language of the book's reference data (BCP 47). */
+    defaultLanguage: text("default_language").notNull(),
+    /**
+     * Set on a demo book: the date it is shown at, in place of today's date, so
+     * its story stays the same whenever it is shown (docs/demo.md).
+     */
+    demoDate: date("demo_date", { mode: "string" }),
+    /**
+     * The first month of the book's year, 1 (January) to 12: a year of the book is
+     * 12 months from it, named after the calendar year it begins in (docs/budget-planning.md).
+     */
+    yearStartMonth: integer("year_start_month").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    version: version(),
+  },
+  (t) => [check("book_year_start_month_check", sql`${t.yearStartMonth} BETWEEN 1 AND 12`)],
+);
 
 export const bookMember = pgTable(
   "book_member",

@@ -128,7 +128,9 @@ describe("books", () => {
     const { id } = await createBook(alice);
 
     const list = await (await alice.request("GET", "/books")).json();
-    expect(list).toEqual([{ id, ...household, demoDate: null, role: "owner", version: 1 }]);
+    expect(list).toEqual([
+      { id, ...household, demoDate: null, yearStartMonth: 1, role: "owner", version: 1 },
+    ]);
   });
 
   it("rejects invalid input", async () => {
@@ -162,6 +164,30 @@ describe("books", () => {
     expect(await renamed.json()).toMatchObject({ name: "Home", defaultLanguage: "en" });
     expect((await alice.request("DELETE", `/books/${id}`)).status).toBe(204);
     expect((await alice.request("GET", `/books/${id}`)).status).toBe(404);
+  });
+
+  it("sets the first month of the year, which goes with the file", async () => {
+    const alice = await h.signedInUser();
+    const { id } = await createBook(alice);
+    const settings = { name: "Year", defaultLanguage: "fr", languages: ["fr"] };
+    const set = await alice.request("PATCH", `/books/${id}`, { ...settings, yearStartMonth: 9 });
+    expect(await set.json()).toMatchObject({ yearStartMonth: 9 });
+    // Left out, it is kept; out of range, it is refused.
+    await alice.request("PATCH", `/books/${id}`, settings);
+    expect(await (await alice.request("GET", `/books/${id}`)).json()).toMatchObject({
+      yearStartMonth: 9,
+      yearStartLocked: false,
+    });
+    const wrong = await alice.request("PATCH", `/books/${id}`, { ...settings, yearStartMonth: 13 });
+    expect(wrong.status).toBe(400);
+
+    const file = await (await alice.request("GET", `/books/${id}/export`)).json();
+    const copy = (await (await alice.request("POST", "/books/import", file)).json()) as {
+      id: string;
+    };
+    expect(await (await alice.request("GET", `/books/${copy.id}`)).json()).toMatchObject({
+      yearStartMonth: 9,
+    });
   });
 
   it("marks a demo book, whose date goes with its file", async () => {

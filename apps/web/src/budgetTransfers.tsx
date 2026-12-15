@@ -1,4 +1,11 @@
-import { addDays, entriesToCopy, scheduleDates, type TransferPlanInput } from "@cash-scout/domain";
+import {
+  addDays,
+  entriesToCopy,
+  scheduleDates,
+  yearBounds,
+  yearOf,
+  type TransferPlanInput,
+} from "@cash-scout/domain";
 import {
   ActionIcon,
   Alert,
@@ -39,6 +46,7 @@ import {
 import { needs, validate, type TransferDraft } from "./pages/TransferForm";
 import { useNameOf, type Reference } from "./reference";
 import { DataTable } from "./table";
+import { useYearStart, yearLabel } from "./yearStart";
 
 /** A planned transfer as the list edits it: one row for its two sides. */
 interface TransferRow extends TransferDraft {
@@ -97,12 +105,14 @@ interface Context {
   reference: Reference;
   bookCurrency: string;
   year: number;
+  /** The first month of the book's year. */
+  start: number;
 }
 
 /** The fields of a row the API would refuse. */
-function problemsOf(row: TransferRow, { reference, bookCurrency, year }: Context) {
+function problemsOf(row: TransferRow, { reference, bookCurrency, year, start }: Context) {
   const { errors } = validate(row, reference, bookCurrency);
-  if (!row.date.startsWith(`${year}-`)) errors.date = true;
+  if (yearOf(row.date, start) !== year) errors.date = true;
   return errors;
 }
 
@@ -232,12 +242,13 @@ function TransfersPlan({
   defaults: { subCategoryId: string | null };
 }) {
   const { t } = useTranslation();
+  const start = useYearStart(bookId);
   const queryClient = useQueryClient();
   const choices = useChoices(reference);
   // As read when planning started: what is saved is the difference.
   const [read] = useState(() => ({ rows: plannedRows(transfers), transfers }));
   const [rows, setRows] = useState(read.rows);
-  const context: Context = { reference, bookCurrency, year };
+  const context: Context = { reference, bookCurrency, year, start };
   const dirty =
     JSON.stringify(rows.filter((r) => r.id || !r.removed)) !== JSON.stringify(read.rows);
   const wrongRows = invalidCount(rows, context);
@@ -437,7 +448,7 @@ function TransfersPlan({
       ...rows,
       {
         key: newKey(),
-        date: last?.date ?? `${year}-01-01`,
+        date: last?.date ?? yearBounds(year, start).first,
         delayDays: last?.delayDays ?? "0",
         sourceAccountId: last?.sourceAccountId ?? null,
         destinationAccountId: last?.destinationAccountId ?? null,
@@ -484,11 +495,13 @@ function TransfersPlan({
             <Alert color="yellow">{t("transfer.noCategory")}</Alert>
           )}
           <Group justify="space-between">
-            <Title order={4}>{t("budget.plannedTransfers", { year })}</Title>
+            <Title order={4}>
+              {t("budget.plannedTransfers", { year: yearLabel(year, start) })}
+            </Title>
             {canEdit && (
               <Group gap="xs">
                 <Button size="xs" variant="default" disabled={!previous} onClick={copyPrevious}>
-                  {t("budget.entries.copy", { year: String(year - 1) })}
+                  {t("budget.entries.copy", { year: yearLabel(year - 1, start) })}
                 </Button>
                 <Button size="xs" variant="default" onClick={() => setScheduling(true)}>
                   {t("budget.entries.schedule")}
@@ -831,6 +844,7 @@ const Row = memo(function Row({
         <DateCell
           value={row.date}
           year={context.year}
+          start={context.start}
           disabled={locked}
           bad={!!problems.date}
           onChange={(date) => onPatch(row.key, { date })}
@@ -910,10 +924,10 @@ function ScheduleForm({
   onCreate: (rows: TransferRow[]) => void;
 }) {
   const { t } = useTranslation();
-  const { reference, bookCurrency, year } = context;
+  const { reference, bookCurrency, year, start } = context;
   const [period, setPeriod] = useState({
-    first: `${year}-01-01`,
-    last: `${year}-12-31`,
+    first: yearBounds(year, start).first,
+    last: yearBounds(year, start).last,
     every: "1",
   });
   const [draft, setDraft] = useState({

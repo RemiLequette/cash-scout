@@ -14,6 +14,7 @@ import {
   resolveRate,
   shiftToKeep,
   toDecimalString,
+  yearOf,
 } from "@cash-scout/domain";
 import {
   and,
@@ -48,7 +49,7 @@ import {
 } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
-import { monthEnds } from "./budget-months.js";
+import { monthEnds, yearStartOf } from "./budget-months.js";
 
 export async function bookCurrencyOf(tx: Tx, bookId: string): Promise<string> {
   const [row] = await tx.select({ currency: book.currency }).from(book).where(eq(book.id, bookId));
@@ -721,9 +722,11 @@ export function journalRoutes(db: Db) {
         const result = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "viewer");
           const bookCurrency = await bookCurrencyOf(tx, bookId);
+          const start = await yearStartOf(tx, bookId);
+          const firstYear = yearOf(from, start);
           const years = Array.from(
-            { length: Math.max(0, Number(to.slice(0, 4)) - Number(from.slice(0, 4)) + 1) },
-            (_, i) => Number(from.slice(0, 4)) + i,
+            { length: Math.max(0, yearOf(to, start) - firstYear + 1) },
+            (_, i) => firstYear + i,
           );
           const [accounts, opening, days, lines] = await Promise.all([
             tx

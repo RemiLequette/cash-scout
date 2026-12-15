@@ -30,6 +30,9 @@ export const languageSchema = z
   .regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
   .max(35);
 
+/** The first month of a book's year: 1 for January, up to 12 for December. */
+export const yearStartMonthSchema = z.number().int().min(1).max(12);
+
 export const bookInputSchema = z.object({
   name: z.string().trim().min(1).max(100),
   currency: currencySchema,
@@ -51,6 +54,8 @@ export const bookUpdateSchema = z
     languages: z.array(languageSchema).min(1).max(10),
     /** The date a demo book is shown at; null for a real book. Left unchanged when absent. */
     demoDate: z.iso.date().nullable().optional(),
+    /** The first month of the book's year, 1 to 12; left unchanged when absent. */
+    yearStartMonth: yearStartMonthSchema.optional(),
     version: versionSchema.optional(),
   })
   .refine((b) => b.languages.includes(b.defaultLanguage), {

@@ -31,10 +31,10 @@ import {
   useTransfers,
   type Entry,
   type MonthEnd,
-  monthsOfYear,
-  currentYear,
+  today,
 } from "../journal";
 import { useMonthNames } from "../options";
+import { useYearStart, yearLabel, yearMonths, yearOf as yearOfDate } from "../yearStart";
 import { useNameOf, useReference, type Reference } from "../reference";
 import { DataTable } from "../table";
 
@@ -101,7 +101,9 @@ export function BudgetPage({
   canEdit: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const [year, setYear] = useState(currentYear);
+  const start = useYearStart(bookId);
+  const [chosenYear, setYear] = useState<number | null>(null);
+  const year = chosenYear ?? yearOfDate(today(), start);
   const [planning, setPlanning] = useState<string | null>(null);
   /** Raised to start the category's editor again, from what is stored. */
   const [revision, setRevision] = useState(0);
@@ -130,7 +132,7 @@ export function BudgetPage({
       >
         ◀
       </ActionIcon>
-      <Title order={3}>{t("budget.title", { year })}</Title>
+      <Title order={3}>{t("budget.title", { year: yearLabel(year, start) })}</Title>
       <ActionIcon
         variant="default"
         aria-label={t("budget.nextYear")}
@@ -288,11 +290,19 @@ export function BudgetPage({
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("budget.category")}</Table.Th>
-              <Table.Th ta="right">{t("budget.actualOf", { year: year - 1 })}</Table.Th>
-              <Table.Th ta="right">{t("budget.plannedOf", { year: year - 1 })}</Table.Th>
-              <Table.Th ta="right">{t("budget.gridOf", { year })}</Table.Th>
-              <Table.Th ta="right">{t("budget.entriesOf", { year })}</Table.Th>
-              <Table.Th ta="right">{t("budget.plannedOf", { year })}</Table.Th>
+              <Table.Th ta="right">
+                {t("budget.actualOf", { year: yearLabel(year - 1, start) })}
+              </Table.Th>
+              <Table.Th ta="right">
+                {t("budget.plannedOf", { year: yearLabel(year - 1, start) })}
+              </Table.Th>
+              <Table.Th ta="right">{t("budget.gridOf", { year: yearLabel(year, start) })}</Table.Th>
+              <Table.Th ta="right">
+                {t("budget.entriesOf", { year: yearLabel(year, start) })}
+              </Table.Th>
+              <Table.Th ta="right">
+                {t("budget.plannedOf", { year: yearLabel(year, start) })}
+              </Table.Th>
               <Table.Th w={100} />
             </Table.Tr>
           </Table.Thead>
@@ -346,8 +356,12 @@ export function BudgetPage({
           <Table.Thead>
             <Table.Tr>
               <Table.Th />
-              <Table.Th ta="right">{t("budget.actualOf", { year: year - 1 })}</Table.Th>
-              <Table.Th ta="right">{t("budget.plannedOf", { year })}</Table.Th>
+              <Table.Th ta="right">
+                {t("budget.actualOf", { year: yearLabel(year - 1, start) })}
+              </Table.Th>
+              <Table.Th ta="right">
+                {t("budget.plannedOf", { year: yearLabel(year, start) })}
+              </Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -415,12 +429,13 @@ type CategoryProps = {
 function CategoryEditor(props: CategoryProps) {
   const { t } = useTranslation();
   const { bookId, year, reference, category } = props;
+  const start = useYearStart(bookId);
   const subCategoryIds = reference.subCategories
     .filter((s) => s.categoryId === category.id)
     .map((s) => s.id)
     .join(",");
   const filters = (y: number) => ({
-    months: monthsOfYear(y),
+    months: yearMonths(y, start).join(","),
     subCategoryIds,
     limit: 2000,
     offset: 0,
@@ -458,8 +473,9 @@ function CategoryPlan({
 }: CategoryProps & { entries: Entry[]; previousEntries: Entry[] | undefined }) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
+  const start = useYearStart(bookId);
   const nameOf = useNameOf(reference.defaultLanguage);
-  const monthNames = useMonthNames("short");
+  const monthNames = useMonthNames("short", start);
   const now = yearOf(current, category.id);
   const before = yearOf(previous, category.id);
   const [initial] = useState(() => draftFrom(now.saved, before.saved));
@@ -471,6 +487,7 @@ function CategoryPlan({
     accounts: new Map(reference.accounts.map((a) => [a.id, a])),
     bookCurrency,
     year,
+    start,
   };
   const sign = BigInt(reference.natures.find((n) => n.id === category.natureId)?.sign ?? 1);
   /** The planned entries per month, read like the grid. */
@@ -616,11 +633,11 @@ function CategoryPlan({
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {row(t("budget.plannedOf", { year: year - 1 }), before.budget)}
-              {row(t("budget.actualOf", { year: year - 1 }), before.actual)}
+              {row(t("budget.plannedOf", { year: yearLabel(year - 1, start) }), before.budget)}
+              {row(t("budget.actualOf", { year: yearLabel(year - 1, start) }), before.actual)}
               <Table.Tr>
                 <Table.Td fw={600} style={{ whiteSpace: "nowrap" }}>
-                  {t("budget.gridOf", { year })}
+                  {t("budget.gridOf", { year: yearLabel(year, start) })}
                 </Table.Td>
                 {MONTHS.map((m) => {
                   const { selected, ...cell } = editor.cell(m);
@@ -630,7 +647,7 @@ function CategoryPlan({
                         {...cell}
                         size="xs"
                         miw={44}
-                        aria-label={`${t("budget.gridOf", { year })} ${monthNames[m]}`}
+                        aria-label={`${t("budget.gridOf", { year: yearLabel(year, start) })} ${monthNames[m]}`}
                         title={locked.has(m) ? t("budget.locked") : undefined}
                         disabled={!canEdit || locked.has(m)}
                         error={editor.invalid === m}
@@ -649,11 +666,11 @@ function CategoryPlan({
                   {text(sum(grid))}
                 </Table.Td>
               </Table.Tr>
-              {row(t("budget.entriesOf", { year }), planned)}
-              {row(t("budget.plannedOf", { year }), budget, true)}
-              {row(t("budget.reconciledOf", { year }), now.reconciled)}
+              {row(t("budget.entriesOf", { year: yearLabel(year, start) }), planned)}
+              {row(t("budget.plannedOf", { year: yearLabel(year, start) }), budget, true)}
+              {row(t("budget.reconciledOf", { year: yearLabel(year, start) }), now.reconciled)}
               {row(
-                t("budget.remainingOf", { year }),
+                t("budget.remainingOf", { year: yearLabel(year, start) }),
                 MONTHS.map((m) => budget[m]! - now.reconciled[m]!),
                 true,
               )}
@@ -713,6 +730,7 @@ function CategoryPlan({
       <PlanEntries
         canEdit={canEdit}
         year={year}
+        start={start}
         reference={reference}
         categoryId={category.id}
         bookCurrency={bookCurrency}
@@ -740,12 +758,13 @@ function TransfersSummary({
   onPlan: () => void;
 }) {
   const { t } = useTranslation();
+  const start = useYearStart(bookId);
   const transfers = useTransfers(bookId, year);
   return (
     <Paper withBorder p="sm">
       <Group justify="space-between">
         <Group gap="xs">
-          <Title order={4}>{t("budget.plannedTransfers", { year })}</Title>
+          <Title order={4}>{t("budget.plannedTransfers", { year: yearLabel(year, start) })}</Title>
           {transfers.data && (
             <Text size="sm" c="dimmed">
               {t("budget.transfers.count", { count: plannedCount(transfers.data) })}

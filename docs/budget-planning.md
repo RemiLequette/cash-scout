@@ -75,6 +75,12 @@ Amounts here are read with the sign of the category's nature.
 
 The grid reads with the **sign of the category's nature**, so that spending, most of the grid, is entered as positive numbers. What is added to or compared with the grid (previous year, planned entries per month, totals) reads the same way. **Entries**, planned ones included, keep their **true sign**, as in the journal.
 
+### The year of a book
+
+The year is not always January to December: the book has a **first month of the year** (`book.year_start_month`, 1 to 12, 1 by default), and a year is always **12 months** from it, named after the calendar year it begins in. "2026" with a start of 7 is July 2026 to June 2027. The 12 amounts of a grid and the `month` of a settlement are the **places** 1 to 12 in that year, not calendar months, so no budget table changes.
+
+The first month cannot change once the book holds a budget (409). Returns, net worth and loans still use calendar years.
+
 ### Category budget
 
 One per category and year: the **12 monthly amounts** of the grid in the book currency, the **assumptions** (free text), the **account** of the budget lines and its exchange rate. A category has **one account for its budget in a year**, required as soon as a month is not zero: without it, overdrafts cannot be anticipated. Planned entries keep their own accounts.

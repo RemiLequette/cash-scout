@@ -6,6 +6,8 @@ import {
   entryDateSchema,
   money,
   monthEndBalances,
+  yearBounds,
+  yearOf,
   parseAmount,
   toDecimalString,
 } from "@cash-scout/domain";
@@ -13,7 +15,14 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { BUDGET_MONTH, BUDGET_YEAR, inBudgetYear } from "../db/budget-date.js";
+import {
+  BUDGET_MONTH,
+  BUDGET_YEAR,
+  DATE_MONTH,
+  DATE_YEAR,
+  inBudgetYear,
+  inDateYear,
+} from "../db/budget-date.js";
 import { withUser, type Db, type Tx } from "../db/client.js";
 import {
   book,
@@ -26,11 +35,7 @@ import {
 } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { idOf, requireRole } from "./access.js";
-import { monthEnds } from "./budget-months.js";
-
-const MONTH = sql<number>`extract(month from ${journalEntry.date})::int`;
-
-const YEAR = sql<number>`extract(year from ${journalEntry.date})::int`;
+import { monthEnds, yearStartOf } from "./budget-months.js";
 
 async function currencyOfBook(tx: Tx, bookId: string): Promise<string> {
   const [row] = await tx.select({ currency: book.currency }).from(book).where(eq(book.id, bookId));
@@ -48,6 +53,7 @@ async function currencyOfBook(tx: Tx, bookId: string): Promise<string> {
  */
 async function yearlyFigures(tx: Tx, bookId: string, today: string) {
   const bookCurrency = await currencyOfBook(tx, bookId);
+  const start = await yearStartOf(tx, bookId);
   const text = (minor: bigint) => toDecimalString(money(minor, bookCurrency));
   const ofBook = eq(journalEntry.bookId, bookId);
 
@@ -75,16 +81,16 @@ async function yearlyFigures(tx: Tx, bookId: string, today: string) {
     tx
       .select({
         accountId: journalEntry.accountId,
-        year: YEAR,
+        year: DATE_YEAR,
         total: sql<string>`sum(${journalEntry.bookAmount})`,
       })
       .from(journalEntry)
       .where(ofBook)
-      .groupBy(journalEntry.accountId, YEAR),
+      .groupBy(journalEntry.accountId, DATE_YEAR),
     tx
       .select({
         accountId: journalEntry.accountId,
-        year: YEAR,
+        year: DATE_YEAR,
         total: sql<string>`sum(${journalEntry.bookAmount})`,
       })
       .from(journalEntry)
@@ -92,7 +98,7 @@ async function yearlyFigures(tx: Tx, bookId: string, today: string) {
       .innerJoin(category, eq(category.id, subCategory.categoryId))
       .innerJoin(nature, eq(nature.id, category.natureId))
       .where(and(ofBook, eq(nature.transfer, true)))
-      .groupBy(journalEntry.accountId, YEAR),
+      .groupBy(journalEntry.accountId, DATE_YEAR),
     tx
       .selectDistinct({ year: categoryBudget.year })
       .from(categoryBudget)
@@ -149,7 +155,7 @@ async function yearlyFigures(tx: Tx, bookId: string, today: string) {
 
   return {
     bookCurrency,
-    currentYear: Number(today.slice(0, 4)),
+    currentYear: yearOf(today, start),
     years,
     cells: cells.map((cell) => ({
       subCategoryId: cell.subCategoryId,
@@ -198,8 +204,9 @@ export function dashboardRoutes(db: Db) {
       await requireRole(tx, bookId, me, "viewer");
       const bookCurrency = await currencyOfBook(tx, bookId);
       const text = (minor: bigint) => toDecimalString(money(minor, bookCurrency));
-      const current = currentMonthOf(year, today);
-      const thisYear = sql`extract(year from ${journalEntry.date}) = ${year}`;
+      const start = await yearStartOf(tx, bookId);
+      const current = currentMonthOf(year, today, start);
+      const thisYear = inDateYear(year);
 
       const [cells, accounts, opening, changes, moves, lines] = await Promise.all([
         tx
@@ -232,22 +239,25 @@ export function dashboardRoutes(db: Db) {
           })
           .from(journalEntry)
           .where(
-            and(eq(journalEntry.bookId, bookId), sql`${journalEntry.date} < ${`${year}-01-01`}`),
+            and(
+              eq(journalEntry.bookId, bookId),
+              sql`${journalEntry.date} < ${yearBounds(year, start).first}`,
+            ),
           )
           .groupBy(journalEntry.accountId),
         tx
           .select({
             accountId: journalEntry.accountId,
-            month: MONTH,
+            month: DATE_MONTH,
             total: sql<string>`sum(${journalEntry.bookAmount})`,
           })
           .from(journalEntry)
           .where(and(eq(journalEntry.bookId, bookId), thisYear))
-          .groupBy(journalEntry.accountId, MONTH),
+          .groupBy(journalEntry.accountId, DATE_MONTH),
         tx
           .select({
             accountId: journalEntry.accountId,
-            month: MONTH,
+            month: DATE_MONTH,
             total: sql<string>`sum(${journalEntry.bookAmount})`,
           })
           .from(journalEntry)
@@ -255,7 +265,7 @@ export function dashboardRoutes(db: Db) {
           .innerJoin(category, eq(category.id, subCategory.categoryId))
           .innerJoin(nature, eq(nature.id, category.natureId))
           .where(and(eq(journalEntry.bookId, bookId), thisYear, eq(nature.transfer, true)))
-          .groupBy(journalEntry.accountId, MONTH),
+          .groupBy(journalEntry.accountId, DATE_MONTH),
         monthEnds(tx, bookId, bookCurrency, year),
       ]);
 

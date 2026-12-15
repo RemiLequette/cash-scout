@@ -65,6 +65,7 @@ import {
   shiftText,
 } from "../journal";
 import { currencyOptions } from "../options";
+import { useYearStart, yearOf } from "../yearStart";
 import { useNameOf, usePlainSubCategoryOptions, useReference, type Reference } from "../reference";
 import { AccountChart } from "./AccountChart";
 import { BulkBar } from "./BulkBar";
@@ -1686,13 +1687,14 @@ export function Journal({
   // The budget lines: of the years the period reaches, and of the last two, whatever the
   // period, so that a past line left unreconciled is always reported.
   const monthsWithEntries = useMonths(bookId);
-  const thisYear = Number(today().slice(0, 4));
+  const start = useYearStart(bookId);
+  const thisYear = yearOf(today(), start);
   const years = [
     ...new Set([
       thisYear - 1,
       thisYear,
       ...(months ? [...months] : (monthsWithEntries.data ?? []).map((m) => m.month)).map((m) =>
-        Number(m.slice(0, 4)),
+        yearOf(m, start),
       ),
     ]),
   ].sort();
@@ -1709,7 +1711,7 @@ export function Journal({
     (line: MonthEnd, reconciled: boolean) =>
       settleMonth({
         categoryId: line.categoryId,
-        year: Number(line.date.slice(0, 4)),
+        year: line.year,
         month: line.month,
         reconciled,
       }),

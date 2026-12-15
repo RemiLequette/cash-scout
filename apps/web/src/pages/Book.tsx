@@ -19,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api";
 import { useSession } from "../auth";
 import { showAt } from "../journal";
-import { languageOptions } from "../options";
+import { languageOptions, useMonthNames } from "../options";
 import { useBookEvents } from "../sync";
 import { BudgetPage } from "./Budget";
 import { Dashboard } from "./Dashboard";
@@ -40,6 +40,9 @@ interface BookData {
   currency: string;
   defaultLanguage: string;
   demoDate: string | null;
+  yearStartMonth: number;
+  /** A budget exists: the first month of the year can no longer change. */
+  yearStartLocked: boolean;
   languages: string[];
   role: BookRole;
   version: number;
@@ -121,7 +124,7 @@ function BookView({
         <Stack>
           {/* Keyed so the form restarts from the saved values when they change. */}
           <SettingsForm
-            key={`${book.data.name}|${book.data.defaultLanguage}|${book.data.languages.join()}|${book.data.demoDate}`}
+            key={`${book.data.name}|${book.data.defaultLanguage}|${book.data.languages.join()}|${book.data.demoDate}|${book.data.yearStartMonth}`}
             book={book.data}
           />
           <Members bookId={bookId} isOwner={role === "owner"} bookName={book.data.name} />
@@ -138,6 +141,8 @@ function SettingsForm({ book }: { book: BookData }) {
   const [defaultLanguage, setDefaultLanguage] = useState<string | null>(book.defaultLanguage);
   const [languages, setLanguages] = useState<string[]>(book.languages);
   const [demoDate, setDemoDate] = useState(book.demoDate ?? "");
+  const [yearStart, setYearStart] = useState<string | null>(String(book.yearStartMonth));
+  const monthNames = useMonthNames("long");
   const isOwner = book.role === "owner";
   const options = languageOptions(i18n.language);
 
@@ -151,6 +156,7 @@ function SettingsForm({ book }: { book: BookData }) {
             defaultLanguage: defaultLanguage ?? "",
             languages,
             demoDate: demoDate === "" ? null : demoDate,
+            yearStartMonth: Number(yearStart ?? book.yearStartMonth),
             version: book.version,
           },
         }),
@@ -199,6 +205,15 @@ function SettingsForm({ book }: { book: BookData }) {
             data={options.filter((o) => languages.includes(o.value))}
             value={defaultLanguage}
             onChange={setDefaultLanguage}
+          />
+          <Select
+            label={t("book.yearStart")}
+            description={book.yearStartLocked ? t("book.yearStartLocked") : undefined}
+            allowDeselect={false}
+            disabled={!isOwner || book.yearStartLocked}
+            data={monthNames.map((name, i) => ({ value: String(i + 1), label: name }))}
+            value={yearStart}
+            onChange={setYearStart}
           />
           <TextInput
             type="date"

@@ -33,14 +33,14 @@ import { useDashboard, type DashboardData } from "../dashboard";
 import { downloadDashboard } from "../dashboardExport";
 import {
   formatDate,
-  monthsOfYear,
   shiftText,
+  today,
   useJournal,
   useMonthEnds,
   type JournalFilters,
-  currentYear,
 } from "../journal";
 import { useMonthNames } from "../options";
+import { useYearStart, yearBounds, yearLabel, yearMonth, yearMonths, yearOf } from "../yearStart";
 import { useNameOf, useReference, useReferenceChange } from "../reference";
 import { BudgetChart } from "./DashboardBudget";
 import { ColorPicker } from "./Reference";
@@ -48,10 +48,11 @@ import classes from "./Dashboard.module.css";
 
 const PAGE_SIZE = 500;
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-const lastDay = (year: number, month: number) =>
-  new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+const lastDay = (month: string) =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
+    .toISOString()
+    .slice(0, 10);
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const rowKey = (row: DashboardRow) => row.key;
 
 /** What the detail panel shows the entries of. */
@@ -130,7 +131,10 @@ export function Dashboard({
   const { t, i18n } = useTranslation();
   const reference = useReference(bookId);
   const nameOf = useNameOf(reference.data?.defaultLanguage);
-  const [year, setYear] = useState(currentYear);
+  const start = useYearStart(bookId);
+  const nowYear = yearOf(today(), start);
+  const [chosenYear, setYear] = useState<number | null>(null);
+  const year = chosenYear ?? nowYear;
   const [rounded, setRounded] = useRounded();
   const dashboard = useDashboard(bookId, year);
   // null: the default, natures and groups open and categories closed.
@@ -199,7 +203,7 @@ export function Dashboard({
     );
 
   const theme = useMantineTheme();
-  const monthNames = useMonthNames("short");
+  const monthNames = useMonthNames("short", start);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -242,10 +246,11 @@ export function Dashboard({
     try {
       await downloadDashboard({
         // Without the characters a file name cannot hold.
-        fileName: `${bookName} - ${t("dashboard.export.fileName")} ${data.year}.xlsx`.replace(
-          /[\\/:*?"<>|]/g,
-          "-",
-        ),
+        fileName:
+          `${bookName} - ${t("dashboard.export.fileName")} ${yearLabel(data.year, start)}.xlsx`.replace(
+            /[\\/:*?"<>|]/g,
+            "-",
+          ),
         year: data.year,
         currency: bookCurrency,
         digits,
@@ -330,8 +335,8 @@ export function Dashboard({
           >
             ‹
           </ActionIcon>
-          <Text fw={600} w={48} ta="center">
-            {year}
+          <Text fw={600} w={start === 1 ? 48 : 96} ta="center">
+            {yearLabel(year, start)}
           </Text>
           <ActionIcon
             variant="default"
@@ -406,7 +411,7 @@ export function Dashboard({
         bookCurrency={bookCurrency}
         year={data.year}
         // The month under way: 13 once the year is over, since `currentMonth` is 12 for it too.
-        currentMonth={data.year < currentYear() ? 13 : data.currentMonth}
+        currentMonth={data.year < nowYear ? 13 : data.currentMonth}
         rows={rows}
         grid={gridElement}
         selection={selection}
@@ -502,7 +507,8 @@ function Grid(props: {
   const change = useReferenceChange(bookId);
   const reference = useReference(bookId).data!;
   const nameOf = useNameOf(reference.defaultLanguage);
-  const monthNames = useMonthNames("short");
+  const start = useYearStart(bookId);
+  const monthNames = useMonthNames("short", start);
   const amount = useAmount(bookCurrency, rounded);
 
   const natures = new Map(reference.natures.map((n) => [n.id, n]));
@@ -529,7 +535,7 @@ function Grid(props: {
 
   // Months ahead show what is planned: they read differently from the past ones.
   // The month under way is shaded.
-  const thisYear = data.year === currentYear();
+  const thisYear = data.year === yearOf(today(), start);
   const monthClass = (month: number) =>
     cx(
       month > data.currentMonth && classes.ahead,
@@ -903,7 +909,8 @@ function DetailPanel({
   const navigate = useNavigate();
   const reference = useReference(bookId).data!;
   const nameOf = useNameOf(reference.defaultLanguage);
-  const monthNames = useMonthNames("long");
+  const start = useYearStart(bookId);
+  const monthNames = useMonthNames("long", start);
 
   const natures = new Map(reference.natures.map((n) => [n.id, n]));
   const balances = new Map(reference.balances.map((b) => [b.id, b]));
@@ -981,9 +988,17 @@ function DetailPanel({
           // Cells add up budget months; balances and transfers follow the dates.
           ...(selection.kind !== "row"
             ? month === null
-              ? { from: `${year}-01-01`, to: `${year}-12-31` }
-              : { from: `${year}-${pad(month)}-01`, to: lastDay(year, month) }
-            : { months: month === null ? monthsOfYear(year) : `${year}-${pad(month)}` }),
+              ? { from: yearBounds(year, start).first, to: yearBounds(year, start).last }
+              : {
+                  from: `${yearMonth(year, month, start)}-01`,
+                  to: lastDay(yearMonth(year, month, start)),
+                }
+            : {
+                months:
+                  month === null
+                    ? yearMonths(year, start).join(",")
+                    : yearMonth(year, month, start),
+              }),
           limit: PAGE_SIZE,
           offset: 0,
         };
@@ -1015,7 +1030,11 @@ function DetailPanel({
                     : row.kind === "category"
                       ? nameOf(categories.get(row.id)?.names ?? {})
                       : nameOf(subCategories.get(row.id)?.names ?? {});
-    return `${what} · ${month === null ? year : `${monthNames[month - 1]} ${year}`}`;
+    return `${what} · ${
+      month === null
+        ? yearLabel(year, start)
+        : `${monthNames[month - 1]} ${yearMonth(year, month, start).slice(0, 4)}`
+    }`;
   })();
 
   function startResize(event: PointerEvent<HTMLDivElement>) {
@@ -1131,6 +1150,7 @@ function DetailPanel({
                 series={series}
                 current={currentMonth}
                 month={selection.month}
+                start={start}
                 view={panel.view}
                 currency={bookCurrency}
                 height={panel.height}

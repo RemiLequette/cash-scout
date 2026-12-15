@@ -5,12 +5,15 @@ import {
   money,
   monthKept,
   parseAmount,
+  positionOf,
   rateSchema,
   scheduleDates,
   shiftToKeep,
   splitRemainder,
   toDecimalString,
   yearAhead,
+  yearBounds,
+  yearOf,
   type PlanInput,
 } from "@cash-scout/domain";
 import {
@@ -43,6 +46,7 @@ import { useTranslation } from "react-i18next";
 import { decimalInput, formatDate, formatDay, type Entry } from "./journal";
 import { useNameOf, useSubCategoryOptions, type Reference } from "./reference";
 import { DataTable } from "./table";
+import { yearLabel } from "./yearStart";
 
 /** A planned entry as the category's list edits it. */
 export interface PlanRow {
@@ -206,14 +210,16 @@ interface Context {
   accounts: ReadonlyMap<string, Account>;
   bookCurrency: string;
   year: number;
+  /** The first month of the book's year. */
+  start: number;
 }
 
 /** The fields of a row the API would refuse. */
-function problemsOf(row: PlanRow, { accounts, bookCurrency, year }: Context) {
+function problemsOf(row: PlanRow, { accounts, bookCurrency, year, start }: Context) {
   const account = accounts.get(row.accountId);
   const foreign = account !== undefined && account.currency !== bookCurrency;
   return {
-    date: !monthKept(row.date, row.keptMonth).startsWith(`${year}-`),
+    date: yearOf(monthKept(row.date, row.keptMonth), start) !== year,
     account: !account,
     subCategory: !row.subCategoryId,
     amount: !account || amountOf(row, account.currency) === null,
@@ -235,7 +241,7 @@ export function plannedByMonth(rows: readonly PlanRow[], context: Context): bigi
   for (const row of rows) {
     const account = context.accounts.get(row.accountId);
     const budgetedIn = monthKept(row.date, row.keptMonth);
-    if (row.removed || !account || !budgetedIn.startsWith(`${context.year}-`)) continue;
+    if (row.removed || !account || yearOf(budgetedIn, context.start) !== context.year) continue;
     const minor = amountOf(row, account.currency);
     if (minor === null) continue;
     let inBook = minor;
@@ -244,7 +250,7 @@ export function plannedByMonth(rows: readonly PlanRow[], context: Context): bigi
       if (!rateSchema.safeParse(rate).success) continue;
       inBook = convert(money(minor, account.currency), rate, context.bookCurrency).minor;
     }
-    const month = Number(budgetedIn.slice(5, 7)) - 1;
+    const month = positionOf(budgetedIn, context.start) - 1;
     months[month] = months[month]! + inBook;
   }
   return months;
@@ -341,12 +347,14 @@ export interface Option {
 export function DateCell({
   value,
   year,
+  start,
   disabled,
   bad,
   onChange,
 }: {
   value: string;
   year: number;
+  start: number;
   disabled: boolean;
   bad: boolean;
   onChange: (date: string) => void;
@@ -371,7 +379,7 @@ export function DateCell({
       />
     );
   }
-  const format = value.startsWith(`${year}-`) ? formatDay : formatDate;
+  const format = value && yearOf(value, start) === year ? formatDay : formatDate;
   const text = value ? format(value, i18n.language) : "";
   return (
     <button
@@ -450,6 +458,7 @@ const Row = memo(function Row({
         <DateCell
           value={row.date}
           year={context.year}
+          start={context.start}
           disabled={locked}
           bad={!!problems?.date}
           onChange={(date) => onPatch(row.key, { date })}
@@ -651,6 +660,7 @@ export function useTicks(tickable: string[]) {
 export function PlanEntries({
   canEdit,
   year,
+  start,
   reference,
   categoryId,
   bookCurrency,
@@ -661,6 +671,8 @@ export function PlanEntries({
 }: {
   canEdit: boolean;
   year: number;
+  /** The first month of the book's year. */
+  start: number;
   reference: Reference;
   categoryId: string;
   bookCurrency: string;
@@ -682,7 +694,7 @@ export function PlanEntries({
   const [day, setDay] = useState("");
 
   const accounts = new Map(reference.accounts.map((a) => [a.id, a]));
-  const context: Context = { accounts, bookCurrency, year };
+  const context: Context = { accounts, bookCurrency, year, start };
   const subCategories = reference.subCategories
     .filter((s) => s.categoryId === categoryId)
     .map((s) => ({ value: s.id, label: nameOf(s.names), archived: s.archived }))
@@ -851,11 +863,11 @@ export function PlanEntries({
     <Paper withBorder p="sm">
       <Stack gap="xs">
         <Group justify="space-between">
-          <Title order={4}>{t("budget.plannedEntries", { year })}</Title>
+          <Title order={4}>{t("budget.plannedEntries", { year: yearLabel(year, start) })}</Title>
           {canEdit && (
             <Group gap="xs">
               <Button size="xs" variant="default" disabled={!previous} onClick={copyPrevious}>
-                {t("budget.entries.copy", { year: String(year - 1) })}
+                {t("budget.entries.copy", { year: yearLabel(year - 1, start) })}
               </Button>
               <Button size="xs" variant="default" onClick={() => setScheduling(true)}>
                 {t("budget.entries.schedule")}
@@ -868,7 +880,7 @@ export function PlanEntries({
                     ...rows,
                     {
                       key: newKey(),
-                      date: last?.date ?? `${year}-01-01`,
+                      date: last?.date ?? yearBounds(year, start).first,
                       keptMonth: null,
                       subCategoryId:
                         last?.subCategoryId ?? subCategories.find((s) => !s.archived)?.value ?? "",
@@ -1083,6 +1095,7 @@ export function PlanEntries({
             reference={reference}
             bookCurrency={bookCurrency}
             year={year}
+            start={start}
             subCategories={subCategories.filter((s) => !s.archived)}
             accountOptions={accountOptions.filter((a) => !a.archived)}
             categoryId={categoryId}
@@ -1103,6 +1116,7 @@ function ScheduleForm({
   reference,
   bookCurrency,
   year,
+  start,
   subCategories,
   accountOptions,
   categoryId,
@@ -1112,6 +1126,7 @@ function ScheduleForm({
   reference: Reference;
   bookCurrency: string;
   year: number;
+  start: number;
   subCategories: Option[];
   accountOptions: Option[];
   categoryId: string;
@@ -1120,8 +1135,8 @@ function ScheduleForm({
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState({
-    first: `${year}-01-01`,
-    last: `${year}-12-31`,
+    first: yearBounds(year, start).first,
+    last: yearBounds(year, start).last,
     every: "1",
     subCategoryId: subCategories.length === 1 ? subCategories[0]!.value : "",
     description: "",
@@ -1201,7 +1216,9 @@ function ScheduleForm({
     }
   });
   const ready =
-    rows.length > 0 && otherAmounts && invalidRows(rows, { accounts, bookCurrency, year }) === 0;
+    rows.length > 0 &&
+    otherAmounts &&
+    invalidRows(rows, { accounts, bookCurrency, year, start }) === 0;
   /** The bank amount of each date, when it can be told. */
   let total: string | undefined;
   if (split) {

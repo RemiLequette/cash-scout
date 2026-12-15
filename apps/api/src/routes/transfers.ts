@@ -9,6 +9,7 @@ import {
   transferInputSchema,
   transferPlanSchema,
   transferUpdateSchema,
+  yearBounds,
 } from "@cash-scout/domain";
 import { and, asc, between, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
@@ -25,6 +26,7 @@ import {
 } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
+import { yearStartOf } from "./budget-months.js";
 import { accountOf, bookCurrencyOf, entryColumns, outEntry, usable } from "./journal.js";
 
 /** A sub-category of the book, which must belong to a category of a transfer nature. */
@@ -243,6 +245,7 @@ async function deleteTransfer(tx: Tx, bookId: string, id: string, version?: numb
 
 /** The transfers leaving their source account in the year, in date order. */
 async function transfersOf(tx: Tx, bookId: string, year: number) {
+  const { first, last } = yearBounds(year, await yearStartOf(tx, bookId));
   const leaving = tx
     .select({ id: journalEntry.transferId })
     .from(journalEntry)
@@ -250,7 +253,7 @@ async function transfersOf(tx: Tx, bookId: string, year: number) {
       and(
         eq(journalEntry.bookId, bookId),
         eq(journalEntry.transferLeg, "source"),
-        between(journalEntry.date, `${year}-01-01`, `${year}-12-31`),
+        between(journalEntry.date, first, last),
       ),
     );
   const rows = await tx

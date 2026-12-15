@@ -67,6 +67,7 @@ export function BudgetChart({
   series,
   current,
   month,
+  start,
   view,
   currency,
   height,
@@ -77,12 +78,14 @@ export function BudgetChart({
   current: number;
   /** The month of the selected cell, if any. */
   month: number | null;
+  /** The first month of the book's year, 1 for January. */
+  start: number;
   view: "monthly" | "cumulative";
   currency: string;
   height: number;
 }) {
   const { t, i18n } = useTranslation();
-  const monthNames = useMonthNames("short");
+  const monthNames = useMonthNames("short", start);
   const columns = useColumns(grid);
   const [hover, setHover] = useState<number | null>(null);
   if (!columns) return null;
