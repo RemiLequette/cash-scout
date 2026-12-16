@@ -39,9 +39,9 @@ The nightly dumps and `.env` are sent, encrypted on the server, to a [restic](ht
 2. **Settings**: uncomment the off-site block of `.env` and fill it. `RESTIC_PASSWORD` is long and random, and **also kept in your password manager**: it is the only way to read the copy once the server is lost.
 3. **Monitor** (recommended): create a check on [healthchecks.io](https://healthchecks.io) with a daily period and put its ping address in `HEALTHCHECK_URL`. The script pings at start, at success and at failure, so a night that did not run or failed sends an alert.
 4. **First run**, by hand: `scripts/backup.sh && scripts/offsite.sh`. It creates the repository.
-5. **Crontab**: replace the dump line by
+5. **Crontab**: replace the dump line by the following. The parentheses send the output of both scripts to the log; without them only the last one is logged. Test it once by setting the time two minutes ahead, then check `backups/cron.log` and the snapshots:
    ```
-   15 3 * * * cd /home/<user>/cash-scout && scripts/backup.sh && scripts/offsite.sh >> backups/cron.log 2>&1
+   15 3 * * * cd /home/<user>/cash-scout && ( scripts/backup.sh && scripts/offsite.sh ) >> backups/cron.log 2>&1
    ```
 
 The copy keeps 7 daily, 4 weekly and 12 monthly snapshots, and each run verifies a sample of the stored data.

@@ -13,6 +13,7 @@ set -a; . ./.env; set +a
 ping() { [ -z "${HEALTHCHECK_URL:-}" ] || curl -fsS -m 10 --retry 3 -o /dev/null "$HEALTHCHECK_URL$1" || true; }
 trap 'ping /fail' ERR
 ping /start
+echo "$(date -Is) off-site copy: start"
 
 here="$(pwd)"
 args=(--rm -e RESTIC_PASSWORD -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION
@@ -26,8 +27,8 @@ fi
 restic() { MSYS_NO_PATHCONV=1 docker run "${args[@]}" -e "RESTIC_REPOSITORY=$repo" restic/restic:0.18.0 "$@"; }
 
 restic cat config >/dev/null 2>&1 || restic init
-restic backup --host cash-scout --tag nightly --exclude '*.log' --exclude '*.tmp' /backups /config
-restic forget --host cash-scout --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
-restic check --read-data-subset=5%
+restic backup --quiet --host cash-scout --tag nightly --exclude '*.log' --exclude '*.tmp' /backups /config
+restic forget --quiet --host cash-scout --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
+restic check --quiet --read-data-subset=5%
 ping ""
-echo "Off-site copy done"
+echo "$(date -Is) off-site copy: done"
