@@ -65,6 +65,7 @@ import {
   shiftText,
 } from "../journal";
 import { currencyOptions } from "../options";
+import { useProjectOptions, useProjects } from "../projects";
 import { useYearStart, yearOf } from "../yearStart";
 import { useNameOf, usePlainSubCategoryOptions, useReference, type Reference } from "../reference";
 import { AccountChart } from "./AccountChart";
@@ -104,6 +105,8 @@ export interface Draft {
   originalAmount: string;
   originalCurrency: string | null;
   reconciled: boolean;
+  /** The project the entry belongs to, if any. */
+  projectId: string | null;
   /** The budget month a shifted entry is meant to count in, "2026-11". */
   keptMonth: string | null;
   /** Shown read-only when editing. */
@@ -128,6 +131,7 @@ export function draftOf(
     originalAmount: entry.originalAmount ?? "",
     originalCurrency: entry.originalCurrency,
     reconciled: mode === "edit" ? entry.reconciled : false,
+    projectId: entry.projectId,
     keptMonth: mode === "edit" && entry.monthShifted ? budgetMonth(entry.date, true) : null,
     ...(mode === "edit" && {
       plannedAmount: entry.plannedAmount,
@@ -147,6 +151,7 @@ export const emptyDraft = (accountId: string | null = null): Draft => ({
   originalAmount: "",
   originalCurrency: null,
   reconciled: false,
+  projectId: null,
   keptMonth: null,
 });
 
@@ -187,6 +192,7 @@ function validate(
     originalAmount: originalAmount || null,
     originalCurrency: originalAmount ? draft.originalCurrency : null,
     reconciled: draft.reconciled,
+    projectId: draft.projectId,
     monthShifted: shifted(draft),
   };
   const parsed = entryInputSchema.safeParse(candidate);
@@ -253,6 +259,7 @@ export function EntryForm({
     reference,
     initial.id ? (initial.subCategoryId ?? undefined) : undefined,
   );
+  const projectOptions = useProjectOptions(bookId, [initial.projectId]);
   const account = reference.accounts.find((a) => a.id === draft.accountId);
   const needsRate = account !== undefined && account.currency !== bookCurrency;
   const { body, errors } = validate(draft, account?.currency, bookCurrency);
@@ -319,6 +326,16 @@ export function EntryForm({
           error={error("subCategoryId")}
           onChange={(value) => set({ subCategoryId: value })}
         />
+        {projectOptions.length > 0 && (
+          <Select
+            label={t("project.one")}
+            searchable
+            clearable
+            data={projectOptions}
+            value={draft.projectId}
+            onChange={(value) => set({ projectId: value })}
+          />
+        )}
         <TextInput
           label={t("journal.description")}
           maxLength={500}
@@ -795,6 +812,8 @@ interface Row {
   natureSign?: 1 | -1;
   transfer?: boolean;
   account: string;
+  /** The name of the entry's project, if any. */
+  project: string;
 }
 
 /**
@@ -948,6 +967,15 @@ function SplitBadge({ entry }: { entry: Entry }) {
   );
 }
 
+/** The project of an entry, as a small tag after its description. */
+function ProjectBadge({ name }: { name: string }) {
+  return name ? (
+    <Badge variant="outline" color="grape" size="xs" ml={6} style={{ verticalAlign: "middle" }}>
+      {name}
+    </Badge>
+  ) : null;
+}
+
 function CategoryLabel({ row }: { row: Row }) {
   return (
     <Text size="sm" span style={{ whiteSpace: "nowrap" }}>
@@ -1095,7 +1123,12 @@ function lastPastIndex(rows: Row[]): number {
 }
 
 /** Builds the rows of the entries, oldest first, with names in the reader's language. */
-function toRows(entries: Entry[], reference: Reference, language: string): Row[] {
+function toRows(
+  entries: Entry[],
+  reference: Reference,
+  language: string,
+  projects: ReadonlyMap<string, string>,
+): Row[] {
   const nameOf = (names: Parameters<typeof displayName>[0]) =>
     displayName(names, language, reference.defaultLanguage);
   const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((i) => [i.id, i]));
@@ -1115,6 +1148,7 @@ function toRows(entries: Entry[], reference: Reference, language: string): Row[]
         natureSign: category && natures.get(category.natureId)?.sign,
         transfer: category && natures.get(category.natureId)?.transfer,
         account: account ? nameOf(account.names) : "",
+        project: (entry.projectId && projects.get(entry.projectId)) || "",
       };
     })
     .reverse();
@@ -1269,6 +1303,7 @@ const TableEntry = memo(function TableEntry({
         {entry.compensationId && <CompensationBadge />}
         {entry.split && <SplitBadge entry={entry} />}
         {entry.description}
+        <ProjectBadge name={row.project} />
       </Table.Td>
       <Table.Td>
         <CategoryLabel row={row} />
@@ -1321,6 +1356,7 @@ const CardEntry = memo(function CardEntry({
             {entry.compensationId && <CompensationBadge />}
             {entry.split && <SplitBadge entry={entry} />}
             {entry.description || row.sub}
+            <ProjectBadge name={row.project} />
           </Text>
           <Text size="xs" c="dimmed" truncate>
             {[
@@ -1613,6 +1649,7 @@ export function Journal({
     null;
   const [subCategories, setSubCategories] = useState<Set<string> | null>(null);
   const [status, setStatus] = useState<"all" | "true" | "false" | "compensations">("all");
+  const [projectId, setProjectId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [q] = useDebouncedValue(search, 300);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1670,6 +1707,7 @@ export function Journal({
       accountId: accountId ?? undefined,
       compensations: status === "compensations" ? "true" : undefined,
       subCategoryIds: subCategories ? [...subCategories].join(",") : undefined,
+      projectId: projectId ?? undefined,
       reconciled: status === "all" || status === "compensations" ? undefined : status,
       q: q || undefined,
       limit: LOAD_LIMIT,
@@ -1679,10 +1717,17 @@ export function Journal({
     accountId !== null || (reference.data !== undefined && accounts.length === 0),
   );
 
+  const projects = useProjects(bookId);
+  const projectNames = useMemo(
+    () => new Map((projects.data?.projects ?? []).map((p) => [p.id, p.name])),
+    [projects.data],
+  );
   const rows = useMemo(
     () =>
-      list.data && reference.data ? toRows(list.data.entries, reference.data, i18n.language) : [],
-    [list.data, reference.data, i18n.language],
+      list.data && reference.data
+        ? toRows(list.data.entries, reference.data, i18n.language, projectNames)
+        : [],
+    [list.data, reference.data, i18n.language, projectNames],
   );
   // The budget lines: of the years the period reaches, and of the last two, whatever the
   // period, so that a past line left unreconciled is always reported.
@@ -1794,6 +1839,8 @@ export function Journal({
       (months && !months.has(month)) ||
       (accountId && line.accountId !== accountId) ||
       (status !== "all" && String(line.reconciled) !== status) ||
+      // A budget line belongs to no project.
+      projectId ||
       (subCategories && !subsOfCategory.get(line.categoryId)?.some((id) => subCategories.has(id)))
     ) {
       continue;
@@ -1838,7 +1885,9 @@ export function Journal({
   const canAdd =
     ref.accounts.some((a) => !a.archived) && ref.subCategories.some((s) => !s.archived);
   const canCompensate = ref.subCategories.filter((s) => !s.archived).length > 1;
-  const activeFilters = [subCategories, status !== "all" ? status : null].filter(Boolean).length;
+  const activeFilters = [subCategories, status !== "all" ? status : null, projectId].filter(
+    Boolean,
+  ).length;
 
   const entryProps = (row: Row): EntryViewProps => ({
     row,
@@ -1851,6 +1900,9 @@ export function Journal({
     onSelect,
   });
 
+  const filterProjects = (projects.data?.projects ?? [])
+    .map((p) => ({ value: p.id, label: p.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   const moreFilters = (
     <>
       <CategoryFilter
@@ -1873,6 +1925,19 @@ export function Journal({
         value={status}
         onChange={(value) => value && setStatus(value as typeof status)}
       />
+      {filterProjects.length > 0 && (
+        <Select
+          size="xs"
+          aria-label={t("project.one")}
+          placeholder={t("project.all")}
+          clearable
+          searchable
+          w={isMobile ? undefined : 180}
+          data={filterProjects}
+          value={projectId}
+          onChange={setProjectId}
+        />
+      )}
     </>
   );
 
@@ -2009,6 +2074,7 @@ export function Journal({
       {selecting && (
         <BulkBar
           reference={ref}
+          bookId={bookId}
           entries={tickable}
           selected={ticked}
           // Not on what a filter being typed or loaded is about to replace.
@@ -2030,6 +2096,7 @@ export function Journal({
               onClick={() => {
                 setMonths(overdueMonths);
                 setStatus("false");
+                setProjectId(null);
                 setSubCategories(null);
                 setSearch("");
               }}

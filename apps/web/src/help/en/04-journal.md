@@ -35,7 +35,7 @@ An entry counts in the month of its date. When it falls just before or just afte
 
 ## Acting on several entries
 
-Filter the journal, then click **Select** (on a phone, under **Filters**): every entry shown is ticked. Untick those to leave alone, then choose **Mark reconciled**, **Mark as forecast**, **Change sub-category** or **Delete**. **Undo** takes back the whole action at once.
+Filter the journal, then click **Select** (on a phone, under **Filters**): every entry shown is ticked. Untick those to leave alone, then choose **Mark reconciled**, **Mark as forecast**, **Change sub-category**, **Set the project** (see [Projects](04-projects.md)) or **Delete**. **Undo** takes back the whole action at once.
 
 - Only the entries loaded are concerned: on a long period, the journal tells how many it shows.
 - **Delete** leaves the sides of transfers and the parts of splits: open one to delete the whole.

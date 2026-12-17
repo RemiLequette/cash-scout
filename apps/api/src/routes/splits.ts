@@ -17,6 +17,7 @@ import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
 import {
   accountOf,
   bookCurrencyOf,
+  checkProject,
   entryColumns,
   outEntry,
   refuseTransferSubCategory,
@@ -77,6 +78,7 @@ async function writeParts(tx: Tx, bookId: string, id: string, input: Input, curr
     .set({ splitRemainder: false })
     .where(and(eq(journalEntry.splitId, id), eq(journalEntry.splitRemainder, true)));
 
+  const inherited = current[0]?.projectId ?? null;
   const reconciled = input.reconciled ?? current[0]?.reconciled ?? false;
   const monthShifted = input.monthShifted ?? current[0]?.monthShifted ?? false;
   for (const part of input.parts) {
@@ -90,6 +92,10 @@ async function writeParts(tx: Tx, bookId: string, id: string, input: Input, curr
       used.has(part.subCategoryId),
     );
     await refuseTransferSubCategory(tx, bookId, part.subCategoryId);
+    // A part left without a project keeps its own; a new one takes the project of what it splits.
+    const projectId =
+      part.projectId === undefined ? (old ? old.projectId : inherited) : part.projectId;
+    await checkProject(tx, bookId, projectId, old?.projectId);
     const amount = checked(() => parseAmount(part.amount, account.currency));
     const values = {
       date: input.date,
@@ -101,6 +107,7 @@ async function writeParts(tx: Tx, bookId: string, id: string, input: Input, curr
       bookAmount: checked(() => bookAmount(amount, rate, bookCurrency)).minor,
       reconciled,
       monthShifted,
+      projectId,
       splitId: alone ? null : id,
       splitRemainder: !alone && part.remainder,
       ...(input.planned && { plannedAmount: amount.minor }),

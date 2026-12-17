@@ -61,12 +61,14 @@ async function filledBook() {
   const current = await account("Courant");
   const savings = await account("Épargne");
 
+  const trip = await create("/projects", { name: "Voyage", startDate: "2026-11-01" });
   await create("/journal", {
     date: "2026-11-03",
     accountId: current,
     subCategoryId: sub,
     description: "Boulangerie",
     amount: "-12.50",
+    projectId: trip,
   });
   await create("/transfers", {
     date: "2026-11-04",
@@ -150,6 +152,7 @@ describe("book export and import", () => {
     const first = await exportOf(owner, bookId);
     for (const name of [
       "journal_entry",
+      "project",
       "transfer",
       "category_budget",
       "balance_nature",
@@ -167,6 +170,9 @@ describe("book export and import", () => {
     expect(withoutIds(second)).toEqual(withoutIds(first));
     // The imported lines still know their entries, so the import can be undone.
     expect(second.tables.import_line!.filter((l) => l.entryId).length).toBeGreaterThan(0);
+    // An entry keeps its project, which was renumbered with the rest.
+    const projectId = second.tables.project![0]!.id;
+    expect(second.tables.journal_entry!.filter((e) => e.projectId === projectId)).toHaveLength(1);
 
     // The same balances, whatever the order the accounts come in.
     const balances = async (path: string) => {

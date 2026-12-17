@@ -3,6 +3,7 @@ import {
   bookAmount,
   budgetMonth,
   bulkDeleteSchema,
+  bulkProjectSchema,
   bulkSubCategorySchema,
   entryInputSchema,
   entryUpdateSchema,
@@ -42,8 +43,10 @@ import {
   book,
   bookAccount,
   category,
+  compensation,
   journalEntry,
   nature,
+  project,
   split,
   subCategory,
 } from "../db/schema.js";
@@ -109,6 +112,25 @@ function originalOf(amount: string | null | undefined, currency: string | null |
   };
 }
 
+/** A project of the book, for an entry; an archived one only stays on the entries that have it. */
+export function projectOf(tx: Tx, bookId: string, id: string) {
+  return tx
+    .select({ archivedAt: project.archivedAt })
+    .from(project)
+    .where(and(eq(project.id, id), eq(project.bookId, bookId)));
+}
+
+/** Checks the project an entry is given: unknown or newly archived ones are refused. */
+export async function checkProject(
+  tx: Tx,
+  bookId: string,
+  projectId: string | null | undefined,
+  current?: string | null,
+) {
+  if (!projectId) return;
+  await usable(projectOf(tx, bookId, projectId), "project", projectId === current);
+}
+
 export const entryColumns = {
   version: journalEntry.version,
   id: journalEntry.id,
@@ -131,6 +153,7 @@ export const entryColumns = {
   compensationSide: journalEntry.compensationSide,
   splitId: journalEntry.splitId,
   splitRemainder: journalEntry.splitRemainder,
+  projectId: journalEntry.projectId,
   loanId: journalEntry.loanId,
   loanPart: journalEntry.loanPart,
   createdAt: journalEntry.createdAt,
@@ -235,6 +258,7 @@ export async function createEntry(
   const account = await usable(accountOf(tx, bookId, input.accountId), "account");
   await usable(subCategoryOf(tx, bookId, input.subCategoryId), "sub-category");
   await refuseTransferForPlainEntry(tx, bookId, input.subCategoryId);
+  await checkProject(tx, bookId, input.projectId);
   const bookCurrency = await bookCurrencyOf(tx, bookId);
   const amount = checked(() => parseAmount(input.amount, account.currency));
   const rate = checked(() => resolveRate(account.currency, bookCurrency, input.exchangeRate));
@@ -253,6 +277,7 @@ export async function createEntry(
       ...originalOf(input.originalAmount, input.originalCurrency),
       reconciled: input.reconciled ?? false,
       monthShifted: input.monthShifted ?? false,
+      projectId: input.projectId ?? null,
     })
     .returning(entryColumns);
   return outEntry(created!, account.currency, bookCurrency);
@@ -285,6 +310,12 @@ export async function updateEntry(
     throw new HTTPException(400, {
       message: "This entry is one side of a transfer: change the transfer",
     });
+  }
+  if (current.transferId && input.projectId) {
+    throw new HTTPException(400, { message: "A transfer has no project" });
+  }
+  if (input.projectId !== undefined) {
+    await checkProject(tx, bookId, input.projectId, current.projectId);
   }
   if (input.planned && current.reconciled) {
     throw new HTTPException(400, {
@@ -327,6 +358,7 @@ export async function updateEntry(
       subCategoryId: input.subCategoryId,
       description: input.description,
       reconciled: input.reconciled,
+      projectId: input.projectId,
       amount: amount.minor,
       // Written in the budget's plan: the plan and the expected amount move together.
       plannedAmount: input.planned ? amount.minor : undefined,
@@ -470,6 +502,42 @@ export async function recategorizeEntries(
   return updated.length;
 }
 
+/**
+ * Gives a project, or none, to the entries among those given. The sides of
+ * transfers have none. A split or a compensation changes revision with its entries.
+ */
+export async function projectEntries(
+  tx: Tx,
+  bookId: string,
+  ids: string[],
+  projectId: string | null,
+) {
+  await checkProject(tx, bookId, projectId);
+  const updated = await tx
+    .update(journalEntry)
+    .set({ projectId })
+    .where(
+      and(
+        eq(journalEntry.bookId, bookId),
+        inArray(journalEntry.id, ids),
+        isNull(journalEntry.transferId),
+      ),
+    )
+    .returning({ splitId: journalEntry.splitId, compensationId: journalEntry.compensationId });
+  const splitIds = new Set(updated.flatMap((row) => (row.splitId ? [row.splitId] : [])));
+  for (const id of splitIds) await touchSplit(tx, bookId, id);
+  const compensationIds = new Set(
+    updated.flatMap((row) => (row.compensationId ? [row.compensationId] : [])),
+  );
+  for (const id of compensationIds) {
+    await tx
+      .update(compensation)
+      .set({ updatedAt: new Date() })
+      .where(and(eq(compensation.id, id), eq(compensation.bookId, bookId)));
+  }
+  return updated.length;
+}
+
 /** The parts of splits, by split. */
 export async function splitsOf(tx: Tx, bookId: string, ids: string[]) {
   const parts = new Map<string, EntryRow[]>();
@@ -492,6 +560,7 @@ function outSplit(parts: EntryRow[], currency: string) {
     parts: parts.map((p) => ({
       id: p.id,
       subCategoryId: p.subCategoryId,
+      projectId: p.projectId,
       description: p.description,
       amount: text(p.amount),
       plannedAmount: text(p.plannedAmount),
@@ -521,6 +590,7 @@ export function journalRoutes(db: Db) {
           if (query.subCategoryId) {
             filters.push(eq(journalEntry.subCategoryId, query.subCategoryId));
           }
+          if (query.projectId) filters.push(eq(journalEntry.projectId, query.projectId));
           if (query.months) {
             filters.push(
               query.months.length > 0
@@ -873,6 +943,17 @@ export function journalRoutes(db: Db) {
         const updated = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           return recategorizeEntries(tx, bookId, ids, subCategoryId);
+        });
+        return c.json({ updated });
+      })
+
+      .post("/bulk-project", zValidator("json", bulkProjectSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const { ids, projectId } = c.req.valid("json");
+        const updated = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          return projectEntries(tx, bookId, ids, projectId);
         });
         return c.json({ updated });
       })

@@ -50,6 +50,8 @@ export const entryInputSchema = z
     reconciled: z.boolean().optional(),
     /** Counts in the budget of the month before or after its date's (see budget-month.ts). */
     monthShifted: z.boolean().optional(),
+    /** The project the entry belongs to (see docs/projects.md). */
+    projectId: z.uuid().nullable().optional(),
     /**
      * Part of the budget's plan: the planned amount is then the amount. An entry
      * made in the journal is not planned, and its planned amount is 0.
@@ -78,6 +80,7 @@ export const entryUpdateSchema = z
     originalCurrency: currencySchema.nullable(),
     reconciled: z.boolean(),
     monthShifted: z.boolean(),
+    projectId: z.uuid().nullable(),
     planned: z.boolean(),
     version: versionSchema,
   })
@@ -103,6 +106,8 @@ const splitPartSchema = z.object({
   amount: amountTextSchema,
   /** Takes what the other parts leave of the bank amount. */
   remainder: z.boolean().default(false),
+  /** The project of this part; the parts of a split may belong to different ones. */
+  projectId: z.uuid().nullable().optional(),
 });
 
 const splitFields = {
@@ -215,6 +220,9 @@ const compensationFields = {
   minusSubCategoryId: z.uuid(),
   /** In the book currency. */
   amount: positiveAmountSchema,
+  /** The project of each side, if any (see docs/projects.md). */
+  plusProjectId: z.uuid().nullable(),
+  minusProjectId: z.uuid().nullable(),
 };
 
 const differentSides = {
@@ -224,7 +232,12 @@ const differentSides = {
 
 /** Creating a compensation: its two sides are made together (see docs/compensations.md). */
 export const compensationInputSchema = z
-  .object({ ...compensationFields, description: descriptionSchema.default("") })
+  .object({
+    ...compensationFields,
+    description: descriptionSchema.default(""),
+    plusProjectId: compensationFields.plusProjectId.optional(),
+    minusProjectId: compensationFields.minusProjectId.optional(),
+  })
   .refine((c) => c.plusSubCategoryId !== c.minusSubCategoryId, differentSides);
 export type CompensationInput = z.input<typeof compensationInputSchema>;
 
@@ -272,6 +285,8 @@ export const journalQuerySchema = z.object({
   accountId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
   subCategoryId: z.uuid().optional(),
+  /** Only the entries of this project. */
+  projectId: z.uuid().optional(),
   /** Only these sub-categories, comma-separated; an empty list matches no entry. */
   subCategoryIds: z
     .string()

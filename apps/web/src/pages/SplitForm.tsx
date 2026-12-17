@@ -35,6 +35,7 @@ import {
   useSplit,
   type Split,
 } from "../journal";
+import { useProjectOptions } from "../projects";
 import { useNameOf, useSubCategoryOptions, type Reference } from "../reference";
 import { DateField } from "./DateField";
 import type { Draft } from "./Journal";
@@ -46,6 +47,8 @@ interface PartDraft {
   description: string;
   /** Not used by the remainder, whose amount follows. */
   amount: string;
+  /** The project of this part, if any: the parts may belong to different ones. */
+  projectId: string | null;
 }
 
 /** What the form edits: an existing split (id) or a new one. */
@@ -65,7 +68,12 @@ export interface SplitDraft {
   remainder: number;
 }
 
-const newPart = (): PartDraft => ({ subCategoryId: null, description: "", amount: "" });
+const newPart = (projectId: string | null = null): PartDraft => ({
+  subCategoryId: null,
+  description: "",
+  amount: "",
+  projectId,
+});
 
 const emptyDraft = (): SplitDraft => ({
   date: today(),
@@ -89,12 +97,14 @@ export function splitFromEntry(entry: Draft): SplitDraft {
     reconciled: entry.reconciled,
     keptMonth: entry.keptMonth,
     parts: [
-      newPart(),
+      // The new part starts in the project of what it is taken from.
+      newPart(entry.projectId),
       {
         id: entry.id,
         subCategoryId: entry.subCategoryId,
         description: entry.description,
         amount: "",
+        projectId: entry.projectId,
       },
     ],
     remainder: 1,
@@ -121,6 +131,7 @@ function draftOf(split: Split): SplitDraft {
       subCategoryId: part.subCategoryId,
       description: part.description,
       amount: part.amount,
+      projectId: part.projectId,
     })),
     remainder: Math.max(
       0,
@@ -165,6 +176,7 @@ function bodyOf(draft: SplitDraft, currency: string, bookCurrency: string) {
       description: part.description,
       amount: i === draft.remainder ? rest : decimalInput(part.amount),
       remainder: i === draft.remainder,
+      projectId: part.projectId,
     })),
   };
   // A saved split left with its remainder alone becomes an ordinary entry.
@@ -219,6 +231,10 @@ function Fields({
     reference.categories.filter((c) => !transferNatures.has(c.natureId)).map((c) => c.id),
   );
 
+  const projectOptions = useProjectOptions(
+    bookId,
+    initial.parts.map((p) => p.projectId),
+  );
   const rest = remainderOf(draft, currency);
   const body = bodyOf(draft, currency, bookCurrency);
 
@@ -291,6 +307,7 @@ function Fields({
             <Table.Tr>
               <Table.Th>{t("journal.subCategory")}</Table.Th>
               <Table.Th>{t("journal.description")}</Table.Th>
+              {projectOptions.length > 0 && <Table.Th>{t("project.one")}</Table.Th>}
               <Table.Th w={120} ta="right">
                 {t("journal.amount")}
               </Table.Th>
@@ -320,6 +337,18 @@ function Fields({
                       onChange={(e) => patchPart(index, { description: e.currentTarget.value })}
                     />
                   </Table.Td>
+                  {projectOptions.length > 0 && (
+                    <Table.Td>
+                      <Select
+                        aria-label={t("project.one")}
+                        searchable
+                        clearable
+                        data={projectOptions}
+                        value={part.projectId}
+                        onChange={(value) => patchPart(index, { projectId: value })}
+                      />
+                    </Table.Td>
+                  )}
                   <Table.Td>
                     <TextInput
                       aria-label={t("journal.amount")}

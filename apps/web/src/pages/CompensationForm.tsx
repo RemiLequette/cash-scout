@@ -9,6 +9,7 @@ import {
   useJournalChange,
   type Compensation,
 } from "../journal";
+import { useProjectOptions } from "../projects";
 import { useNameOf, useSubCategoryOptions, type Reference } from "../reference";
 
 /** What the form edits: an existing compensation (id) or a new one, possibly a duplicate. */
@@ -21,6 +22,9 @@ export interface CompensationDraft {
   accountId: string | null;
   plusSubCategoryId: string | null;
   minusSubCategoryId: string | null;
+  /** The project of each side, if any. */
+  plusProjectId: string | null;
+  minusProjectId: string | null;
   amount: string;
 }
 
@@ -30,6 +34,8 @@ const emptyDraft = (accountId: string | null): CompensationDraft => ({
   accountId,
   plusSubCategoryId: null,
   minusSubCategoryId: null,
+  plusProjectId: null,
+  minusProjectId: null,
   amount: "",
 });
 
@@ -41,6 +47,8 @@ const draftOf = (compensation: Compensation): CompensationDraft => ({
   accountId: compensation.plus.accountId,
   plusSubCategoryId: compensation.plus.subCategoryId,
   minusSubCategoryId: compensation.minus.subCategoryId,
+  plusProjectId: compensation.plus.projectId,
+  minusProjectId: compensation.minus.projectId,
   amount: compensation.plus.amount,
 });
 
@@ -58,6 +66,8 @@ function validate(
     accountId: draft.accountId ?? "",
     plusSubCategoryId: draft.plusSubCategoryId ?? "",
     minusSubCategoryId: draft.minusSubCategoryId ?? "",
+    plusProjectId: draft.plusProjectId,
+    minusProjectId: draft.minusProjectId,
     amount: decimalInput(draft.amount),
   };
   const parsed = compensationInputSchema.safeParse(candidate);
@@ -97,6 +107,7 @@ function Fields({
   const [shown, setShown] = useState<Partial<Record<Field, true>>>({});
   const set = (patch: Partial<CompensationDraft>) => setDraft({ ...draft, ...patch });
   const { body, errors } = validate(draft, bookCurrency);
+  const projectOptions = useProjectOptions(bookId, [initial.plusProjectId, initial.minusProjectId]);
   const error = (field: Field) => (shown[field] ? t(`compensation.invalid.${field}`) : undefined);
 
   // Both sides sit on one account in the book currency; an archived one only
@@ -180,6 +191,16 @@ function Fields({
           error={error("plusSubCategoryId")}
           onChange={(value) => set({ plusSubCategoryId: value })}
         />
+        {projectOptions.length > 0 && (
+          <Select
+            label={t("compensation.plusProject")}
+            searchable
+            clearable
+            data={projectOptions}
+            value={draft.plusProjectId}
+            onChange={(value) => set({ plusProjectId: value })}
+          />
+        )}
         <Select
           label={t("compensation.minus")}
           required
@@ -189,6 +210,16 @@ function Fields({
           error={error("minusSubCategoryId")}
           onChange={(value) => set({ minusSubCategoryId: value })}
         />
+        {projectOptions.length > 0 && (
+          <Select
+            label={t("compensation.minusProject")}
+            searchable
+            clearable
+            data={projectOptions}
+            value={draft.minusProjectId}
+            onChange={(value) => set({ minusProjectId: value })}
+          />
+        )}
         <TextInput
           label={t("journal.description")}
           maxLength={500}

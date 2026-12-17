@@ -76,7 +76,8 @@
     "yearStartLocked": "Un budget existe : le mois ne peut plus changer.",
     "demoDate": "Date de démo",
     "demoDateHint": "Livre de démo : il est montré à cette date au lieu d'aujourd'hui. Vide pour un vrai livre.",
-    "demoBadge": "Démo · {date}"
+    "demoBadge": "Démo · {date}",
+    "projects": "Projets"
   },
   "admin": {
     "title": "Utilisateurs",
@@ -708,6 +709,41 @@
       "plusSubCategoryId": "Choisissez une sous-catégorie.",
       "minusSubCategoryId": "Choisissez une sous-catégorie, différente de la première.",
       "amount": "Saisissez un montant positif, avec au plus les décimales de la devise."
+    },
+    "plusProject": "Projet en +",
+    "minusProject": "Projet en −"
+  },
+  "project": {
+    "one": "Projet",
+    "all": "Tous les projets",
+    "title": "Projets",
+    "new": "Nouveau projet",
+    "edit": "Modifier le projet",
+    "editButton": "Modifier",
+    "name": "Nom",
+    "start": "Début",
+    "end": "Fin",
+    "endBeforeStart": "La fin est avant le début.",
+    "period": "Période",
+    "entries": "Écritures",
+    "cost": "Coût net",
+    "archived": "Archivé",
+    "showArchived": "Afficher les projets archivés",
+    "empty": "Aucun projet pour l'instant.",
+    "noEntries": "Aucune écriture n'appartient encore à ce projet.",
+    "back": "← Tous les projets",
+    "archive": "Archiver",
+    "unarchive": "Restaurer",
+    "deleteConfirm": "{count, plural, =0 {Supprimer ce projet ?} one {Supprimer ce projet ? Son écriture reste dans le journal, sans projet.} other {Supprimer ce projet ? Ses # écritures restent dans le journal, sans projet.}}",
+    "byCategory": "Par catégorie",
+    "byMonth": "Par mois",
+    "month": "Mois",
+    "entriesList": "Écritures",
+    "bulk": {
+      "action": "Définir le projet",
+      "none": "Aucun projet",
+      "apply": "{count, plural, one {Définir # écriture} other {Définir # écritures}}",
+      "remove": "{count, plural, one {Retirer le projet de # écriture} other {Retirer le projet de # écritures}}"
     }
   },
   "split": {
