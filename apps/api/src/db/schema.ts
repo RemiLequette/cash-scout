@@ -441,6 +441,34 @@ export const compensation = pgTable(
 export const compensationSide = pgEnum("compensation_side", ["plus", "minus"]);
 
 /**
+ * A project: a subject whose spending is followed across categories and months,
+ * a trip or works on a house (see docs/projects.md). A lens on the journal, not a
+ * bucket: it changes no budget. An entry belongs to at most one project.
+ */
+export const project = pgTable(
+  "project",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    name: text("name").notNull(),
+    /** For information: the period of the project. */
+    startDate: date("start_date", { mode: "string" }),
+    endDate: date("end_date", { mode: "string" }),
+    archivedAt: archivedAt(),
+    ...timestamps,
+    version: version(),
+  },
+  (t) => [
+    unique().on(t.id, t.bookId),
+    unique("project_book_name_unique").on(t.bookId, t.name),
+    check(
+      "project_dates_check",
+      sql`${t.startDate} IS NULL OR ${t.endDate} IS NULL OR ${t.startDate} <= ${t.endDate}`,
+    ),
+  ],
+);
+
+/**
  * One bank movement counting in several sub-categories (see docs/splits.md):
  * journal entries, its parts, that share the account, date, month shift and
  * reconciled state. The bank amount is their sum and is not stored.
@@ -790,6 +818,8 @@ export const journalEntry = pgTable(
     splitId: uuid("split_id"),
     /** The part of a split that takes what the others leave of the bank amount. */
     splitRemainder: boolean("split_remainder").notNull().default(false),
+    /** The project the entry belongs to; never a side of a transfer. */
+    projectId: uuid("project_id"),
     /** The loan whose schedule planned the entry. */
     loanId: uuid("loan_id"),
     /** What the entry is of its loan: its payment, its insurance paid apart, or a penalty. */
@@ -832,6 +862,12 @@ export const journalEntry = pgTable(
       sql`(${t.splitId} IS NOT NULL OR NOT ${t.splitRemainder}) AND (${t.splitId} IS NULL OR (${t.transferId} IS NULL AND ${t.compensationId} IS NULL))`,
     ),
     index("journal_entry_split_idx").on(t.splitId),
+    foreignKey({
+      columns: [t.projectId, t.bookId],
+      foreignColumns: [project.id, project.bookId],
+    }),
+    index("journal_entry_project_idx").on(t.projectId),
+    check("journal_entry_project_check", sql`${t.projectId} IS NULL OR ${t.transferId} IS NULL`),
     foreignKey({
       columns: [t.loanId, t.bookId],
       foreignColumns: [loan.id, loan.bookId],

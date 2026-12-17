@@ -27,6 +27,7 @@ import { holdingRoutes } from "./holdings.js";
 import { journalRoutes } from "./journal.js";
 import { loanRoutes } from "./loans.js";
 import { netWorthRoutes } from "./net-worth.js";
+import { projectRoutes } from "./projects.js";
 import { statementRoutes } from "./statements.js";
 import { transferRoutes } from "./transfers.js";
 import { referenceRoutes } from "./reference.js";
@@ -239,6 +240,7 @@ export function booksRoutes(db: Db, events: BookEvents) {
       .route("/:bookId/transfers", transferRoutes(db))
       .route("/:bookId/compensations", compensationRoutes(db))
       .route("/:bookId/splits", splitRoutes(db))
+      .route("/:bookId/projects", projectRoutes(db))
       .route("/:bookId/reference", referenceRoutes(db))
       .route("/:bookId/statements", statementRoutes(db))
       .route("/:bookId", undoRoutes(db))

@@ -49,6 +49,8 @@ export interface JournalFilters {
   accountId?: string;
   categoryId?: string;
   subCategoryId?: string;
+  /** Only the entries of this project. */
+  projectId?: string;
   /** Comma-separated; "" shows nothing. */
   subCategoryIds?: string;
   /** Comma-separated months ("2026-11"); "" shows nothing. */
@@ -203,6 +205,7 @@ export type JournalChange =
   | { action: "reconcile"; ids: string[]; reconciled: boolean }
   | { action: "bulkDelete"; ids: string[] }
   | { action: "bulkSubCategory"; ids: string[]; subCategoryId: string }
+  | { action: "bulkProject"; ids: string[]; projectId: string | null }
   | { action: "createTransfer"; body: TransferInput }
   | { action: "updateTransfer"; id: string; body: TransferUpdate }
   | { action: "deleteTransfer"; id: string }
@@ -247,6 +250,14 @@ export function useJournalChange(bookId: string) {
             journal["bulk-sub-category"].$post({
               param,
               json: { ids: change.ids, subCategoryId: change.subCategoryId },
+            }),
+          );
+          return;
+        case "bulkProject":
+          await unwrap(
+            journal["bulk-project"].$post({
+              param,
+              json: { ids: change.ids, projectId: change.projectId },
             }),
           );
           return;

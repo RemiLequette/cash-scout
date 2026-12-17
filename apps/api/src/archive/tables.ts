@@ -27,6 +27,7 @@ import {
   loan,
   loanEvent,
   nature,
+  project,
   split,
   subCategory,
   transfer,
@@ -60,6 +61,7 @@ export const ARCHIVED: readonly ArchivedTable[] = [
   { table: transfer, references: {} },
   { table: compensation, references: {} },
   { table: split, references: {} },
+  { table: project, references: {} },
   { table: importFormat, references: {} },
   { table: importBatch, references: { accountId: bookAccount, formatId: importFormat } },
   {
@@ -83,6 +85,7 @@ export const ARCHIVED: readonly ArchivedTable[] = [
       transferId: transfer,
       compensationId: compensation,
       splitId: split,
+      projectId: project,
       importBatchId: importBatch,
       loanId: loan,
     },

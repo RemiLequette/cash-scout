@@ -17,10 +17,12 @@ export type BookScope = (typeof bookScopes)[number];
  */
 export function scopeOfPath(path: string): BookScope {
   const segment = /\/books\/[^/]+\/([^/]+)/.exec(path)?.[1];
-  // A transfer or a compensation is two journal entries, and a plan writes the journal.
+  // A transfer or a compensation is two journal entries, a project is read through them,
+  // and a plan writes the journal.
   if (
     segment === "transfers" ||
     segment === "compensations" ||
+    segment === "projects" ||
     /\/(budgets|loans\/[^/]+)\/plan$/.test(path)
   )
     return "journal";

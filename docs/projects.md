@@ -2,7 +2,7 @@
 
 Design notes from a brainstorm.
 
-**Status:** not built. The decisions below are settled; what is left open is listed at the end.
+**Built:** the model and API (`/books/:bookId/projects`, `?projectId=` and `bulk-project` on the journal), the Projects page and the page of a project, the Project field in the entry, split and compensation forms, the selection action and the filter of the journal, the book export, the online help and the README. The year-long demo book has no project yet.
 
 ## Intent
 
@@ -12,7 +12,7 @@ A sub-category says what an entry is, a category says how it is treated (budget)
 
 ## Model
 
-A **project** is reference data of the book, like a nature or a holding type: a name and an archived state. No kind is hard-coded. It may have a start and an end date, for information: they help to propose the project and to archive it once over. Projects may last several years.
+A **project** is reference data of the book, like a nature or a holding type: a name and an archived state. No kind is hard-coded. The name is plain text, not one per language of the book: "Japan 2027" has no translation, and two projects of a book do not share a name. It may have a start and an end date, for information; they are not yet used to propose the project. Projects may last several years.
 
 A journal entry has **zero or one project**. This is a nullable key on `journal_entry`, as `split_id` and `loan_id` are.
 
@@ -31,20 +31,20 @@ A project changes no total elsewhere. An entry of a project still counts in the 
 Tagging one entry at a time would not be used. So:
 
 - The **form** of an entry has a Project field.
-- In the **journal**, a selection of several entries can be given a project, or have it removed. A filter by project, and the usual filters by date and account, help to select the entries of a stay.
-- A part of a split is tagged as any entry; splitting an entry keeps its project on every part, to be changed by hand.
-- Duplicating or copying the previous year keeps the project of the entry.
+- In the **journal**, a selection of several entries can be given a project, or have it removed. The sides of transfers in the selection are left alone, and the action says how many. The usual filters by date and account, and a filter by project, help to select the entries of a stay. As the journal shows one account at a time, the filter combines with that account.
+- A part of a split is tagged as any entry. Splitting an entry gives the new part the entry's project, to be changed in the form; a part left without a project in a request keeps its own.
+- Duplicating an entry keeps its project. Copying the previous year in the budget's plan does not: a project is a subject of its own time.
 
 ## The project page
 
-One page per project:
+One page per project, from the **Projects** entry of the book's menu:
 
-- the net cost, and the number of entries;
-- the breakdown by category, then by sub-category;
-- the timeline, by month (by day when the project is short);
-- the list of its entries.
+- the net cost, which reads as a cost (spending positive, refunds and income reducing it), and the number of entries;
+- the breakdown by category, then by sub-category, the heaviest first;
+- the timeline, by month, when the entries span several months;
+- the list of its entries, over all accounts, read-only.
 
-Archiving a project hides it from the choices of the form; its entries keep it.
+Archiving a project hides it from the choices of the forms; its entries keep it. Deleting one clears the project of its entries, in one action that can be undone.
 
 ## Planning
 
@@ -54,9 +54,9 @@ The planned amount of an entry already exists, and forecast entries are allowed.
 
 - **Undo and redo:** the new table needs the undo trigger and deferrable foreign keys, as the other tables of the book.
 - **Book export and import:** projects and the key on entries join the file.
-- **Demo books:** one example project, with dates relative to the demo date.
+- **Demo books:** an example project in the demo book is still to be added (the book file is not generated).
 - **Entry suggestions:** unchanged.
-- **MCP server:** the projects and the entries' project are exposed read-only, once the server exists (see [MCP](mcp.md)).
+- **MCP server:** the entries' `projectId` is already in what the server reads; the list of projects and their totals are not exposed yet (see [MCP](mcp.md)).
 - **Documentation:** README (journal), online help in English and French.
 
 ## Left for later

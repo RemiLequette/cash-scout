@@ -2,6 +2,7 @@ import { Button, Checkbox, Group, Modal, Select, Stack } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Entry, JournalChange } from "../journal";
+import { useProjectOptions } from "../projects";
 import { usePlainSubCategoryOptions, type Reference } from "../reference";
 
 /** A side of a transfer or a compensation, or a part of a split, goes only with its whole. */
@@ -12,6 +13,7 @@ const deletable = (e: Entry) => !e.transferId && !e.compensationId && !e.splitId
  * can change, and tells how many it leaves.
  */
 export function BulkBar({
+  bookId,
   reference,
   entries,
   selected,
@@ -20,6 +22,7 @@ export function BulkBar({
   onChange,
   onClose,
 }: {
+  bookId: string;
   reference: Reference;
   /** The entries shown that can be ticked. */
   entries: Entry[];
@@ -34,7 +37,10 @@ export function BulkBar({
   const { t } = useTranslation();
   const [choosing, setChoosing] = useState(false);
   const [subCategoryId, setSubCategoryId] = useState<string | null>(null);
+  const [projecting, setProjecting] = useState(false);
+  const [projectId, setProjectId] = useState<string | null>(null);
   const options = usePlainSubCategoryOptions(reference);
+  const projectOptions = useProjectOptions(bookId);
   const none = busy || selected.length === 0;
 
   const category = reference.subCategories.find((s) => s.id === subCategoryId)?.categoryId;
@@ -44,6 +50,8 @@ export function BulkBar({
     (e) => !e.transferId && !e.compensationId && !(toTransfer && e.splitId),
   );
   const toDelete = selected.filter(deletable);
+  // The sides of a transfer have no project.
+  const projectable = selected.filter((e) => !e.transferId);
 
   const withLeft = (text: string, count: number) =>
     count > 0 ? `${text} ${t("journal.bulk.left", { count })}` : text;
@@ -80,6 +88,11 @@ export function BulkBar({
       <Button size="xs" variant="default" disabled={none} onClick={() => setChoosing(true)}>
         {t("journal.bulk.subCategory")}
       </Button>
+      {projectOptions.length > 0 && (
+        <Button size="xs" variant="default" disabled={none} onClick={() => setProjecting(true)}>
+          {t("project.bulk.action")}
+        </Button>
+      )}
       <Button
         size="xs"
         variant="default"
@@ -125,6 +138,48 @@ export function BulkBar({
               {withLeft(
                 t("journal.bulk.apply", { count: changeable.length }),
                 selected.length - changeable.length,
+              )}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={projecting}
+        onClose={() => setProjecting(false)}
+        title={t("project.bulk.action")}
+      >
+        <Stack>
+          <Select
+            aria-label={t("project.one")}
+            placeholder={t("project.bulk.none")}
+            searchable
+            clearable
+            data={projectOptions}
+            value={projectId}
+            onChange={setProjectId}
+            data-autofocus
+          />
+          <Group justify="flex-end" gap="xs">
+            <Button variant="default" onClick={() => setProjecting(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={busy || projectable.length === 0}
+              onClick={() => {
+                onChange({
+                  action: "bulkProject",
+                  ids: projectable.map((e) => e.id),
+                  projectId,
+                });
+                setProjecting(false);
+              }}
+            >
+              {withLeft(
+                t(projectId ? "project.bulk.apply" : "project.bulk.remove", {
+                  count: projectable.length,
+                }),
+                selected.length - projectable.length,
               )}
             </Button>
           </Group>

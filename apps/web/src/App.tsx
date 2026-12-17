@@ -72,13 +72,15 @@ function useViewName(view: BookView): string | undefined {
         ? "book.budget"
         : view === "wealth"
           ? "book.wealth"
-          : view === "dashboard"
-            ? "book.dashboard"
-            : view === "evolution"
-              ? "book.evolution"
-              : view === "import"
-                ? "book.import"
-                : "book.settingsAndMembers",
+          : view === "projects"
+            ? "book.projects"
+            : view === "dashboard"
+              ? "book.dashboard"
+              : view === "evolution"
+                ? "book.evolution"
+                : view === "import"
+                  ? "book.import"
+                  : "book.settingsAndMembers",
   );
 }
 
@@ -201,6 +203,9 @@ function NavMenu({
             </Menu.Item>
             <Menu.Item leftSection={mark(view === "wealth")} onClick={() => open("wealth")}>
               {t("book.wealth")}
+            </Menu.Item>
+            <Menu.Item leftSection={mark(view === "projects")} onClick={() => open("projects")}>
+              {t("book.projects")}
             </Menu.Item>
             <Menu.Item leftSection={mark(view === "reference")} onClick={() => open("reference")}>
               {t("book.referenceData")}
@@ -388,6 +393,7 @@ const bookRoute = createRoute({
     tab?: WealthTab;
     holding?: string;
     edit?: string;
+    project?: string;
   } => {
     // The loans have been a part of the wealth since it holds more than them.
     if (search.view === "loans") return { view: "wealth", tab: "loans" };
@@ -410,13 +416,18 @@ const bookRoute = createRoute({
       search.view === "import" ||
       search.view === "settings"
       ? { view: search.view }
-      : search.view === "reference"
-        ? { view: "reference", ...(typeof search.edit === "string" ? { edit: search.edit } : {}) }
-        : {};
+      : search.view === "projects"
+        ? {
+            view: "projects",
+            ...(typeof search.project === "string" ? { project: search.project } : {}),
+          }
+        : search.view === "reference"
+          ? { view: "reference", ...(typeof search.edit === "string" ? { edit: search.edit } : {}) }
+          : {};
   },
   component: function BookPage() {
     const { bookId } = bookRoute.useParams();
-    const { view, tab, holding, edit } = bookRoute.useSearch();
+    const { view, tab, holding, edit, project } = bookRoute.useSearch();
     return (
       <Book
         key={bookId}
@@ -425,6 +436,7 @@ const bookRoute = createRoute({
         tab={tab}
         holding={holding}
         edit={edit}
+        project={project}
       />
     );
   },

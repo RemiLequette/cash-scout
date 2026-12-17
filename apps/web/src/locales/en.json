@@ -76,7 +76,8 @@
     "yearStartLocked": "A budget exists: the month can no longer change.",
     "demoDate": "Demo date",
     "demoDateHint": "Demo book: it is shown at this date instead of today. Empty for a real book.",
-    "demoBadge": "Demo · {date}"
+    "demoBadge": "Demo · {date}",
+    "projects": "Projects"
   },
   "admin": {
     "title": "Users",
@@ -708,6 +709,41 @@
       "plusSubCategoryId": "Pick a sub-category.",
       "minusSubCategoryId": "Pick a sub-category, different from the first.",
       "amount": "Enter a positive amount with at most the currency's decimals."
+    },
+    "plusProject": "Project in +",
+    "minusProject": "Project in −"
+  },
+  "project": {
+    "one": "Project",
+    "all": "All projects",
+    "title": "Projects",
+    "new": "New project",
+    "edit": "Edit the project",
+    "editButton": "Edit",
+    "name": "Name",
+    "start": "Start",
+    "end": "End",
+    "endBeforeStart": "The end is before the start.",
+    "period": "Period",
+    "entries": "Entries",
+    "cost": "Net cost",
+    "archived": "Archived",
+    "showArchived": "Show archived projects",
+    "empty": "No project yet.",
+    "noEntries": "No entry belongs to this project yet.",
+    "back": "← All projects",
+    "archive": "Archive",
+    "unarchive": "Restore",
+    "deleteConfirm": "{count, plural, =0 {Delete this project?} one {Delete this project? Its # entry stays in the journal, without a project.} other {Delete this project? Its # entries stay in the journal, without a project.}}",
+    "byCategory": "By category",
+    "byMonth": "By month",
+    "month": "Month",
+    "entriesList": "Entries",
+    "bulk": {
+      "action": "Set the project",
+      "none": "No project",
+      "apply": "{count, plural, one {Set # entry} other {Set # entries}}",
+      "remove": "{count, plural, one {Remove the project of # entry} other {Remove the project of # entries}}"
     }
   },
   "split": {

@@ -25,6 +25,7 @@ import { BudgetPage } from "./Budget";
 import { Dashboard } from "./Dashboard";
 import { Evolution } from "./Evolution";
 import { Journal } from "./Journal";
+import { Projects } from "./Projects";
 import { Wealth, type WealthTab } from "./Wealth";
 import { ReferenceData } from "./Reference";
 import { Statements } from "./Statements";
@@ -50,7 +51,15 @@ interface BookData {
 
 /** The parts of a book, chosen in the navigation menu. */
 export type BookView =
-  "journal" | "dashboard" | "evolution" | "budget" | "wealth" | "reference" | "import" | "settings";
+  | "journal"
+  | "dashboard"
+  | "evolution"
+  | "budget"
+  | "wealth"
+  | "projects"
+  | "reference"
+  | "import"
+  | "settings";
 
 export function useBook(bookId: string | undefined) {
   return useQuery({
@@ -66,12 +75,14 @@ function BookView({
   tab,
   holding,
   edit,
+  project,
 }: {
   bookId: string;
   view: BookView;
   tab?: WealthTab;
   holding?: string;
   edit?: string;
+  project?: string;
 }) {
   useBookEvents(bookId);
   const book = useBook(bookId);
@@ -106,6 +117,15 @@ function BookView({
           canEdit={canEdit}
           tab={tab ?? "networth"}
           holding={holding}
+        />
+      );
+    case "projects":
+      return (
+        <Projects
+          bookId={bookId}
+          bookCurrency={book.data.currency}
+          canEdit={canEdit}
+          project={project}
         />
       );
     case "reference":
@@ -430,12 +450,23 @@ export function Book({
   tab,
   holding,
   edit,
+  project,
 }: {
   bookId: string;
   view: BookView;
   tab?: WealthTab;
   holding?: string;
   edit?: string;
+  project?: string;
 }) {
-  return <BookView bookId={bookId} view={view} tab={tab} holding={holding} edit={edit} />;
+  return (
+    <BookView
+      bookId={bookId}
+      view={view}
+      tab={tab}
+      holding={holding}
+      edit={edit}
+      project={project}
+    />
+  );
 }
