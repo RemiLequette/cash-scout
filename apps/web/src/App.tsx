@@ -36,6 +36,7 @@ import { About } from "./pages/About";
 import { Books, useBooks } from "./pages/Books";
 import { Help } from "./pages/Help";
 import { ChangePassword } from "./pages/Password";
+import { Tokens } from "./pages/Tokens";
 import { SignIn } from "./pages/SignIn";
 import { UndoButtons } from "./undo";
 
@@ -151,10 +152,12 @@ function BookTitle({ bookId, view }: { bookId: string; view: BookView }) {
 /** All navigation in one menu: the open book, the books, the language and the account. */
 function NavMenu({
   onChangePassword,
+  onTokens,
   onAbout,
   onSignOut,
 }: {
   onChangePassword: () => void;
+  onTokens: () => void;
   onAbout: () => void;
   onSignOut: () => void;
 }) {
@@ -257,6 +260,9 @@ function NavMenu({
         <Menu.Item leftSection={mark(false)} onClick={onChangePassword}>
           {t("password.change")}
         </Menu.Item>
+        <Menu.Item leftSection={mark(false)} onClick={onTokens}>
+          {t("tokens.menu")}
+        </Menu.Item>
         <Menu.Item leftSection={mark(false)} color="red" onClick={onSignOut}>
           {t("nav.signOut")}
         </Menu.Item>
@@ -290,6 +296,7 @@ function Layout() {
   const queryClient = useQueryClient();
   const { data: session, isPending } = useSession();
   const [changingPassword, setChangingPassword] = useState(false);
+  const [tokensOpen, setTokensOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const { bookId, view } = useOpenBook();
   useDocumentTitle(bookId, view);
@@ -316,6 +323,7 @@ function Layout() {
               {session && (
                 <NavMenu
                   onChangePassword={() => setChangingPassword(true)}
+                  onTokens={() => setTokensOpen(true)}
                   onAbout={() => setAboutOpen(true)}
                   onSignOut={() => void signOut()}
                 />
@@ -345,6 +353,14 @@ function Layout() {
         title={t("password.change")}
       >
         <ChangePassword onClose={() => setChangingPassword(false)} />
+      </Modal>
+      <Modal
+        opened={tokensOpen}
+        onClose={() => setTokensOpen(false)}
+        title={t("tokens.menu")}
+        size="lg"
+      >
+        <Tokens />
       </Modal>
       <Modal opened={aboutOpen} onClose={() => setAboutOpen(false)} title={t("help.about")}>
         <About />

@@ -620,6 +620,17 @@
     "overdueShow": "Afficher",
     "newMenu": "Nouvelle ventilation, transfert, compensation ou saisie fréquente"
   },
+  "tokens": {
+    "menu": "Accès assistant",
+    "name": "Nom",
+    "created": "Créé le",
+    "lastUsed": "Dernier usage",
+    "never": "Jamais",
+    "revoke": "Révoquer",
+    "secret": "Jeton (affiché une seule fois)",
+    "copy": "Copier",
+    "copied": "Copié"
+  },
   "password": {
     "reset": "Définir un nouveau mot de passe",
     "resetIntro": "Pour {email}. Donnez-lui le nouveau mot de passe ; il pourra le changer une fois connecté. Ses sessions ouvertes sont fermées.",

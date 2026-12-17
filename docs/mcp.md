@@ -1,6 +1,6 @@
 # MCP server
 
-Design notes from a brainstorm on 2026-12-17. Nothing here is built yet. The aim is to let an AI assistant (Claude, from the desktop, the web or the phone) work on a book through the [Model Context Protocol](https://modelcontextprotocol.io): analyse it, help with the bank reconciliation, enter and budget. This note fixes the decisions to take and splits the work into steps that can be delivered one by one.
+Design notes from a brainstorm on 2026-12-17. Step 1 (read only) is built, the other steps are not. The aim is to let an AI assistant (Claude, from the desktop, the web or the phone) work on a book through the [Model Context Protocol](https://modelcontextprotocol.io): analyse it, help with the bank reconciliation, enter and budget. This note fixes the decisions to take and splits the work into steps that can be delivered one by one.
 
 ## Why it fits
 
@@ -61,7 +61,7 @@ Financial data goes to the model's provider. This is the decision that matters m
 
 ## Steps
 
-1. **Read only.** `/mcp`, authentication, per-user read credential. Tools: books, summary, dashboard, budget remaining, projection, net worth, returns, journal search, consistency checks. Proves the authentication and the deployment, and shows whether the assistant understands the book's categories.
+1. **Read only (built).** `/mcp`, authentication, per-user read credential. Tools: books, summary, dashboard, budget remaining, projection, net worth, returns, journal search, consistency checks. Proves the authentication and the deployment, and shows whether the assistant understands the book's categories.
 2. **Assisted reconciliation.** Tools to read a batch and to record proposals on its lines (the status stays "to review"); the user validates in the existing review screen.
 3. **Entry drafts.** Create entries as proposals to confirm.
 4. **Budget suggestions.** Propose a year's grid for a category, as a draft.
@@ -74,3 +74,11 @@ Each step ends with tests like the other routes' (including a request of another
 - Where a "proposed" entry lives: a flag on `journal_entry`, or a batch of its own like the import.
 - Whether the consistency checks are also a screen of the application, the assistant then only calling them.
 - Which languages the tool descriptions use: the book's names are per language, so tools should return the names in the user's language.
+
+## Step 1 as built
+
+- **Endpoint**: `POST /api/mcp`, stateless streamable HTTP (a server and a transport per request), in `apps/api/src/mcp.ts`.
+- **Authentication**: a bearer **access token** per user, not OAuth. better-auth 1.7 has no ready MCP plugin here, and a token works with Claude Code and any client that sends headers. Tokens are `api_token` rows (migration 0057): the SHA-256 of a `cs_…` secret, a name, a scope (`read` only for now) and the last use. The secret is shown once, when made. Tokens are made, listed and revoked from **Assistant access** in the menu (`/api/tokens`, browser session only: a token cannot make tokens). The tokens of a banned user stop working. OAuth stays open for clients that cannot send a header (claude.ai).
+- **Tools**: each one is a `GET` of the API's own routes, run in the process with the token's user, so membership checks and row-level security apply unchanged and nothing can write. They are `list_books`, `get_reference`, `search_journal`, `account_balances`, `cash_projection`, `year_dashboard`, `years_overview`, `budgets`, `net_worth`, `holdings`, `holdings_returns`, `loans` and `loan_schedule`. A date left out is the book's own: its demo date, else the server's.
+- **Not yet**: the consistency checks (duplicates, forecasts never reconciled, entries without a category) are not a tool yet.
+- **Account numbers** are in no answer of step 1: they only appear in import batches, which no tool reads.

@@ -620,6 +620,17 @@
     "overdueShow": "Show",
     "newMenu": "New split, transfer, compensation or frequent entry"
   },
+  "tokens": {
+    "menu": "Assistant access",
+    "name": "Name",
+    "created": "Created",
+    "lastUsed": "Last used",
+    "never": "Never",
+    "revoke": "Revoke",
+    "secret": "Token (shown once)",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
   "password": {
     "reset": "Set a new password",
     "resetIntro": "For {email}. Give them the new password; they can change it after signing in. Their open sessions end.",
