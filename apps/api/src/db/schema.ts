@@ -77,6 +77,27 @@ export const session = pgTable(
   (t) => [index("session_user_id_idx").on(t.userId)],
 );
 
+/**
+ * Access tokens of a user, for programs acting for them (the MCP endpoint). Only
+ * the SHA-256 of a token is kept; the token is shown once, when made.
+ */
+export const apiToken = pgTable(
+  "api_token",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** "read" for now; "write" is reserved for later steps. */
+    scope: text("scope").notNull().default("read"),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("api_token_user_id_idx").on(t.userId)],
+);
+
 export const account = pgTable(
   "account",
   {

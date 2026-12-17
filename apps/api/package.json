@@ -21,6 +21,7 @@
     "@cash-scout/domain": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "better-auth": "^1.7.27",
     "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
