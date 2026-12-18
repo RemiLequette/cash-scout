@@ -286,12 +286,18 @@ export interface CategoryAmount {
   amount: bigint;
 }
 
+/** What a holding's sub-category brought or took, as the journal has it. */
+export interface SubCategoryAmount {
+  subCategoryId: string;
+  amount: bigint;
+}
+
 export interface HoldingYear {
   year: number;
-  /** Each of its capital categories. */
-  capital: CategoryAmount[];
-  /** Each of its income and costs categories. */
-  categories: CategoryAmount[];
+  /** Each of its capital sub-categories. */
+  capital: SubCategoryAmount[];
+  /** Each of its income and costs sub-categories. */
+  categories: SubCategoryAmount[];
   /** Its share of each shared category. */
   shared: CategoryAmount[];
   /** What was paid for it as an acquisition entered on the holding, negative. */
@@ -303,11 +309,11 @@ export interface HoldingYear {
 }
 
 export interface YearlyInput {
-  /** The holdings, with the entries of their categories by year. */
+  /** The holdings, with the entries of their sub-categories by year. */
   holdings: readonly {
     id: string;
-    capital: readonly (CategoryAmount & { year: number })[];
-    income: readonly (CategoryAmount & { year: number })[];
+    capital: readonly (SubCategoryAmount & { year: number })[];
+    income: readonly (SubCategoryAmount & { year: number })[];
     acquisition: DatedAmount | null;
   }[];
   allocations: readonly {
@@ -320,18 +326,18 @@ export interface YearlyInput {
   }[];
 }
 
-const total = (list: readonly CategoryAmount[]) => list.reduce((sum, c) => sum + c.amount, 0n);
+const total = (list: readonly { amount: bigint }[]) => list.reduce((sum, c) => sum + c.amount, 0n);
 
-function byCategory(
-  entries: readonly (CategoryAmount & { year: number })[],
+function bySubCategory(
+  entries: readonly (SubCategoryAmount & { year: number })[],
   year: number,
-): CategoryAmount[] {
+): SubCategoryAmount[] {
   const sums = new Map<string, bigint>();
   for (const e of entries) {
     if (e.year !== year) continue;
-    sums.set(e.categoryId, (sums.get(e.categoryId) ?? 0n) + e.amount);
+    sums.set(e.subCategoryId, (sums.get(e.subCategoryId) ?? 0n) + e.amount);
   }
-  return [...sums].map(([categoryId, amount]) => ({ categoryId, amount }));
+  return [...sums].map(([subCategoryId, amount]) => ({ subCategoryId, amount }));
 }
 
 /** The figures of every holding for each of the years asked, by holding. */
@@ -342,11 +348,11 @@ export function holdingYears(
   const byHolding = new Map<string, HoldingYear[]>(holdings.map((h) => [h.id, []]));
   for (const year of years) {
     const ofYear = holdings.map((holding) => {
-      const categories = byCategory(holding.income, year);
+      const categories = bySubCategory(holding.income, year);
       const bought = holding.acquisition;
       return {
         id: holding.id,
-        capital: byCategory(holding.capital, year),
+        capital: bySubCategory(holding.capital, year),
         categories,
         acquisition: bought?.date.startsWith(`${year}-`) ? -bought.amount : 0n,
         result: total(categories),

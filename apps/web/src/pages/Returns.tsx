@@ -217,15 +217,17 @@ export function Performance({
 export function YearlyFigures({
   returns,
   categoryName,
+  subCategoryName,
   bookCurrency,
   unconverted,
   onPick,
 }: {
   returns: HoldingReturns;
   categoryName: (id: string) => string;
+  subCategoryName: (id: string) => string;
   bookCurrency: string;
   unconverted: string[];
-  onPick: (categoryId: string, year: number) => void;
+  onPick: (subCategoryId: string, year: number) => void;
 }) {
   const { t } = useTranslation();
   const money = useMoney(bookCurrency);
@@ -243,8 +245,8 @@ export function YearlyFigures({
     amounts: (string | null)[];
     /** The total column; none for a value at a date. */
     total: string | null;
-    /** The category whose entries the amounts are, to list them. */
-    categoryId?: string;
+    /** The sub-category whose entries the amounts are, to list them. */
+    subCategoryId?: string;
     sum?: boolean;
   };
   const flow = (
@@ -253,14 +255,24 @@ export function YearlyFigures({
     amounts: (string | null)[],
     more?: Partial<Row>,
   ): Row => ({ key, label, amounts, total: sum(amounts), ...more });
-  const byCategory = (kind: "capital" | "categories" | "shared"): Row[] =>
-    [...new Set(years.flatMap((y) => y[kind].map((c) => c.categoryId)))]
+  const bySubCategory = (kind: "capital" | "categories"): Row[] =>
+    [...new Set(years.flatMap((y) => y[kind].map((c) => c.subCategoryId)))]
       .map((id) =>
         flow(
           `${kind}:${id}`,
-          kind === "shared" ? t("returns.share", { category: categoryName(id) }) : categoryName(id),
-          years.map((y) => y[kind].find((c) => c.categoryId === id)?.amount ?? null),
-          kind === "shared" ? undefined : { categoryId: id },
+          subCategoryName(id),
+          years.map((y) => y[kind].find((c) => c.subCategoryId === id)?.amount ?? null),
+          { subCategoryId: id },
+        ),
+      )
+      .sort((a, b) => a.label.localeCompare(b.label));
+  const byShare = (): Row[] =>
+    [...new Set(years.flatMap((y) => y.shared.map((c) => c.categoryId)))]
+      .map((id) =>
+        flow(
+          `shared:${id}`,
+          t("returns.share", { category: categoryName(id) }),
+          years.map((y) => y.shared.find((c) => c.categoryId === id)?.amount ?? null),
         ),
       )
       .sort((a, b) => a.label.localeCompare(b.label));
@@ -272,9 +284,9 @@ export function YearlyFigures({
   );
   const capital = [
     ...(years.every((y) => zero(y.acquisition)) ? [] : [acquisition]),
-    ...byCategory("capital"),
+    ...bySubCategory("capital"),
   ];
-  const income = [...byCategory("categories"), ...byCategory("shared")];
+  const income = [...bySubCategory("categories"), ...byShare()];
   const sections: { key: string; title: string; rows: Row[] }[] = [
     {
       key: "capital",
@@ -410,7 +422,7 @@ export function YearlyFigures({
                       </td>
                       {row.amounts.map((amount, i) => {
                         const { year } = years[i]!;
-                        const open = row.categoryId && !zero(amount);
+                        const open = row.subCategoryId && !zero(amount);
                         return (
                           <td
                             key={year}
@@ -421,7 +433,7 @@ export function YearlyFigures({
                             ) : open ? (
                               <UnstyledButton
                                 style={{ font: "inherit", color: "inherit" }}
-                                onClick={() => onPick(row.categoryId!, year)}
+                                onClick={() => onPick(row.subCategoryId!, year)}
                               >
                                 {money(amount)}
                               </UnstyledButton>

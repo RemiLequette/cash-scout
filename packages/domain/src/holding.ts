@@ -11,7 +11,7 @@ import { namesSchema } from "./reference.js";
 import { capitalMovements } from "./returns.js";
 
 /**
- * What a category holds for a holding: capital (what goes into it and comes out
+ * What a sub-category holds for a holding: capital (what goes into it and comes out
  * of it) or income and costs (what it brings or costs while held).
  */
 export const holdingRoles = ["capital", "income"] as const;
@@ -39,8 +39,8 @@ export const holdingTypeOrderSchema = z.object({ ids: z.array(z.uuid()).min(1).m
 const holdingFields = {
   names: namesSchema,
   typeId: z.uuid(),
-  categories: z
-    .array(z.object({ categoryId: z.uuid(), role: z.enum(holdingRoles) }))
+  subCategories: z
+    .array(z.object({ subCategoryId: z.uuid(), role: z.enum(holdingRoles) }))
     .max(100)
     .default([]),
   /** The loans that finance the holding. */
@@ -51,7 +51,7 @@ const holdingFields = {
 };
 
 interface HoldingRules {
-  categories: { categoryId: string }[];
+  subCategories: { subCategoryId: string }[];
   loanIds: string[];
   acquisitionDate: string | null;
   acquisitionCost: string | null;
@@ -60,9 +60,9 @@ interface HoldingRules {
 function checkHolding(holding: HoldingRules, context: z.RefinementCtx) {
   const issue = (path: string, message: string) =>
     context.addIssue({ code: "custom", path: [path], message });
-  const categories = holding.categories.map((c) => c.categoryId);
-  if (new Set(categories).size !== categories.length) {
-    issue("categories", "A category has one role");
+  const subCategories = holding.subCategories.map((c) => c.subCategoryId);
+  if (new Set(subCategories).size !== subCategories.length) {
+    issue("subCategories", "A sub-category has one role");
   }
   if (new Set(holding.loanIds).size !== holding.loanIds.length) {
     issue("loanIds", "A loan appears once");

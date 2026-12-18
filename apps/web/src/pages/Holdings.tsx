@@ -37,6 +37,7 @@ import { currentYear, decimalInput, formatDate, today } from "../journal";
 import { useLoans } from "../loans";
 import { useNameOf, useReference, type Reference } from "../reference";
 import { DataTable } from "../table";
+import { QuickCreate, WithCreate } from "./QuickCreate";
 import { cleanNames, NamesFields } from "./Reference";
 import { signColor, useRate } from "./Returns";
 
@@ -50,7 +51,10 @@ export function useMoney(currency: string) {
   return (amount: string) => formatMoney(parseAmount(amount, currency), i18n.language);
 }
 
-/** The categories a holding or an allocation can take: no transfer, nothing already taken. */
+/**
+ * The categories an allocation can take: no transfer, none already shared, and none
+ * with a sub-category that a holding owns.
+ */
 function useCategoryOptions(
   reference: Reference,
   holdings: Holding[],
@@ -60,8 +64,9 @@ function useCategoryOptions(
 ) {
   const nameOf = useNameOf(reference.defaultLanguage);
   const transfers = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
+  const categoryOf = new Map(reference.subCategories.map((s) => [s.id, s.categoryId]));
   const taken = new Set([
-    ...holdings.flatMap((h) => h.categories.map((c) => c.categoryId)),
+    ...holdings.flatMap((h) => h.subCategories.map((c) => categoryOf.get(c.subCategoryId))),
     ...allocations.map((a) => a.categoryId),
   ]);
   return reference.categories
@@ -69,6 +74,41 @@ function useCategoryOptions(
     .filter((c) => own.includes(c.id) || (!c.archived && !taken.has(c.id)))
     .map((c) => ({ value: c.id, label: `${nameOf(c.names)}` }));
 }
+
+/**
+ * The sub-categories a holding can take, under their category: no transfer, none of a
+ * shared category, none another holding owns. Archived ones only if the holding has them.
+ */
+function useSubCategoryChoices(
+  reference: Reference,
+  holdings: Holding[],
+  allocations: Allocation[],
+  /** The sub-categories the holding being edited has already. */
+  own: string[],
+) {
+  const nameOf = useNameOf(reference.defaultLanguage);
+  const transfers = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
+  const shared = new Set(allocations.map((a) => a.categoryId));
+  const taken = new Set(holdings.flatMap((h) => h.subCategories.map((c) => c.subCategoryId)));
+  return reference.categories
+    .filter((c) => !transfers.has(c.natureId) && !shared.has(c.id))
+    .map((c) => ({
+      group: nameOf(c.names),
+      items: reference.subCategories
+        .filter(
+          (s) => s.categoryId === c.id && (own.includes(s.id) || (!s.archived && !taken.has(s.id))),
+        )
+        .map((s) => ({ value: s.id, label: nameOf(s.names) }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** The options of a list without what the other list holds. */
+const without = (groups: ReturnType<typeof useSubCategoryChoices>, ids: string[]) =>
+  groups
+    .map((group) => ({ ...group, items: group.items.filter((i) => !ids.includes(i.value)) }))
+    .filter((group) => group.items.length > 0);
 
 // ---------------------------------------------------------------------------
 // The form of a holding
@@ -101,8 +141,8 @@ export const draftOfHolding = (holding: Holding): HoldingDraft => ({
   version: holding.version,
   names: holding.names,
   typeId: holding.typeId,
-  capital: holding.categories.filter((c) => c.role === "capital").map((c) => c.categoryId),
-  income: holding.categories.filter((c) => c.role === "income").map((c) => c.categoryId),
+  capital: holding.subCategories.filter((c) => c.role === "capital").map((c) => c.subCategoryId),
+  income: holding.subCategories.filter((c) => c.role === "income").map((c) => c.subCategoryId),
   loanIds: holding.loanIds,
   acquisitionDate: holding.acquisitionDate ?? "",
   acquisitionCost: holding.acquisitionCost ?? "",
@@ -134,7 +174,8 @@ export function HoldingForm({
   const set = (patch: Partial<HoldingDraft>) => setDraft({ ...draft, ...patch });
 
   const others = (holdings.data ?? []).filter((h) => h.id !== initial.id);
-  const options = useCategoryOptions(reference, others, allocations.data ?? [], [
+  const [creating, setCreating] = useState<"capital" | "income" | null>(null);
+  const options = useSubCategoryChoices(reference, others, allocations.data ?? [], [
     ...initial.capital,
     ...initial.income,
   ]);
@@ -151,9 +192,9 @@ export function HoldingForm({
     const parsed = holdingUpdateSchema.safeParse({
       names: cleanNames(draft.names),
       typeId: draft.typeId ?? "",
-      categories: [
-        ...draft.capital.map((categoryId) => ({ categoryId, role: "capital" })),
-        ...draft.income.map((categoryId) => ({ categoryId, role: "income" })),
+      subCategories: [
+        ...draft.capital.map((subCategoryId) => ({ subCategoryId, role: "capital" })),
+        ...draft.income.map((subCategoryId) => ({ subCategoryId, role: "income" })),
       ],
       loanIds: draft.loanIds,
       acquisitionDate: draft.acquisitionDate || null,
@@ -190,80 +231,97 @@ export function HoldingForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate>
-      <Stack>
-        <ErrorAlert error={change.error} />
-        <NamesFields
-          languages={reference.languages}
-          value={draft.names}
-          onChange={(names) => set({ names })}
-        />
-        <Select
-          label={t("holdings.type")}
-          description={t("holdings.typeHelp")}
-          required
-          allowDeselect={false}
-          data={types}
-          value={draft.typeId}
-          onChange={(value) => set({ typeId: value })}
-        />
-        <MultiSelect
-          label={t("holdings.capitalCategories")}
-          description={t("holdings.capitalHelp")}
-          searchable
-          data={options.filter((o) => !draft.income.includes(o.value))}
-          value={draft.capital}
-          onChange={(capital) => set({ capital })}
-        />
-        <MultiSelect
-          label={t("holdings.incomeCategories")}
-          description={t("holdings.incomeHelp")}
-          searchable
-          data={options.filter((o) => !draft.capital.includes(o.value))}
-          value={draft.income}
-          onChange={(income) => set({ income })}
-        />
-        <MultiSelect
-          label={t("holdings.loans")}
-          description={t("holdings.loansHelp")}
-          data={loanOptions}
-          value={draft.loanIds}
-          onChange={(loanIds) => set({ loanIds })}
-        />
-        <Group grow align="flex-start">
-          <TextInput
-            type="date"
-            label={t("holdings.acquisitionDate")}
-            description={t("holdings.acquisitionHelp")}
-            value={draft.acquisitionDate}
-            onChange={(e) => set({ acquisitionDate: e.currentTarget.value })}
+    <>
+      <form onSubmit={submit} noValidate>
+        <Stack>
+          <ErrorAlert error={change.error} />
+          <NamesFields
+            languages={reference.languages}
+            value={draft.names}
+            onChange={(names) => set({ names })}
           />
-          <TextInput
-            label={`${t("holdings.acquisitionCost")} (${bookCurrency})`}
-            inputMode="decimal"
-            value={draft.acquisitionCost}
-            onChange={(e) => set({ acquisitionCost: e.currentTarget.value })}
+          <Select
+            label={t("holdings.type")}
+            description={t("holdings.typeHelp")}
+            required
+            allowDeselect={false}
+            data={types}
+            value={draft.typeId}
+            onChange={(value) => set({ typeId: value })}
           />
-        </Group>
-        {problems.length > 0 && !change.error && (
-          <Stack gap={2}>
-            {problems.map((problem) => (
-              <Text key={problem} c="red" size="sm">
-                {t(`holdings.problem.${problem}`)}
-              </Text>
-            ))}
-          </Stack>
-        )}
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" loading={change.isPending}>
-            {t("common.save")}
-          </Button>
-        </Group>
-      </Stack>
-    </form>
+          <WithCreate label={t("reference.newSubCategory")} onCreate={() => setCreating("capital")}>
+            <MultiSelect
+              label={t("holdings.capitalCategories")}
+              description={t("holdings.capitalHelp")}
+              searchable
+              data={without(options, draft.income)}
+              value={draft.capital}
+              onChange={(capital) => set({ capital })}
+            />
+          </WithCreate>
+          <WithCreate label={t("reference.newSubCategory")} onCreate={() => setCreating("income")}>
+            <MultiSelect
+              label={t("holdings.incomeCategories")}
+              description={t("holdings.incomeHelp")}
+              searchable
+              data={without(options, draft.capital)}
+              value={draft.income}
+              onChange={(income) => set({ income })}
+            />
+          </WithCreate>
+          <MultiSelect
+            label={t("holdings.loans")}
+            description={t("holdings.loansHelp")}
+            data={loanOptions}
+            value={draft.loanIds}
+            onChange={(loanIds) => set({ loanIds })}
+          />
+          <Group grow align="flex-start">
+            <TextInput
+              type="date"
+              label={t("holdings.acquisitionDate")}
+              description={t("holdings.acquisitionHelp")}
+              value={draft.acquisitionDate}
+              onChange={(e) => set({ acquisitionDate: e.currentTarget.value })}
+            />
+            <TextInput
+              label={`${t("holdings.acquisitionCost")} (${bookCurrency})`}
+              inputMode="decimal"
+              value={draft.acquisitionCost}
+              onChange={(e) => set({ acquisitionCost: e.currentTarget.value })}
+            />
+          </Group>
+          {problems.length > 0 && !change.error && (
+            <Stack gap={2}>
+              {problems.map((problem) => (
+                <Text key={problem} c="red" size="sm">
+                  {t(`holdings.problem.${problem}`)}
+                </Text>
+              ))}
+            </Stack>
+          )}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" loading={change.isPending}>
+              {t("common.save")}
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+      {/* Outside the form: its own submission must not save the holding. */}
+      {creating && (
+        <QuickCreate
+          kind="subCategory"
+          bookId={bookId}
+          onClose={() => setCreating(null)}
+          onCreated={(id) =>
+            setDraft((current) => ({ ...current, [creating]: [...current[creating], id] }))
+          }
+        />
+      )}
+    </>
   );
 }
 

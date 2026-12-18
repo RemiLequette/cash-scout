@@ -206,3 +206,28 @@ export function withCategoryPositions(
     }),
   };
 }
+
+/**
+ * Files exported while a holding linked categories: it links each sub-category of
+ * those categories instead, with the same role, so the same entries are its flows.
+ */
+export function withHoldingSubCategories(
+  tables: Record<string, unknown[]>,
+): Record<string, unknown[]> {
+  if (!tables.holding_category) return tables;
+  const { holding_category: links, ...rest } = tables;
+  const subCategories = (rest.sub_category ?? []).filter(isRow);
+  return {
+    ...rest,
+    holding_sub_category: [
+      ...(rest.holding_sub_category ?? []),
+      ...links
+        .filter(isRow)
+        .flatMap((link) =>
+          subCategories
+            .filter((sub) => sub.categoryId === link.categoryId)
+            .map((sub) => ({ holdingId: link.holdingId, subCategoryId: sub.id, role: link.role })),
+        ),
+    ],
+  };
+}
