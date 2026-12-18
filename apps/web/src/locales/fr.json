@@ -861,8 +861,20 @@
     "valueDate": "Valorisé le",
     "due": "À valoriser",
     "dueText": "Dernière valeur de plus de {count, plural, one {# mois} other {# mois}}",
-    "capitalCategories": "Catégories du capital",
-    "incomeCategories": "Catégories de revenus et de coûts",
+    "typeHelp": "Sert à rappeler quand le revaloriser.",
+    "capitalHelp": "Ce qui entre dans l'actif et en sort : versements et rachats d'une assurance vie, achat, travaux, prix de vente. Facultatif.",
+    "incomeHelp": "Ce que l'actif rapporte ou coûte tant que vous le détenez : loyers, charges, taxe foncière, frais de gestion. Facultatif.",
+    "loansHelp": "Les emprunts qui financent l'actif. Laissez vide pour une assurance vie.",
+    "acquisitionHelp": "Pour un actif plus ancien que le journal : date et coût total, à remplir ensemble.",
+    "problem": {
+      "name": "Saisissez le nom dans la langue par défaut du livre.",
+      "type": "Choisissez un type d'actif.",
+      "acquisition": "Remplissez la date et le coût d'acquisition ensemble, ou aucun des deux.",
+      "cost": "Le coût d'acquisition n'est pas un montant valide.",
+      "other": "Vérifiez les champs."
+    },
+    "capitalCategories": "Versements et retraits (capital)",
+    "incomeCategories": "Revenus et frais de l'actif",
     "categories": "Catégories",
     "role": {
       "capital": "Capital",
