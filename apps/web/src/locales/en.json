@@ -861,8 +861,20 @@
     "valueDate": "Valued on",
     "due": "To value",
     "dueText": "Last value older than {count, plural, one {# month} other {# months}}",
-    "capitalCategories": "Capital categories",
-    "incomeCategories": "Income and costs categories",
+    "typeHelp": "Used to remind you when to value it again.",
+    "capitalHelp": "What goes into the holding and comes out of it: payments into and withdrawals from a life insurance, purchase, works, sale price. Optional.",
+    "incomeHelp": "What the holding brings or costs while you hold it: rent, charges, property tax, management fees. Optional.",
+    "loansHelp": "The loans that finance the holding. Leave empty for a life insurance.",
+    "acquisitionHelp": "For a holding older than the journal: date and total cost, filled in together.",
+    "problem": {
+      "name": "Enter the name in the book's default language.",
+      "type": "Choose a holding type.",
+      "acquisition": "Fill in the acquisition date and cost together, or neither.",
+      "cost": "The acquisition cost is not a valid amount.",
+      "other": "Check the fields."
+    },
+    "capitalCategories": "Payments in and out (capital)",
+    "incomeCategories": "Income and costs of the holding",
     "categories": "Categories",
     "role": {
       "capital": "Capital",

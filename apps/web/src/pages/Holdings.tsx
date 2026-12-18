@@ -130,7 +130,7 @@ export function HoldingForm({
   const allocations = useAllocations(bookId);
   const loans = useLoans(bookId, today());
   const [draft, setDraft] = useState(initial);
-  const [invalid, setInvalid] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
   const set = (patch: Partial<HoldingDraft>) => setDraft({ ...draft, ...patch });
 
   const others = (holdings.data ?? []).filter((h) => h.id !== initial.id);
@@ -160,16 +160,19 @@ export function HoldingForm({
       acquisitionCost: cost || null,
       version: draft.version,
     });
-    let fits = parsed.success && !!parsed.data.names[reference.defaultLanguage];
-    try {
-      if (parsed.success && parsed.data.acquisitionCost) {
-        parseAmount(parsed.data.acquisitionCost, bookCurrency);
+    const found: string[] = [];
+    if (!cleanNames(draft.names)[reference.defaultLanguage]) found.push("name");
+    if (!draft.typeId) found.push("type");
+    if (!draft.acquisitionDate !== !cost) found.push("acquisition");
+    else if (cost) {
+      try {
+        parseAmount(cost, bookCurrency);
+      } catch {
+        found.push("cost");
       }
-    } catch {
-      fits = false;
     }
-    if (!parsed.success || !fits) {
-      setInvalid(true);
+    if (!parsed.success || found.length > 0) {
+      setProblems(found.length > 0 ? found : ["other"]);
       return;
     }
     const { version, ...body } = parsed.data;
@@ -197,6 +200,7 @@ export function HoldingForm({
         />
         <Select
           label={t("holdings.type")}
+          description={t("holdings.typeHelp")}
           required
           allowDeselect={false}
           data={types}
@@ -205,6 +209,7 @@ export function HoldingForm({
         />
         <MultiSelect
           label={t("holdings.capitalCategories")}
+          description={t("holdings.capitalHelp")}
           searchable
           data={options.filter((o) => !draft.income.includes(o.value))}
           value={draft.capital}
@@ -212,6 +217,7 @@ export function HoldingForm({
         />
         <MultiSelect
           label={t("holdings.incomeCategories")}
+          description={t("holdings.incomeHelp")}
           searchable
           data={options.filter((o) => !draft.capital.includes(o.value))}
           value={draft.income}
@@ -219,6 +225,7 @@ export function HoldingForm({
         />
         <MultiSelect
           label={t("holdings.loans")}
+          description={t("holdings.loansHelp")}
           data={loanOptions}
           value={draft.loanIds}
           onChange={(loanIds) => set({ loanIds })}
@@ -227,6 +234,7 @@ export function HoldingForm({
           <TextInput
             type="date"
             label={t("holdings.acquisitionDate")}
+            description={t("holdings.acquisitionHelp")}
             value={draft.acquisitionDate}
             onChange={(e) => set({ acquisitionDate: e.currentTarget.value })}
           />
@@ -237,10 +245,14 @@ export function HoldingForm({
             onChange={(e) => set({ acquisitionCost: e.currentTarget.value })}
           />
         </Group>
-        {invalid && !change.error && (
-          <Text c="red" size="sm">
-            {t("holdings.invalid")}
-          </Text>
+        {problems.length > 0 && !change.error && (
+          <Stack gap={2}>
+            {problems.map((problem) => (
+              <Text key={problem} c="red" size="sm">
+                {t(`holdings.problem.${problem}`)}
+              </Text>
+            ))}
+          </Stack>
         )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
