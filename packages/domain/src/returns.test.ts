@@ -226,9 +226,9 @@ describe("fullPerformance", () => {
 });
 
 describe("holdingYears", () => {
-  const entry = (year: number, categoryId: string, amount: bigint) => ({
+  const entry = (year: number, subCategoryId: string, amount: bigint) => ({
     year,
-    categoryId,
+    subCategoryId,
     amount,
   });
 

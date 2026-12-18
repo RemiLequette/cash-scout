@@ -2,7 +2,7 @@
 
 Design notes from a brainstorm.
 
-**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README), then holdings: holding types, holdings with their categories and loans, allocated categories (their data only), valuations, and the Holdings and Statement pages (API at `/books/:bookId/holdings`, holding types in the reference data, `holding.ts` in `packages/domain`), then the net worth (API at `/books/:bookId/net-worth`, `net-worth.ts` in `packages/domain`, the Net worth tab), then the returns: performance between valuations, the yearly figures and the computation of the allocated categories (API at `/books/:bookId/holdings/returns`, `returns.ts` in `packages/domain`).
+**Built:** loans (the model and API at `/books/:bookId/loans`, the schedule in `packages/domain`, the planned splits of a year, the remaining capital and its check against the journal, the Loans page, the book export, the online help and the README), then holdings: holding types, holdings with their sub-categories and loans, allocated categories (their data only), valuations, and the Holdings and Statement pages (API at `/books/:bookId/holdings`, holding types in the reference data, `holding.ts` in `packages/domain`), then the net worth (API at `/books/:bookId/net-worth`, `net-worth.ts` in `packages/domain`, the Net worth tab), then the returns: performance between valuations, the yearly figures and the computation of the allocated categories (API at `/books/:bookId/holdings/returns`, `returns.ts` in `packages/domain`).
 
 ## Intent
 
@@ -45,20 +45,20 @@ A type in use (by a holding or an account) cannot be deleted, only archived; an 
 
 An item of the book's wealth, in the book's reference data:
 
-| Field       | Notes                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| Name        | Per language, like other reference data                                                        |
-| Type        | A holding type of the book                                                                     |
-| Categories  | Its categories, each with a **role**: capital (in and out of the holding) or income and costs  |
-| Acquisition | Optional, for a holding older than the journal: a date and a total cost, counted as capital in |
-| Archived    | Sold or closed: kept for past years                                                            |
+| Field          | Notes                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Name           | Per language, like other reference data                                                           |
+| Type           | A holding type of the book                                                                        |
+| Sub-categories | Its sub-categories, each with a **role**: capital (in and out of the holding) or income and costs |
+| Acquisition    | Optional, for a holding older than the journal: a date and a total cost, counted as capital in    |
+| Archived       | Sold or closed: kept for past years                                                               |
 
-- **Capital** categories hold what goes into the holding and comes out of it: purchase, works, payments into a life insurance, withdrawals, the price of a sale, the capital lent and repaid.
-- **Income and costs** categories hold what it brings or costs while held: rent, charges, property tax, management fees, loan interest, insurance and penalties.
-- A category belongs to at most one holding, so a flow is never counted twice; a category shared by several holdings is [allocated](#allocated-categories) among them.
+- **Capital** sub-categories hold what goes into the holding and comes out of it: purchase, works, payments into a life insurance, withdrawals, the price of a sale, the capital lent and repaid.
+- **Income and costs** sub-categories hold what it brings or costs while held: rent, charges, property tax, management fees, loan interest, insurance and penalties.
+- A sub-category belongs to at most one holding, so a flow is never counted twice; a category shared by several holdings is [allocated](#allocated-categories) among them, and none of its sub-categories belongs to a holding. A holding is a precise thing, so it is linked by sub-categories (what an entry is), not by whole categories: the one rule of "behaviour is attached to categories" that gives way, as for the sub-categories of a [loan](#loan). The holding form creates a sub-category on the spot.
 - A holding can have several loans; a loan finances at most one holding.
 - **Sale**: the price is capital out, in the journal; the holding gets a valuation of 0 on the day of the sale, and is archived.
-- A holding cannot use a category of a transfer nature: a movement between the book's accounts is no flow of a holding.
+- A holding cannot use a sub-category of a transfer nature: a movement between the book's accounts is no flow of a holding.
 - The loans are linked from the holding (`loan.holding_id`); a loan is changed as a whole without losing its link.
 - A holding is deleted only when nothing refers to it (a valuation, a loan, a shared category); otherwise it is archived.
 
@@ -89,7 +89,7 @@ A value at a date, entered by hand: `(holding, date, value, note)`, in the book 
 A **Wealth** entry in the ☰ menu gathers four tabs:
 
 - **Net worth**, the one it opens on: see [Net worth](#net-worth-built).
-- **Holdings**: the list with each holding's last value and date, flagged when due, and below it the shared categories. A page per holding gives its value, acquisition, loans (with their remaining capital) and categories; a small chart of its value (it stays what it was last entered until the next valuation) and of the capital put in (the acquisition and the capital flows up to today; without an acquisition, a first valuation older than every flow counts); its valuations; and the journal entries of its categories as a list, forecasts marked.
+- **Holdings**: the list with each holding's last value and date, flagged when due, and below it the shared categories. A page per holding gives its value, acquisition, loans (with their remaining capital) and categories; a small chart of its value (it stays what it was last entered until the next valuation) and of the capital put in (the acquisition and the capital flows up to today; without an acquisition, a first valuation older than every flow counts); its valuations; and the journal entries of its sub-categories as a list, forecasts marked.
 - **Statement**: a date (today), and one line per holding that is not archived: the last value before the date, a new value and a note, each saved as soon as the field is left. Emptying the value removes the day's valuation. A line is flagged when its last value on or before the date is older than its type's frequency, or when there is none and the type has a frequency.
 - **Loans** (built).
 
@@ -158,7 +158,7 @@ At the end of each month or year: the balances of the accounts, plus the last va
 
 For a holding, between two valuations:
 
-- **Gain** = closing value − opening value − net capital in (its capital categories, and the acquisition).
+- **Gain** = closing value − opening value − net capital in (its capital sub-categories, and the acquisition).
 - **Yearly return**: an internal rate of return on the dated capital flows of the journal, the opening value and the closing value (`xirr`: years of 365 days, as in a spreadsheet). None when the flows are all of one sign, as when everything is lost, when they fall on one day, or when no rate between −99.99 % and 10 000 % a year fits. Over a few weeks the yearly rate extrapolates a lot.
 - A value includes the flows of its day. A sale is the price taken out and a value of 0 the same day.
 - The **start** of a holding is its acquisition; without one, its first valuation when it is older than every capital flow; otherwise its first flow. The page of a holding gives a line per year with a valuation (from the last value before the year to its last one), one since the start, and one between two values chosen. The list of holdings gives the gain and the return since the start.
@@ -166,7 +166,7 @@ For a holding, between two valuations:
 
 ### Flows from the journal
 
-Every flow of a holding is read from the journal, in its categories: the journal says what was paid, a schedule only what should have been. The loans give what is left to repay. A loan's sub-categories must be in categories of the holding, which therefore are its own; the page of the holding warns when one is not.
+Every flow of a holding is read from the journal, in its sub-categories: the journal says what was paid, a schedule only what should have been. The loans give what is left to repay. A loan's sub-categories must be among those of the holding; the page of the holding warns when one is not.
 
 Flows that never reach a bank account (a loan paid to the seller or developer, income reinvested in a contract) are [compensations](compensations.md), not entries of an account per holding.
 
@@ -179,12 +179,12 @@ Flows that never reach a bank account (a loan paid to the seller or developer, i
 
 ### Flows by year (built)
 
-For a holding with entries in its categories, a table laid out as the year dashboard: a column per year and a total.
+For a holding with entries in its sub-categories, a table laid out as the year dashboard: a column per year and a total.
 
-- A line per capital category and per income and costs category, its share of the allocated ones, and the net income (result).
+- A line per capital sub-category and per income and costs sub-category, its share of the allocated ones, and the net income (result).
 - The last valuation of the year, what is left to repay at its date and the net value.
 - The savings effort (minus the capital and the result), the net income and the capital gain: the change of the net value less the capital movements up to the valuation. With valuations at year end the three add up to the change of net value.
-- Years are budget years; the current one has its figures so far. A year's table starts with the first entry of the holding's categories.
+- Years are budget years; the current one has its figures so far. A year's table starts with the first entry of the holding's sub-categories.
 - A click on a category's amount lists its entries.
 
 ## Out of scope for now

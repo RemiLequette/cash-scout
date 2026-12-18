@@ -19,7 +19,7 @@ import {
   allocationHolding,
   allocationShare,
   holding,
-  holdingCategory,
+  holdingSubCategory,
   journalEntry,
   subCategory,
   valuation,
@@ -43,7 +43,10 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
   const text = (minor: bigint) => toDecimalString(money(minor, bookCurrency));
 
   const holdings = await tx.select().from(holding).where(eq(holding.bookId, bookId));
-  const links = await tx.select().from(holdingCategory).where(eq(holdingCategory.bookId, bookId));
+  const links = await tx
+    .select()
+    .from(holdingSubCategory)
+    .where(eq(holdingSubCategory.bookId, bookId));
   const values = await tx
     .select()
     .from(valuation)
@@ -59,7 +62,7 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
     .from(allocationShare)
     .where(eq(allocationShare.bookId, bookId));
 
-  // The entries of the categories a holding owns or shares, up to today.
+  // The entries of the sub-categories a holding owns and of the categories it shares, up to today.
   const entries = (
     await tx
       .select({
@@ -72,9 +75,11 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
       .from(journalEntry)
       .innerJoin(subCategory, eq(subCategory.id, journalEntry.subCategoryId))
       .where(
-        sql`${journalEntry.bookId} = ${bookId} and ${subCategory.categoryId} in (
-          select category_id from holding_category where book_id = ${bookId}
-          union select category_id from allocation where book_id = ${bookId})`,
+        sql`${journalEntry.bookId} = ${bookId} and (
+          ${journalEntry.subCategoryId} in (
+            select sub_category_id from holding_sub_category where book_id = ${bookId})
+          or ${subCategory.categoryId} in (
+            select category_id from allocation where book_id = ${bookId}))`,
       )
   )
     .filter((e) => e.date <= today)
@@ -113,14 +118,14 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
   const input = holdings.map((one) => {
     const own = links.filter((link) => link.holdingId === one.id);
     const of = (role: "capital" | "income") =>
-      new Set(own.filter((link) => link.role === role).map((link) => link.categoryId));
+      new Set(own.filter((link) => link.role === role).map((link) => link.subCategoryId));
     const income = of("income");
     const capital = of("capital");
     return {
       row: one,
       financed: loans.some((l) => l.row.holdingId === one.id),
-      capitalFlows: entries.filter((e) => capital.has(e.categoryId)),
-      incomeEntries: entries.filter((e) => income.has(e.categoryId)),
+      capitalFlows: entries.filter((e) => capital.has(e.subCategoryId)),
+      incomeEntries: entries.filter((e) => income.has(e.subCategoryId)),
       valuations: values
         .filter((value) => value.holdingId === one.id)
         .map((value) => ({ date: value.date, amount: value.value })),
@@ -256,6 +261,8 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
   });
   const outAmounts = (list: { categoryId: string; amount: bigint }[]) =>
     list.map(({ categoryId, amount }) => ({ categoryId, amount: text(amount) }));
+  const outSubAmounts = (list: { subCategoryId: string; amount: bigint }[]) =>
+    list.map(({ subCategoryId, amount }) => ({ subCategoryId, amount: text(amount) }));
   /** A year's flows, and what the holding was worth at its last valuation of it. */
   const outYear = (
     year: HoldingYear,
@@ -267,8 +274,8 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
     const owned = last && net ? net.find((v) => v.date === last.date)!.amount : null;
     return {
       year: year.year,
-      capital: outAmounts(year.capital),
-      categories: outAmounts(year.categories),
+      capital: outSubAmounts(year.capital),
+      categories: outSubAmounts(year.categories),
       shared: outAmounts(year.shared),
       acquisition: text(year.acquisition),
       result: text(year.result),

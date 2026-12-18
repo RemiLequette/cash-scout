@@ -414,6 +414,20 @@
       "when": 1797517391667,
       "tag": "0058_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797607028453,
+      "tag": "0059_holding_sub_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797607052836,
+      "tag": "0060_drop_holding_category",
+      "breakpoints": true
     }
   ]
 }

@@ -65,12 +65,12 @@ describe("schemas", () => {
     ).toBe(false);
   });
 
-  it("refuses a category twice", () => {
-    const categories = [
-      { categoryId: id(2), role: "capital" },
-      { categoryId: id(2), role: "income" },
+  it("refuses a sub-category twice", () => {
+    const subCategories = [
+      { subCategoryId: id(2), role: "capital" },
+      { subCategoryId: id(2), role: "income" },
     ];
-    expect(holdingInputSchema.safeParse({ ...holding, categories }).success).toBe(false);
+    expect(holdingInputSchema.safeParse({ ...holding, subCategories }).success).toBe(false);
   });
 
   it("takes a value of zero and refuses a negative one", () => {

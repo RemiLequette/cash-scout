@@ -347,6 +347,10 @@ export function HoldingPage({
   }
 
   const type = reference.data.holdingTypes.find((x) => x.id === holding.typeId);
+  const subCategoryName = (id: string) => {
+    const found = reference.data.subCategories.find((s) => s.id === id);
+    return found ? `${nameOf(found.names)}` : "";
+  };
   const categoryName = (id: string) => {
     const found = reference.data.categories.find((c) => c.id === id);
     return found ? `${nameOf(found.names)}` : "";
@@ -356,7 +360,7 @@ export function HoldingPage({
   const flows = (detail.data?.flows ?? []).filter(
     (flow) =>
       (year === "all" || flow.date.startsWith(`${year}-`)) &&
-      (category === null || flow.categoryId === category),
+      (category === null || flow.subCategoryId === category),
   );
   const flowYears = [...new Set((detail.data?.flows ?? []).map((f) => f.date.slice(0, 4)))];
   const minor = (text: string) => parseAmount(text, bookCurrency).minor;
@@ -388,7 +392,7 @@ export function HoldingPage({
         .sort((a, b) => a.date.localeCompare(b.date))
     : ascending.map((v) => ({ date: v.date, value: units(minor(v.value)) }));
 
-  // The sub-categories of its loans whose category is not one of its own.
+  // The sub-categories of its loans that are not one of its own.
   const missing = [
     ...new Set(
       linkedLoans
@@ -398,14 +402,14 @@ export function HoldingPage({
           loan.insuranceSubCategoryId,
           loan.penaltySubCategoryId,
         ])
-        .flatMap((id) => reference.data.subCategories.find((s) => s.id === id)?.categoryId ?? [])
-        .filter((id) => !holding.categories.some((c) => c.categoryId === id)),
+        .flatMap((id) => (id ? [id] : []))
+        .filter((id) => !holding.subCategories.some((c) => c.subCategoryId === id)),
     ),
   ];
 
   /** Lists the flows of a figure of the yearly table. */
-  const showFlows = (categoryId: string, at: number) => {
-    setCategory(categoryId);
+  const showFlows = (subCategoryId: string, at: number) => {
+    setCategory(subCategoryId);
     setYear(String(at));
     document.getElementById("holding-flows")?.scrollIntoView({ behavior: "smooth" });
   };
@@ -475,7 +479,7 @@ export function HoldingPage({
       <ErrorAlert error={change.error ?? detail.error ?? returns.error} />
       {missing.length > 0 && (
         <Alert color="yellow">
-          {t("returns.loanCategories", { categories: missing.map(categoryName).join(", ") })}
+          {t("returns.loanCategories", { categories: missing.map(subCategoryName).join(", ") })}
         </Alert>
       )}
 
@@ -522,10 +526,10 @@ export function HoldingPage({
               <Text size="xs" c="dimmed">
                 {t("holdings.categories")}
               </Text>
-              {holding.categories.length === 0 && <Text size="sm">–</Text>}
-              {holding.categories.map((c) => (
-                <Text key={c.categoryId} size="sm">
-                  {categoryName(c.categoryId)} · {t(`holdings.role.${c.role}`)}
+              {holding.subCategories.length === 0 && <Text size="sm">–</Text>}
+              {holding.subCategories.map((c) => (
+                <Text key={c.subCategoryId} size="sm">
+                  {subCategoryName(c.subCategoryId)} · {t(`holdings.role.${c.role}`)}
                 </Text>
               ))}
             </Stack>
@@ -555,6 +559,7 @@ export function HoldingPage({
         <YearlyFigures
           returns={returned}
           categoryName={categoryName}
+          subCategoryName={subCategoryName}
           bookCurrency={bookCurrency}
           unconverted={returns.data!.unconverted}
           onPick={showFlows}
@@ -640,7 +645,7 @@ export function HoldingPage({
             <Title order={4}>{t("holdings.flows")}</Title>
             {category && (
               <Button size="compact-xs" variant="light" onClick={() => setCategory(null)}>
-                {categoryName(category)} ✕
+                {subCategoryName(category)} ✕
               </Button>
             )}
           </Group>
@@ -676,7 +681,7 @@ export function HoldingPage({
                   <Table.Td style={{ whiteSpace: "nowrap" }}>
                     {formatDate(flow.date, i18n.language)}
                   </Table.Td>
-                  <Table.Td>{categoryName(flow.categoryId)}</Table.Td>
+                  <Table.Td>{subCategoryName(flow.subCategoryId)}</Table.Td>
                   <Table.Td>{t(`holdings.role.${flow.role}`)}</Table.Td>
                   <Table.Td>
                     {flow.description}

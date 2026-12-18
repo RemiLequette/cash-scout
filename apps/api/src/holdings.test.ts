@@ -19,7 +19,7 @@ interface Holding {
   archived: boolean;
   acquisitionDate: string | null;
   acquisitionCost: string | null;
-  categories: { categoryId: string; role: string }[];
+  subCategories: { subCategoryId: string; role: string }[];
   loanIds: string[];
   last: Valuation | null;
   current: Valuation | null;
@@ -73,6 +73,9 @@ async function setup() {
   const purchaseSub = await sub(purchase.id, "Apport");
   const rentSub = await sub(rent.id, "Loyer");
   const interestSub = await sub(costs.id, "Intérêts");
+  const costsSub = interestSub;
+  const taxSub = await sub(tax.id, "Impôt sur les loyers");
+  const movesSub = await sub(moves.id, "Virement interne");
   const account = await post<{ id: string }>("/reference/accounts", {
     names: { fr: "Courant" },
     currency: "EUR",
@@ -99,7 +102,7 @@ async function setup() {
   const holding = (changes: Record<string, unknown> = {}) => ({
     names: { fr: "Appartement" },
     typeId: property.id,
-    categories: [],
+    subCategories: [],
     loanIds: [],
     ...changes,
   });
@@ -124,6 +127,9 @@ async function setup() {
     moves,
     purchaseSub,
     rentSub,
+    costsSub,
+    taxSub,
+    movesSub,
     account,
     property,
     insurance,
@@ -204,35 +210,35 @@ describe("holding types", () => {
 });
 
 describe("holdings", () => {
-  it("lists categories with a role, a category belonging to one holding only", async () => {
+  it("lists sub-categories with a role, a sub-category belonging to one holding only", async () => {
     const s = await setup();
     const flat = await s.create({
-      categories: [
-        { categoryId: s.purchase.id, role: "capital" },
-        { categoryId: s.rent.id, role: "income" },
+      subCategories: [
+        { subCategoryId: s.purchaseSub.id, role: "capital" },
+        { subCategoryId: s.rentSub.id, role: "income" },
       ],
       acquisitionDate: "2010-05-01",
       acquisitionCost: "180000",
     });
-    expect(flat.categories).toHaveLength(2);
+    expect(flat.subCategories).toHaveLength(2);
     expect(flat.acquisitionCost).toBe("180000.00");
 
     // Another holding cannot take them; a transfer category is no flow of a holding.
-    await s.create({ categories: [{ categoryId: s.rent.id, role: "income" }] }, 400);
-    await s.create({ categories: [{ categoryId: s.moves.id, role: "capital" }] }, 400);
+    await s.create({ subCategories: [{ subCategoryId: s.rentSub.id, role: "income" }] }, 400);
+    await s.create({ subCategories: [{ subCategoryId: s.movesSub.id, role: "capital" }] }, 400);
     await s.create({ acquisitionDate: "2010-05-01" }, 400);
 
     const other = await s.create({
       names: { fr: "Garage" },
-      categories: [{ categoryId: s.costs.id, role: "income" }],
+      subCategories: [{ subCategoryId: s.costsSub.id, role: "income" }],
     });
     const changed = await json<Holding>(
       s.owner.request("PATCH", s.url(`/holdings/${other.id}`), {
-        ...s.holding({ names: { fr: "Garage" }, categories: [] }),
+        ...s.holding({ names: { fr: "Garage" }, subCategories: [] }),
         version: other.version,
       }),
     );
-    expect(changed.categories).toEqual([]);
+    expect(changed.subCategories).toEqual([]);
     await status(
       s.owner.request("PATCH", s.url(`/holdings/${other.id}`), {
         ...s.holding(),
@@ -362,12 +368,34 @@ describe("valuations", () => {
     expect(on.find((x) => x.id === flat.id)!.previous).toMatchObject({ date: "2026-01-10" });
   });
 
-  it("come with the flows of the holding's categories", async () => {
+  it("takes a sub-category, not its whole category", async () => {
+    const s = await setup();
+    const sibling = await s.post<{ id: string }>("/reference/sub-categories", {
+      categoryId: s.rent.id,
+      names: { fr: "Loyer du garage" },
+    });
+    const flat = await s.create({
+      subCategories: [{ subCategoryId: s.rentSub.id, role: "income" }],
+    });
+    // Its sibling is free for another holding, and its entries are not the flat's flows.
+    await s.create({
+      names: { fr: "Garage" },
+      subCategories: [{ subCategoryId: sibling.id, role: "income" }],
+    });
+    await s.entry(s.rentSub.id, "2026-03-01", "800");
+    await s.entry(sibling.id, "2026-03-02", "90");
+    const { flows } = await json<{ flows: { amount: string }[] }>(
+      s.owner.request("GET", s.url(`/holdings/${flat.id}`)),
+    );
+    expect(flows.map((f) => f.amount)).toEqual(["800.00"]);
+  });
+
+  it("come with the flows of the holding's sub-categories", async () => {
     const s = await setup();
     const flat = await s.create({
-      categories: [
-        { categoryId: s.purchase.id, role: "capital" },
-        { categoryId: s.rent.id, role: "income" },
+      subCategories: [
+        { subCategoryId: s.purchaseSub.id, role: "capital" },
+        { subCategoryId: s.rentSub.id, role: "income" },
       ],
     });
     await s.entry(s.purchaseSub.id, "2026-02-01", "-30000");
@@ -429,10 +457,10 @@ describe("allocated categories", () => {
     );
     await s.post("/holdings/allocations", body(), 400);
     // A category that belongs to a holding cannot be shared, and the other way round.
-    await s.create({ categories: [{ categoryId: s.rent.id, role: "income" }] });
+    await s.create({ subCategories: [{ subCategoryId: s.rentSub.id, role: "income" }] });
     await s.post("/holdings/allocations", body({ categoryId: s.rent.id }), 400);
     await s.create(
-      { names: { fr: "Cave" }, categories: [{ categoryId: s.tax.id, role: "income" }] },
+      { names: { fr: "Cave" }, subCategories: [{ subCategoryId: s.taxSub.id, role: "income" }] },
       400,
     );
 
@@ -458,7 +486,7 @@ describe("book export", () => {
   it("carries the holdings, their links and their valuations into a copy", async () => {
     const s = await setup();
     const flat = await s.create({
-      categories: [{ categoryId: s.rent.id, role: "income" }],
+      subCategories: [{ subCategoryId: s.rentSub.id, role: "income" }],
       loanIds: [s.loan.id],
       acquisitionDate: "2010-05-01",
       acquisitionCost: "180000",
@@ -486,7 +514,7 @@ describe("book export", () => {
     for (const name of [
       "holding_type",
       "holding",
-      "holding_category",
+      "holding_sub_category",
       "allocation",
       "allocation_holding",
       "allocation_share",
@@ -506,7 +534,7 @@ describe("book export", () => {
     const list = await json<Holding[]>(s.owner.request("GET", `/books/${id}/holdings`));
     const copy = list.find((x) => x.acquisitionCost === "180000.00")!;
     expect(copy.id).not.toBe(flat.id);
-    expect(copy.categories).toHaveLength(1);
+    expect(copy.subCategories).toHaveLength(1);
     expect(copy.loanIds).toHaveLength(1);
     expect(copy.last).toMatchObject({ value: "250000.00", note: "Agent" });
     const shared = await json<Allocation[]>(
@@ -533,7 +561,7 @@ describe("holdings isolation", () => {
     );
     // Another book's type, category and loan cannot be named.
     await other.create({ typeId: s.property.id }, 400);
-    await other.create({ categories: [{ categoryId: s.rent.id, role: "income" }] }, 400);
+    await other.create({ subCategories: [{ subCategoryId: s.rentSub.id, role: "income" }] }, 400);
     await other.create({ loanIds: [s.loan.id] }, 400);
 
     const viewer = await h.signedInUser();

@@ -14,12 +14,12 @@ A **holding type** (_Investments_, _Retirement_, _Property_…) is reference dat
 **New holding** asks for:
 
 - a **name** per language and a **type**;
-- its **capital categories**: what goes into it and comes out of it, such as the purchase, works, payments into a life insurance, withdrawals, the price of a sale, and for a property on credit the capital lent and the capital repaid;
-- its **income and costs categories**: what it brings or costs while held, such as rent, charges, property tax, management fees, and the interest, insurance and penalties of its loans;
+- its **capital sub-categories**: what goes into it and comes out of it, such as the purchase, works, payments into a life insurance, withdrawals, the price of a sale, and for a property on credit the capital lent and the capital repaid;
+- its **income and costs sub-categories**: what it brings or costs while held, such as rent, charges, property tax, management fees, and the interest, insurance and penalties of its loans;
 - the **loans** that finance it: a holding can have several, a loan finances one holding only;
 - optionally, for a holding older than the journal, an **acquisition**: its date and total cost, counted as capital put in.
 
-A category belongs to at most one holding, so that a flow is never counted twice. A category of a transfer nature cannot be chosen: a movement between your accounts is no flow of a holding.
+A sub-category belongs to at most one holding, so that a flow is never counted twice; it says what the entry is, so a holding takes the precise ones (its own rent, its own payments), not a whole category. The **+** beside each list creates a sub-category without leaving the form. A sub-category of a transfer nature cannot be chosen: a movement between your accounts is no flow of a holding.
 
 **A sale** is a valuation of 0 on the day of the sale, and the holding is then **archived**: it stays for past years and leaves the choices. A holding can be deleted only while nothing refers to it (no valuation, loan or shared category).
 
@@ -27,7 +27,7 @@ A category belongs to at most one holding, so that a flow is never counted twice
 
 A **valuation** is the value of the holding on a date, in the book's currency, with a **note** that says where it comes from (the manager's statement, an agent's estimate…). There is one a day, and no detail of a portfolio. Between two valuations the holding is worth the last one.
 
-On the page of a holding, **Add a valuation** enters one by hand; each can be edited or deleted. A small chart shows the value over time and the capital put in: the acquisition, then what leaves your accounts into its capital categories and what comes back. Without an acquisition, a first valuation older than every flow counts as the capital put in. Below, the **flows** are the entries of its categories; forecasts are marked.
+On the page of a holding, **Add a valuation** enters one by hand; each can be edited or deleted. A small chart shows the value over time and the capital put in: the acquisition, then what leaves your accounts into its capital sub-categories and what comes back. Without an acquisition, a first valuation older than every flow counts as the capital put in. Below, the **flows** are the entries of its sub-categories; forecasts are marked.
 
 ## Statement
 
@@ -43,11 +43,11 @@ Each year the category is allocated among its holdings, for their yearly figures
 
 ## The flows of a holding
 
-**Everything counted of a holding comes from the journal**, in its categories. The schedule of a loan only serves to [plan its payments](09-loans.md) and to know what is left to repay: its amounts never replace those of the journal. A loan category not linked to the holding is not counted; its page says so.
+**Everything counted of a holding comes from the journal**, in its sub-categories. The schedule of a loan only serves to [plan its payments](09-loans.md) and to know what is left to repay: its amounts never replace those of the journal. A loan sub-category not linked to the holding is not counted; its page says so.
 
-So give each holding its own categories. For a property on credit: the capital repaid in the capital categories, the interest and insurance in income and costs, each loan naming its sub-categories.
+So give each holding its own sub-categories. For a property on credit: the capital repaid in the capital sub-categories, the interest and insurance in income and costs, each loan naming its sub-categories.
 
-What does not go through your accounts, such as a loan paid straight to the seller or developer, is recorded as a **compensation** (see [Journal](04-journal.md)), dated on the release: on the plus side, a "capital lent" sub-category; on the minus side, the one of the price paid, both in capital categories. Income reinvested in an investment is recorded the same way, plus in its income and minus in its capital. So is a **tax saving**: plus, a sub-category of its income and costs; minus, your income tax.
+What does not go through your accounts, such as a loan paid straight to the seller or developer, is recorded as a **compensation** (see [Journal](04-journal.md)), dated on the release: on the plus side, a "capital lent" sub-category; on the minus side, the one of the price paid, both in capital sub-categories. Income reinvested in an investment is recorded the same way, plus in its income and minus in its capital. So is a **tax saving**: plus, a sub-category of its income and costs; minus, your income tax.
 
 The **acquisition** entered on a holding is for one older than the journal. For a purchase the journal holds, leave it empty: its flows say it.
 
@@ -64,7 +64,7 @@ The flows are known from the journal only. For a holding older than it, the all-
 
 **Value only**, offered for a holding without a loan, leaves out income and costs: it is the return of an investment whose income stays in its value. It compares values:
 
-- **Gain** = closing value − opening value − capital put in, less what was taken out (its capital categories, and the acquisition).
+- **Gain** = closing value − opening value − capital put in, less what was taken out (its capital sub-categories, and the acquisition).
 - **Yearly return**: the internal rate of return of those dated amounts and the two values, as a spreadsheet's XIRR. A dash when there is none, for instance when everything is lost. Over a short period, a yearly rate extrapolates a lot.
 - A line per year with a valuation (from the last value before the year to its last one), one **since the start**, and, from three valuations, one between two values you choose.
 
@@ -72,9 +72,9 @@ The start is the acquisition; without one, a first valuation older than every fl
 
 ## Flows by year
 
-The table has a column per year and a total. Amounts are seen from your accounts: money leaving them is negative. Click the amount of a category to list its entries below.
+The table has a column per year and a total. Amounts are seen from your accounts: money leaving them is negative. Click the amount of a sub-category to list its entries below.
 
-- **Capital** and **Income and costs**: a line per category, then the share of the shared categories.
+- **Capital** and **Income and costs**: a line per sub-category, then the share of the shared categories.
 - **What it is worth**: the last valuation of the year and, for a property on credit, what is left to repay at that date and the **net value**.
 - **Where the change comes from**: the **savings effort** (what you put in out of your pocket, income deducted; negative when the holding brings more than it takes), the **net income** and the **capital gain**. The three make the change of the net value from one year to the next. Without a loan, the change of value is the capital put in plus the capital gain, the net income staying on your accounts.
 

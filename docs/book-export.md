@@ -15,16 +15,16 @@ Copy one book, to the same instance or another one. This also restores one book 
 
 ## Content
 
-| Part           | Tables                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Book           | `book` (name, currency, default language, demo date), `book_language`                                              |
-| Reference data | `category_group`, `nature`, `balance`, `balance_nature`, `category`, `sub_category`                                |
-| Accounts       | `book_account`, with opening balances and holding types                                                            |
-| Holdings       | `holding_type`, `holding`, `holding_category`, `valuation`, `allocation`, `allocation_holding`, `allocation_share` |
-| Journal        | `journal_entry`, `transfer`, `compensation`, `split`, `project`                                                    |
-| Loans          | `loan`, `loan_event`                                                                                               |
-| Budgets        | `category_budget`, `budget_settlement`                                                                             |
-| Import         | `import_rule`, `import_format`, `import_batch`, `import_line`                                                      |
+| Part           | Tables                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Book           | `book` (name, currency, default language, demo date), `book_language`                                                  |
+| Reference data | `category_group`, `nature`, `balance`, `balance_nature`, `category`, `sub_category`                                    |
+| Accounts       | `book_account`, with opening balances and holding types                                                                |
+| Holdings       | `holding_type`, `holding`, `holding_sub_category`, `valuation`, `allocation`, `allocation_holding`, `allocation_share` |
+| Journal        | `journal_entry`, `transfer`, `compensation`, `split`, `project`                                                        |
+| Loans          | `loan`, `loan_event`                                                                                                   |
+| Budgets        | `category_budget`, `budget_settlement`                                                                                 |
+| Import         | `import_rule`, `import_format`, `import_batch`, `import_line`                                                          |
 
 Archived items are included.
 
@@ -40,6 +40,7 @@ Schedules are not built yet. When they are, they join the export.
 - **Identifiers** are new on import, and every reference is remapped, so a book can be imported next to its original. A reference to a row the file does not hold is refused.
 - **Names:** the book name is proposed at import and can be changed.
 - **Format version:** a file newer than the application is refused. A column added later takes its default when the file does not have it; a change that cannot be read this way raises the version and converts older files.
+- **Holding categories**, replaced since by sub-categories (version 2): a file that links a category to a holding links each of its sub-categories instead, with the same role.
 - **Payment types**, removed since, are left out of the files that hold them: their table, the entries' and lines' values, and the rules whose only action was one.
 - **Virtual accounts**, removed since: an unused one is left out of the files that hold it; a file where one holds something is refused.
 - **Statement presets**, replaced since by the book's import formats: a statement of a file that names its preset takes the preset's name as the name of its format, and no format.

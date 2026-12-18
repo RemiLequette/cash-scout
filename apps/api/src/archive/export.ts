@@ -6,7 +6,7 @@ import { ARCHIVED, archivedColumns, tableName } from "./tables.js";
 
 export const ARCHIVE_FORMAT = "cash-scout-book";
 /** Raised when a file of the previous version can no longer be read as it is. */
-export const ARCHIVE_VERSION = 1;
+export const ARCHIVE_VERSION = 2;
 
 /** Amounts are written as text, so that no precision is lost. */
 function written(value: unknown): unknown {

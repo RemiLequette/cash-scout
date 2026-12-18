@@ -17,10 +17,14 @@ interface Amount {
   categoryId: string;
   amount: string;
 }
+interface SubAmount {
+  subCategoryId: string;
+  amount: string;
+}
 interface Year {
   year: number;
-  capital: Amount[];
-  categories: Amount[];
+  capital: SubAmount[];
+  categories: SubAmount[];
   shared: Amount[];
   result: string;
   effort: string;
@@ -102,11 +106,11 @@ async function setup() {
   const a = await post("/holdings", {
     names: { fr: "A" },
     typeId: type.id,
-    categories: [
-      { categoryId: rentA.id, role: "income" },
-      { categoryId: loanCosts.id, role: "income" },
-      { categoryId: purchaseA.id, role: "capital" },
-      { categoryId: works.id, role: "capital" },
+    subCategories: [
+      { subCategoryId: rentA.sub, role: "income" },
+      { subCategoryId: loanCosts.sub, role: "income" },
+      { subCategoryId: purchaseA.sub, role: "capital" },
+      { subCategoryId: works.sub, role: "capital" },
     ],
     loanIds: [loan.id],
     acquisitionDate: "2024-12-31",
@@ -115,9 +119,9 @@ async function setup() {
   const b = await post("/holdings", {
     names: { fr: "B" },
     typeId: type.id,
-    categories: [
-      { categoryId: rentB.id, role: "income" },
-      { categoryId: purchaseB.id, role: "capital" },
+    subCategories: [
+      { subCategoryId: rentB.sub, role: "income" },
+      { subCategoryId: purchaseB.sub, role: "capital" },
     ],
   });
   await post("/holdings/allocations", { categoryId: tax.id, holdingIds: [a.id, b.id] });

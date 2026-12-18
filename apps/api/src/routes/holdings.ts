@@ -25,7 +25,7 @@ import {
   allocationShare,
   category,
   holding,
-  holdingCategory,
+  holdingSubCategory,
   holdingType,
   journalEntry,
   loan,
@@ -58,7 +58,7 @@ const outValuation = (row: ValuationRow, currency: string) => ({
 });
 
 /**
- * The holdings of a book as they stand at `date`: their categories and loans,
+ * The holdings of a book as they stand at `date`: their sub-categories and loans,
  * their latest value, the one of that day and the one before it.
  */
 async function loadHoldings(tx: Tx, bookId: string, date: string, id?: string) {
@@ -69,10 +69,10 @@ async function loadHoldings(tx: Tx, bookId: string, date: string, id?: string) {
     .innerJoin(holdingType, eq(holdingType.id, holding.typeId))
     .where(and(eq(holding.bookId, bookId), id ? eq(holding.id, id) : undefined))
     .orderBy(asc(holdingType.position), asc(holding.createdAt), asc(holding.id));
-  const categories = await tx
+  const subCategories = await tx
     .select()
-    .from(holdingCategory)
-    .where(eq(holdingCategory.bookId, bookId));
+    .from(holdingSubCategory)
+    .where(eq(holdingSubCategory.bookId, bookId));
   const loans = await tx
     .select({ id: loan.id, holdingId: loan.holdingId })
     .from(loan)
@@ -95,9 +95,9 @@ async function loadHoldings(tx: Tx, bookId: string, date: string, id?: string) {
       archived: row.archivedAt !== null,
       acquisitionDate: row.acquisitionDate,
       acquisitionCost: row.acquisitionCost === null ? null : textOf(row.acquisitionCost, currency),
-      categories: categories
+      subCategories: subCategories
         .filter((c) => c.holdingId === row.id)
-        .map(({ categoryId, role }) => ({ categoryId, role })),
+        .map(({ subCategoryId, role }) => ({ subCategoryId, role })),
       loanIds: loans.filter((l) => l.holdingId === row.id).map((l) => l.id),
       /** The value the holding is worth at the date: the last one on or before it. */
       last: out(last),
@@ -143,7 +143,24 @@ async function respond(tx: Tx, bookId: string, id: string) {
   return found;
 }
 
-/** Categories of the book, outside the transfer natures, whose entries are not flows. */
+/** Sub-categories of the book, outside the transfer natures, whose entries are not flows. */
+async function checkSubCategories(tx: Tx, bookId: string, ids: string[]) {
+  if (ids.length === 0) return;
+  const found = await tx
+    .select({ id: subCategory.id, transfer: nature.transfer })
+    .from(subCategory)
+    .innerJoin(category, eq(category.id, subCategory.categoryId))
+    .innerJoin(nature, eq(nature.id, category.natureId))
+    .where(and(eq(subCategory.bookId, bookId), inArray(subCategory.id, ids)));
+  if (found.length !== ids.length) {
+    throw new HTTPException(400, { message: "Unknown sub-category" });
+  }
+  if (found.some((c) => c.transfer)) {
+    throw new HTTPException(400, { message: "A holding cannot use a transfer sub-category" });
+  }
+}
+
+/** A category must be one a holding can be allocated a share of: not a transfer. */
 async function checkCategories(tx: Tx, bookId: string, ids: string[]) {
   if (ids.length === 0) return;
   const found = await tx
@@ -159,39 +176,42 @@ async function checkCategories(tx: Tx, bookId: string, ids: string[]) {
   }
 }
 
-/** The categories and loans of a holding, replacing those it had. */
+/** The sub-categories and loans of a holding, replacing those it had. */
 async function writeLinks(tx: Tx, bookId: string, id: string, values: Values) {
-  const ids = values.categories.map((c) => c.categoryId);
-  await checkCategories(tx, bookId, ids);
+  const ids = values.subCategories.map((c) => c.subCategoryId);
+  await checkSubCategories(tx, bookId, ids);
   if (ids.length > 0) {
     const [elsewhere] = await tx
-      .select({ id: holdingCategory.categoryId })
-      .from(holdingCategory)
+      .select({ id: holdingSubCategory.subCategoryId })
+      .from(holdingSubCategory)
       .where(
         and(
-          eq(holdingCategory.bookId, bookId),
-          inArray(holdingCategory.categoryId, ids),
-          sql`${holdingCategory.holdingId} <> ${id}`,
+          eq(holdingSubCategory.bookId, bookId),
+          inArray(holdingSubCategory.subCategoryId, ids),
+          sql`${holdingSubCategory.holdingId} <> ${id}`,
         ),
       )
       .limit(1);
     if (elsewhere) {
-      throw new HTTPException(400, { message: "A category belongs to another holding" });
+      throw new HTTPException(400, { message: "A sub-category belongs to another holding" });
     }
     const [shared] = await tx
       .select({ id: allocation.id })
       .from(allocation)
-      .where(and(eq(allocation.bookId, bookId), inArray(allocation.categoryId, ids)))
+      .innerJoin(subCategory, eq(subCategory.categoryId, allocation.categoryId))
+      .where(and(eq(allocation.bookId, bookId), inArray(subCategory.id, ids)))
       .limit(1);
     if (shared) {
-      throw new HTTPException(400, { message: "A category is shared by several holdings" });
+      throw new HTTPException(400, {
+        message: "A sub-category belongs to a category shared by several holdings",
+      });
     }
   }
-  await tx.delete(holdingCategory).where(eq(holdingCategory.holdingId, id));
-  if (values.categories.length > 0) {
+  await tx.delete(holdingSubCategory).where(eq(holdingSubCategory.holdingId, id));
+  if (values.subCategories.length > 0) {
     await tx
-      .insert(holdingCategory)
-      .values(values.categories.map((c) => ({ ...c, bookId, holdingId: id })));
+      .insert(holdingSubCategory)
+      .values(values.subCategories.map((c) => ({ ...c, bookId, holdingId: id })));
   }
 
   const loanIds = values.loanIds;
@@ -241,7 +261,7 @@ async function acquisitionOf(tx: Tx, bookId: string, values: Values) {
   };
 }
 
-/** The journal entries of a holding's categories, with the role of each, in the book currency. */
+/** The journal entries of a holding's sub-categories, with the role of each, in the book currency. */
 async function flowsOf(tx: Tx, bookId: string, id: string, currency: string) {
   const rows = await tx
     .select({
@@ -252,12 +272,12 @@ async function flowsOf(tx: Tx, bookId: string, id: string, currency: string) {
       reconciled: journalEntry.reconciled,
       subCategoryId: journalEntry.subCategoryId,
       categoryId: subCategory.categoryId,
-      role: holdingCategory.role,
+      role: holdingSubCategory.role,
     })
     .from(journalEntry)
     .innerJoin(subCategory, eq(subCategory.id, journalEntry.subCategoryId))
-    .innerJoin(holdingCategory, eq(holdingCategory.categoryId, subCategory.categoryId))
-    .where(and(eq(journalEntry.bookId, bookId), eq(holdingCategory.holdingId, id)))
+    .innerJoin(holdingSubCategory, eq(holdingSubCategory.subCategoryId, subCategory.id))
+    .where(and(eq(journalEntry.bookId, bookId), eq(holdingSubCategory.holdingId, id)))
     .orderBy(desc(journalEntry.date), asc(journalEntry.createdAt), asc(journalEntry.id));
   return rows.map((row) => ({ ...row, amount: textOf(row.amount, currency) }));
 }
@@ -300,17 +320,20 @@ async function loadAllocations(tx: Tx, bookId: string, id?: string) {
   });
 }
 
-/** A category can be allocated when no holding owns it and it is not allocated elsewhere. */
+/** A category can be allocated when no holding owns one of its sub-categories and it is not allocated elsewhere. */
 async function checkAllocated(tx: Tx, bookId: string, values: AllocationValues, id?: string) {
   await checkCategories(tx, bookId, [values.categoryId]);
   const [owned] = await tx
-    .select({ id: holdingCategory.holdingId })
-    .from(holdingCategory)
+    .select({ id: holdingSubCategory.holdingId })
+    .from(holdingSubCategory)
+    .innerJoin(subCategory, eq(subCategory.id, holdingSubCategory.subCategoryId))
     .where(
-      and(eq(holdingCategory.bookId, bookId), eq(holdingCategory.categoryId, values.categoryId)),
+      and(eq(holdingSubCategory.bookId, bookId), eq(subCategory.categoryId, values.categoryId)),
     );
   if (owned) {
-    throw new HTTPException(400, { message: "The category belongs to a holding" });
+    throw new HTTPException(400, {
+      message: "A sub-category of the category belongs to a holding",
+    });
   }
   const [other] = await tx
     .select({ id: allocation.id })
@@ -455,7 +478,7 @@ export function holdingRoutes(db: Db) {
         return c.body(null, 204);
       })
 
-      // A holding's valuations and the journal entries of its categories.
+      // A holding's valuations and the journal entries of its sub-categories.
       .get("/:id", async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));

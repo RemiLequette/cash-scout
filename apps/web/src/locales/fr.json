@@ -862,8 +862,8 @@
     "due": "À valoriser",
     "dueText": "Dernière valeur de plus de {count, plural, one {# mois} other {# mois}}",
     "typeHelp": "Sert à rappeler quand le revaloriser.",
-    "capitalHelp": "Ce qui entre dans l'actif et en sort : versements et rachats d'une assurance vie, achat, travaux, prix de vente. Facultatif.",
-    "incomeHelp": "Ce que l'actif rapporte ou coûte tant que vous le détenez : loyers, charges, taxe foncière, frais de gestion. Facultatif.",
+    "capitalHelp": "Ce qui entre dans l'actif et en sort : versements et rachats d'une assurance vie, achat, travaux, prix de vente. Une sous-catégorie ne sert qu'à un actif ; le + en crée une.",
+    "incomeHelp": "Ce que l'actif rapporte ou coûte tant que vous le détenez : loyers, charges, taxe foncière, frais de gestion. Le + crée une sous-catégorie.",
     "loansHelp": "Les emprunts qui financent l'actif. Laissez vide pour une assurance vie.",
     "acquisitionHelp": "Pour un actif plus ancien que le journal : date et coût total, à remplir ensemble.",
     "problem": {
@@ -873,9 +873,9 @@
       "cost": "Le coût d'acquisition n'est pas un montant valide.",
       "other": "Vérifiez les champs."
     },
-    "capitalCategories": "Versements et retraits (capital)",
-    "incomeCategories": "Revenus et frais de l'actif",
-    "categories": "Catégories",
+    "capitalCategories": "Sous-catégories du capital (versements et retraits)",
+    "incomeCategories": "Sous-catégories de revenus et de frais",
+    "categories": "Sous-catégories",
     "role": {
       "capital": "Capital",
       "income": "Revenus et coûts"
@@ -895,8 +895,8 @@
     "date": "Date",
     "note": "Note",
     "flows": "Flux",
-    "noFlow": "Aucune écriture dans ses catégories.",
-    "flowCategory": "Catégorie",
+    "noFlow": "Aucune écriture dans ses sous-catégories.",
+    "flowCategory": "Sous-catégorie",
     "flowRole": "Rôle",
     "description": "Description",
     "amount": "Montant",
@@ -967,7 +967,7 @@
     "netValue": "Valeur nette",
     "rise": "D'où vient la variation",
     "effort": "Effort d'épargne",
-    "loanCategories": "Catégories d'emprunt non rattachées à cet actif, donc non comptées : {{categories}}"
+    "loanCategories": "Sous-catégories d'emprunt non rattachées à cet actif, donc non comptées : {{categories}}"
   },
   "undo": {
     "undo": "Annuler",

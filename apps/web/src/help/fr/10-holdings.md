@@ -14,12 +14,12 @@ Un **type d'actif** (_Placements_, _Retraite_, _Immobilier_…) est une donnée 
 **Nouvel actif** demande :
 
 - un **nom** par langue et un **type** ;
-- ses **catégories du capital** : ce qui entre dans l'actif et en sort, comme l'achat, les travaux, les versements d'une assurance-vie, les retraits, le prix d'une vente, et pour un bien à crédit le capital prêté et le capital remboursé ;
-- ses **catégories de revenus et de coûts** : ce qu'il rapporte ou coûte tant qu'il est détenu, comme les loyers, les charges, la taxe foncière, les frais de gestion, les intérêts, l'assurance et les pénalités de ses emprunts ;
+- ses **sous-catégories du capital** : ce qui entre dans l'actif et en sort, comme l'achat, les travaux, les versements d'une assurance-vie, les retraits, le prix d'une vente, et pour un bien à crédit le capital prêté et le capital remboursé ;
+- ses **sous-catégories de revenus et de coûts** : ce qu'il rapporte ou coûte tant qu'il est détenu, comme les loyers, les charges, la taxe foncière, les frais de gestion, les intérêts, l'assurance et les pénalités de ses emprunts ;
 - les **emprunts** qui le financent : un actif peut en avoir plusieurs, un emprunt ne finance qu'un actif ;
 - en option, pour un actif plus ancien que le journal, une **acquisition** : sa date et son coût total, comptés comme capital investi.
 
-Une catégorie appartient à un seul actif au plus, pour qu'un flux ne soit jamais compté deux fois. Une catégorie d'une nature de virement ne peut pas être choisie : un mouvement entre vos comptes n'est pas un flux d'actif.
+Une sous-catégorie appartient à un seul actif au plus, pour qu'un flux ne soit jamais compté deux fois ; elle dit ce qu'est l'écriture, donc un actif prend les sous-catégories précises (ses loyers, ses versements), pas une catégorie entière. Le **+** à côté de chaque liste crée une sous-catégorie sans quitter le formulaire. Une sous-catégorie d'une nature de virement ne peut pas être choisie : un mouvement entre vos comptes n'est pas un flux d'actif.
 
 **Une vente** est une valorisation à 0 le jour de la vente, puis l'actif est **archivé** : il reste pour les années passées et sort des choix. Un actif ne peut être supprimé que si rien ne s'y réfère (ni valorisation, ni emprunt, ni catégorie partagée).
 
@@ -27,7 +27,7 @@ Une catégorie appartient à un seul actif au plus, pour qu'un flux ne soit jama
 
 Une **valorisation** est la valeur de l'actif à une date, dans la devise du livre, avec une **note** qui dit d'où elle vient (le relevé du gestionnaire, l'estimation d'un agent…). Il y en a une par jour, sans détail d'un portefeuille. Entre deux valorisations, l'actif vaut la dernière.
 
-Sur la page d'un actif, **Ajouter une valorisation** en saisit une à la main ; chacune peut être modifiée ou supprimée. Un petit graphique montre la valeur dans le temps et le capital investi : l'acquisition, puis ce qui sort de vos comptes vers ses catégories du capital et ce qui y revient. Sans acquisition, une première valorisation plus ancienne que tous les flux compte comme capital investi. En dessous, les **flux** sont les écritures de ses catégories ; les prévisions sont marquées.
+Sur la page d'un actif, **Ajouter une valorisation** en saisit une à la main ; chacune peut être modifiée ou supprimée. Un petit graphique montre la valeur dans le temps et le capital investi : l'acquisition, puis ce qui sort de vos comptes vers ses sous-catégories du capital et ce qui y revient. Sans acquisition, une première valorisation plus ancienne que tous les flux compte comme capital investi. En dessous, les **flux** sont les écritures de ses sous-catégories ; les prévisions sont marquées.
 
 ## Relevé
 
@@ -43,11 +43,11 @@ Chaque année, la catégorie est répartie entre ses actifs, pour leurs chiffres
 
 ## Les flux d'un actif
 
-**Tout ce qui est compté d'un actif vient du journal**, dans ses catégories. L'échéancier d'un emprunt ne sert qu'à [prévoir ses échéances](09-loans.md) et à connaître le capital restant dû : ses montants ne remplacent jamais ceux du journal. Une catégorie d'emprunt non rattachée à l'actif n'est pas comptée ; sa page le signale.
+**Tout ce qui est compté d'un actif vient du journal**, dans ses sous-catégories. L'échéancier d'un emprunt ne sert qu'à [prévoir ses échéances](09-loans.md) et à connaître le capital restant dû : ses montants ne remplacent jamais ceux du journal. Une sous-catégorie d'emprunt non rattachée à l'actif n'est pas comptée ; sa page le signale.
 
-Donnez donc à chaque actif ses propres catégories. Pour un bien à crédit : le capital remboursé dans les catégories du capital, les intérêts et l'assurance dans les revenus et coûts, chaque emprunt désignant ses sous-catégories.
+Donnez donc à chaque actif ses propres sous-catégories. Pour un bien à crédit : le capital remboursé dans les sous-catégories du capital, les intérêts et l'assurance dans les revenus et coûts, chaque emprunt désignant ses sous-catégories.
 
-Ce qui ne passe pas par vos comptes, comme un prêt versé directement au vendeur ou au promoteur, s'enregistre en **compensation** (voir [Journal](04-journal.md)), datée du déblocage : en plus, une sous-catégorie « capital prêté » ; en moins, celle du prix payé, les deux dans les catégories du capital. Un revenu réinvesti dans un placement s'enregistre de même, en plus dans ses revenus et en moins dans son capital. Une **économie d'impôt** aussi : en plus, une sous-catégorie de ses revenus et coûts ; en moins, votre impôt sur le revenu.
+Ce qui ne passe pas par vos comptes, comme un prêt versé directement au vendeur ou au promoteur, s'enregistre en **compensation** (voir [Journal](04-journal.md)), datée du déblocage : en plus, une sous-catégorie « capital prêté » ; en moins, celle du prix payé, les deux dans les sous-catégories du capital. Un revenu réinvesti dans un placement s'enregistre de même, en plus dans ses revenus et en moins dans son capital. Une **économie d'impôt** aussi : en plus, une sous-catégorie de ses revenus et coûts ; en moins, votre impôt sur le revenu.
 
 L'**acquisition** saisie sur l'actif sert à un bien plus ancien que le journal. Pour un achat que le journal contient, laissez-la vide : ses flux la disent.
 
@@ -64,7 +64,7 @@ Les flux ne sont connus que par le journal. Pour un actif plus ancien que lui, l
 
 **Valeur seule**, proposé pour un actif sans emprunt, laisse de côté les revenus et les coûts : c'est le rendement d'un placement, dont les revenus restent dans la valeur. Il compare des valeurs :
 
-- **Gain** = valeur finale − valeur initiale − capital investi, moins ce qui a été retiré (ses catégories du capital, et l'acquisition).
+- **Gain** = valeur finale − valeur initiale − capital investi, moins ce qui a été retiré (ses sous-catégories du capital, et l'acquisition).
 - **TRI annuel** : le taux de rendement interne de ces montants datés et des deux valeurs, comme le TRI.PAIEMENTS d'un tableur. Un tiret quand il n'y en a pas, par exemple quand tout est perdu. Sur une courte période, le taux annuel extrapole beaucoup.
 - Une ligne par année avec une valorisation (de la dernière valeur avant l'année à la dernière de l'année), une **depuis l'origine**, et, à partir de trois valorisations, une entre deux valeurs de votre choix.
 
@@ -72,9 +72,9 @@ L'origine est l'acquisition ; sans elle, une première valorisation plus ancienn
 
 ## Flux par année
 
-Le tableau a une colonne par année et un total. Les montants sont vus de vos comptes : ce qui en sort est négatif. Un clic sur le montant d'une catégorie liste ses écritures sous le tableau.
+Le tableau a une colonne par année et un total. Les montants sont vus de vos comptes : ce qui en sort est négatif. Un clic sur le montant d'une sous-catégorie liste ses écritures sous le tableau.
 
-- **Capital** et **Revenus et coûts** : une ligne par catégorie, puis la quote-part des catégories partagées.
+- **Capital** et **Revenus et coûts** : une ligne par sous-catégorie, puis la quote-part des catégories partagées.
 - **Ce qu'il vaut** : la dernière valorisation de l'année et, pour un bien à crédit, le capital restant dû à cette date et la **valeur nette**.
 - **D'où vient la variation** : l'**effort d'épargne** (ce que vous avez mis de votre poche, revenus déduits ; négatif quand l'actif rapporte plus qu'il ne prend), les **revenus nets** et la **plus-value**. Les trois font la variation de la valeur nette d'une année sur l'autre. Sans emprunt, la variation de la valeur est le capital investi plus la plus-value, les revenus nets restant sur vos comptes.
 

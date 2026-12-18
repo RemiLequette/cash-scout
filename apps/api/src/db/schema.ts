@@ -519,25 +519,28 @@ export const holding = pgTable(
 
 export const holdingRole = pgEnum("holding_role", ["capital", "income"]);
 
-/** A category whose entries are flows of one holding, and of no other. */
-export const holdingCategory = pgTable(
-  "holding_category",
+/**
+ * A sub-category whose entries are flows of one holding, and of no other: what the
+ * entry is, as a holding is a precise thing (a life insurance, a flat).
+ */
+export const holdingSubCategory = pgTable(
+  "holding_sub_category",
   {
     bookId: bookId(),
     holdingId: uuid("holding_id").notNull(),
-    categoryId: uuid("category_id").notNull(),
+    subCategoryId: uuid("sub_category_id").notNull(),
     role: holdingRole("role").notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.categoryId] }),
-    index("holding_category_holding_idx").on(t.holdingId),
+    primaryKey({ columns: [t.subCategoryId] }),
+    index("holding_sub_category_holding_idx").on(t.holdingId),
     foreignKey({
       columns: [t.holdingId, t.bookId],
       foreignColumns: [holding.id, holding.bookId],
     }).onDelete("cascade"),
     foreignKey({
-      columns: [t.categoryId, t.bookId],
-      foreignColumns: [category.id, category.bookId],
+      columns: [t.subCategoryId, t.bookId],
+      foreignColumns: [subCategory.id, subCategory.bookId],
     }),
   ],
 );
