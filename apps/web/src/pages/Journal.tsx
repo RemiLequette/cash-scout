@@ -326,6 +326,12 @@ export function EntryForm({
           error={error("subCategoryId")}
           onChange={(value) => set({ subCategoryId: value })}
         />
+        <TextInput
+          label={t("journal.description")}
+          maxLength={500}
+          value={draft.description}
+          onChange={(e) => set({ description: e.currentTarget.value })}
+        />
         {projectOptions.length > 0 && (
           <Select
             label={t("project.one")}
@@ -336,12 +342,6 @@ export function EntryForm({
             onChange={(value) => set({ projectId: value })}
           />
         )}
-        <TextInput
-          label={t("journal.description")}
-          maxLength={500}
-          value={draft.description}
-          onChange={(e) => set({ description: e.currentTarget.value })}
-        />
         <TextInput
           label={account ? `${t("journal.amount")} (${account.currency})` : t("journal.amount")}
           description={t("journal.amountHint")}
