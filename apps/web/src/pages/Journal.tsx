@@ -33,7 +33,7 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { useDebouncedValue, useElementSize, useLocalStorage, useMediaQuery } from "@mantine/hooks";
+import { useDebouncedValue, useElementSize, useMediaQuery } from "@mantine/hooks";
 import {
   Fragment,
   memo,
@@ -1631,12 +1631,30 @@ export function Journal({
   const isMobile = useMediaQuery("(max-width: 48em)", false, { getInitialValueInEffect: false });
 
   const [months, setMonths] = useState<Months>(defaultMonths);
-  // One account at a time, kept per book; the first one until a choice is made.
-  const [storedAccount, setAccountId] = useLocalStorage<string | null>({
-    key: `cash-scout:journal-account:${bookId}`,
-    defaultValue: null,
-    getInitialValueInEffect: false,
-  });
+  // One account at a time; the first one until a choice is made. The last choice
+  // is kept per book for the next window, but windows do not follow each other, so
+  // that two journals can show two accounts side by side.
+  const accountKey = `cash-scout:journal-account:${bookId}`;
+  const readAccount = (): string | null => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(accountKey) ?? "null");
+      return typeof value === "string" ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  const [chosenAccount, setChosenAccount] = useState<{ key: string; id: string | null }>(() => ({
+    key: accountKey,
+    id: readAccount(),
+  }));
+  const storedAccount = chosenAccount.key === accountKey ? chosenAccount.id : readAccount();
+  const setAccountId = useCallback(
+    (id: string) => {
+      localStorage.setItem(accountKey, JSON.stringify(id));
+      setChosenAccount({ key: accountKey, id });
+    },
+    [accountKey],
+  );
   const { accounts, error: balancesError } = useJournalAccounts(
     bookId,
     reference.data,
