@@ -577,6 +577,7 @@
     "goToToday": "Aujourd'hui",
     "goToChart": "Graphe",
     "filters": "Filtres",
+    "clearFilters": "Tout effacer",
     "filterOnAccount": "N'afficher que ce compte",
     "income": "Recettes {amount}",
     "spending": "Dépenses {amount}",

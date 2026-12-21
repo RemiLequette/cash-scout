@@ -1967,6 +1967,19 @@ export function Journal({
           onChange={setProjectId}
         />
       )}
+      <Button
+        size="xs"
+        variant="subtle"
+        disabled={activeFilters === 0}
+        onClick={() => {
+          setSubCategories(null);
+          setStatus("all");
+          setProjectId(null);
+          setSearch("");
+        }}
+      >
+        {t("journal.clearFilters")}
+      </Button>
     </>
   );
 

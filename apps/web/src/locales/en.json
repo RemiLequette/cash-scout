@@ -577,6 +577,7 @@
     "goToToday": "Today",
     "goToChart": "Chart",
     "filters": "Filters",
+    "clearFilters": "Clear all",
     "filterOnAccount": "Show only this account",
     "income": "Income {amount}",
     "spending": "Spending {amount}",
