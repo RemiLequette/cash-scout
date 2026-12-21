@@ -354,6 +354,7 @@ export function AccountChart({
   })();
 
   const currencies = [...new Set(lines.map((l) => l.currency))].sort();
+  const chartAccount = accountId ? reference.accounts.find((a) => a.id === accountId) : undefined;
   const overdrawn = lines.filter((l) => l.overdrafts.length > 0);
   const format = (minor: bigint, currency: string) =>
     formatMoney({ minor, currency }, i18n.language);
@@ -362,7 +363,11 @@ export function AccountChart({
     <Paper withBorder radius="md" p="sm" mt="md">
       <Stack gap="xs">
         <Group justify="space-between" wrap="wrap">
-          <Title order={5}>{t("journal.chartTitle")}</Title>
+          <Title order={5}>
+            {chartAccount
+              ? t("journal.chartTitleOne", { name: nameOf(chartAccount.names) })
+              : t("journal.chartTitle")}
+          </Title>
           <Group gap="xs">
             {shown && (
               <>
@@ -403,30 +408,20 @@ export function AccountChart({
 
         {shown && (
           <>
-            <Text size="xs" c="dimmed">
-              {accountId ? t("journal.chartOneAccount") : t("journal.chartAllAccounts")}
-            </Text>
             {projection.error && <Alert color="red">{projection.error.message}</Alert>}
-            {overdrawn.length > 0 && (
-              <Alert color="red" variant="light" title={t("journal.overdraftTitle")}>
-                <Stack gap={2}>
-                  {overdrawn.flatMap((line) =>
-                    line.overdrafts.map((o) => (
-                      <Text size="sm" key={`${line.id}-${o.from}`}>
-                        <Text span fw={700} inherit>
-                          {line.name}
-                        </Text>{" "}
-                        {t(o.until ? "journal.overdraftBetween" : "journal.overdraftFrom", {
-                          from: formatDate(o.from, i18n.language),
-                          until: o.until ? formatDate(o.until, i18n.language) : "",
-                          lowest: format(o.lowest, line.currency),
-                          lowestDate: formatDate(o.lowestDate, i18n.language),
-                        })}
-                      </Text>
-                    )),
-                  )}
-                </Stack>
-              </Alert>
+            {overdrawn.flatMap((line) =>
+              line.overdrafts.map((o) => (
+                <Text size="xs" c="red" key={`${line.id}-${o.from}`}>
+                  <Text span fw={700} inherit>
+                    {line.name}
+                  </Text>{" "}
+                  {t(o.until ? "journal.overdraftBetween" : "journal.overdraftFrom", {
+                    from: formatDate(o.from, i18n.language),
+                    until: o.until ? formatDate(o.until, i18n.language) : "",
+                    lowest: format(o.lowest, line.currency),
+                  })}
+                </Text>
+              )),
             )}
             {projection.data && lines.length === 0 && (
               <Text c="dimmed">{t("journal.chartEmpty")}</Text>
