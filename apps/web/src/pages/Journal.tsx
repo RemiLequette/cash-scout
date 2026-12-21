@@ -1903,9 +1903,12 @@ export function Journal({
   const canAdd =
     ref.accounts.some((a) => !a.archived) && ref.subCategories.some((s) => !s.archived);
   const canCompensate = ref.subCategories.filter((s) => !s.archived).length > 1;
-  const activeFilters = [subCategories, status !== "all" ? status : null, projectId].filter(
-    Boolean,
-  ).length;
+  const activeFilters = [
+    subCategories,
+    status !== "all" ? status : null,
+    projectId,
+    search.trim(),
+  ].filter(Boolean).length;
 
   const entryProps = (row: Row): EntryViewProps => ({
     row,
@@ -1923,6 +1926,14 @@ export function Journal({
     .sort((a, b) => a.label.localeCompare(b.label));
   const moreFilters = (
     <>
+      <TextInput
+        size="xs"
+        aria-label={t("journal.search")}
+        placeholder={t("journal.search")}
+        w={isMobile ? undefined : 200}
+        value={search}
+        onChange={(e) => setSearch(e.currentTarget.value)}
+      />
       <CategoryFilter
         reference={ref}
         value={subCategories}
@@ -1995,14 +2006,6 @@ export function Journal({
           {accountPicker}
           <PeriodPicker bookId={bookId} value={months} onChange={setMonths} fullWidth={isMobile} />
           <Group gap={6} wrap="nowrap">
-            <TextInput
-              size="xs"
-              aria-label={t("journal.search")}
-              placeholder={t("journal.search")}
-              style={{ flex: 1, minWidth: 120 }}
-              value={search}
-              onChange={(e) => setSearch(e.currentTarget.value)}
-            />
             <Button size="xs" variant="default" onClick={goToToday}>
               {t("journal.goToToday")}
             </Button>
@@ -2046,14 +2049,6 @@ export function Journal({
         <Group gap={6} wrap="wrap">
           {accountPicker}
           <PeriodPicker bookId={bookId} value={months} onChange={setMonths} fullWidth={isMobile} />
-          <TextInput
-            size="xs"
-            aria-label={t("journal.search")}
-            placeholder={t("journal.search")}
-            style={{ flex: 1, minWidth: 60 }}
-            value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
-          />
           <Button size="xs" variant="default" onClick={goToToday}>
             {t("journal.goToToday")}
           </Button>
