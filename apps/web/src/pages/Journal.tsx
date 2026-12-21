@@ -2011,7 +2011,11 @@ export function Journal({
                 {t("journal.goToChart")}
               </Button>
             )}
-            <Button size="xs" variant="default" onClick={() => setFiltersOpen(!filtersOpen)}>
+            <Button
+              size="xs"
+              variant={activeFilters > 0 ? "filled" : "default"}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
               {activeFilters > 0
                 ? `${t("journal.filters")} (${activeFilters})`
                 : t("journal.filters")}
@@ -2039,14 +2043,14 @@ export function Journal({
           </Collapse>
         </Stack>
       ) : (
-        <Group gap="xs" wrap="wrap">
+        <Group gap={6} wrap="wrap">
           {accountPicker}
           <PeriodPicker bookId={bookId} value={months} onChange={setMonths} fullWidth={isMobile} />
           <TextInput
             size="xs"
             aria-label={t("journal.search")}
             placeholder={t("journal.search")}
-            style={{ flex: 1, minWidth: 120 }}
+            style={{ flex: 1, minWidth: 60 }}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
           />
@@ -2060,7 +2064,7 @@ export function Journal({
           )}
           <Button
             size="xs"
-            variant={activeFilters > 0 ? "light" : "default"}
+            variant={activeFilters > 0 ? "filled" : "default"}
             onClick={() => setFiltersOpen(!filtersOpen)}
           >
             {activeFilters > 0
