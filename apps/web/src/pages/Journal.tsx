@@ -2016,7 +2016,7 @@ export function Journal({
             )}
             <Button
               size="xs"
-              variant={activeFilters > 0 ? "filled" : "default"}
+              variant={activeFilters > 0 || filtersOpen ? "filled" : "default"}
               onClick={() => setFiltersOpen(!filtersOpen)}
             >
               {activeFilters > 0
@@ -2059,7 +2059,7 @@ export function Journal({
           )}
           <Button
             size="xs"
-            variant={activeFilters > 0 ? "filled" : "default"}
+            variant={activeFilters > 0 || filtersOpen ? "filled" : "default"}
             onClick={() => setFiltersOpen(!filtersOpen)}
           >
             {activeFilters > 0
