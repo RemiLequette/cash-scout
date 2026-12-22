@@ -183,7 +183,14 @@ function NavMenu({
       <Menu.Target>
         <Burger opened={opened} size="sm" aria-label={t("nav.menu")} />
       </Menu.Target>
-      <Menu.Dropdown>
+      {/* On a phone the menu is taller than the screen: it scrolls on its own. */}
+      <Menu.Dropdown
+        style={{
+          maxHeight: "calc(100dvh - 60px)",
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+        }}
+      >
         {bookId && book.data && (
           <>
             <Menu.Label>
