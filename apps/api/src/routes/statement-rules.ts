@@ -9,10 +9,21 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { withUser, type Db, type Tx } from "../db/client.js";
-import { bookAccount, importFormat, importLine, importRule, importRulePart } from "../db/schema.js";
+import {
+  bookAccount,
+  importFormat,
+  importLine,
+  importRule,
+  importRulePart,
+  project,
+} from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { idOf, requireRole } from "./access.js";
-import { clearProposals, transferSubCategories } from "../statements/review.js";
+import {
+  clearLabelProposals,
+  clearProposals,
+  transferSubCategories,
+} from "../statements/review.js";
 import { refuseTransferSubCategory, subCategoryOf, usable } from "./journal.js";
 
 const columns = {
@@ -29,6 +40,7 @@ const columns = {
   subCategoryId: importRule.subCategoryId,
   description: importRule.description,
   ignore: importRule.ignore,
+  projectId: importRule.projectId,
   transferAccountId: importRule.transferAccountId,
 };
 
@@ -85,12 +97,21 @@ async function writeParts(tx: Tx, bookId: string, ruleId: string, rule: RuleFiel
 }
 
 /**
- * The values to store: the sub-category must be of the book and usable, the
+ * The values to store: the sub-category and label must be of the book and usable, the
  * format of the book, and the column one of the format's.
  */
 async function values(tx: Tx, bookId: string, rule: RuleFields) {
   if (rule.subCategoryId) {
     await usable(subCategoryOf(tx, bookId, rule.subCategoryId), "sub-category");
+  }
+  if (rule.projectId) {
+    await usable(
+      tx
+        .select({ archivedAt: project.archivedAt })
+        .from(project)
+        .where(and(eq(project.id, rule.projectId), eq(project.bookId, bookId))),
+      "label",
+    );
   }
   if (rule.transferAccountId) {
     await usable(
@@ -242,6 +263,7 @@ export function statementRuleRoutes(db: Db) {
           await requireRole(tx, bookId, me, "editor");
           // The proposals it made to lines not yet accepted go with it.
           await clearProposals(tx, bookId, eq(importLine.ruleId, id));
+          await clearLabelProposals(tx, bookId, eq(importLine.projectRuleId, id));
           const gone = await tx
             .delete(importRule)
             .where(and(eq(importRule.id, id), eq(importRule.bookId, bookId)))

@@ -343,3 +343,121 @@ describe("import rules", () => {
     }
   });
 });
+
+describe("labels in import rules", () => {
+  interface Labelled extends Line {
+    date: string;
+    amount: string;
+    projectId: string | null;
+    projectRuleId: string | null;
+  }
+  interface Entry {
+    description: string;
+    projectId: string | null;
+  }
+
+  async function labelled() {
+    const b = await setup();
+    const res = await b.owner.request("POST", `/books/${b.bookId}/projects`, { name: "Japon" });
+    expect(res.status).toBe(201);
+    const labelId = ((await res.json()) as { id: string }).id;
+    const find = async (batch: string, name: string) =>
+      ((await b.lines(batch)) as Labelled[]).find((l) => l.label.startsWith(name))!;
+    const entries = async () =>
+      (
+        (await (
+          await b.owner.request("GET", `/books/${b.bookId}/journal?accountId=${b.accountId}`)
+        ).json()) as { entries: Entry[] }
+      ).entries;
+    return { ...b, labelId, find, entries };
+  }
+
+  it("proposes the label apart from what decides the line", async () => {
+    const b = await labelled();
+    const food = await b.sub("Alimentation");
+    // First in the list, and yet it does not keep the next rule from deciding.
+    const label = (await (
+      await b.add({ name: "Voyage", text: "test", projectId: b.labelId })
+    ).json()) as Rule;
+    const groceries = (await (
+      await b.add({ name: "Super", text: "supermarche", subCategoryId: food })
+    ).json()) as Rule;
+    const batch = await b.keep();
+
+    expect(await b.find(batch.id, "Supermarche")).toMatchObject({
+      status: "review",
+      subCategoryId: food,
+      ruleId: groceries.id,
+      projectId: b.labelId,
+      projectRuleId: label.id,
+    });
+    expect(await b.find(batch.id, "Energie")).toMatchObject({
+      subCategoryId: null,
+      ruleId: null,
+      projectId: b.labelId,
+    });
+    expect(await b.find(batch.id, "Boulangerie")).toMatchObject({ projectId: null });
+
+    // The rule gone, so are the labels it proposed.
+    await b.owner.request("DELETE", `${b.rules}/${label.id}`);
+    expect(await b.find(batch.id, "Supermarche")).toMatchObject({
+      subCategoryId: food,
+      projectId: null,
+    });
+  });
+
+  it("refuses a label with an ignored line, or one of another book", async () => {
+    const b = await labelled();
+    expect((await b.add({ name: "x", text: "a", ignore: true, projectId: b.labelId })).status).toBe(
+      400,
+    );
+    expect((await b.add({ name: "x", text: "a", projectId: crypto.randomUUID() })).status).toBe(
+      400,
+    );
+  });
+
+  it("imports the label, keeps the user's choice, and gives it back on undo", async () => {
+    const b = await labelled();
+    const food = await b.sub("Alimentation");
+    await b.add({ name: "Voyage", text: "test", projectId: b.labelId });
+    const batch = await b.keep();
+    const supermarket = await b.find(batch.id, "Supermarche");
+    const energy = await b.find(batch.id, "Energie");
+
+    // Energie is already in the journal, not reconciled and without a label.
+    const forecast = await b.owner.request("POST", `/books/${b.bookId}/journal`, {
+      date: energy.date,
+      accountId: b.accountId,
+      subCategoryId: food,
+      amount: energy.amount,
+      description: "Prevu",
+      reconciled: false,
+    });
+    expect(forecast.status).toBe(201);
+    const { id: entryId } = (await forecast.json()) as { id: string };
+
+    const decided = await b.owner.request("PATCH", `${b.batches}/${batch.id}/lines`, {
+      changes: [
+        { id: supermarket.id, subCategoryId: food },
+        { id: energy.id, entryId },
+      ],
+    });
+    expect(decided.status).toBe(204);
+    const run = await b.owner.request("POST", `${b.batches}/${batch.id}/import`, {});
+    expect(run.status).toBe(200);
+    expect((await b.entries()).map((e) => e.projectId)).toEqual([b.labelId, b.labelId]);
+
+    const undone = await b.owner.request("POST", `${b.batches}/${batch.id}/undo`, {});
+    expect(undone.status).toBe(200);
+    expect(await b.entries()).toMatchObject([{ description: "Prevu", projectId: null }]);
+
+    // Cleared by hand, the label is no longer a rule's.
+    await b.owner.request("PATCH", `${b.batches}/${batch.id}/lines`, {
+      changes: [{ id: supermarket.id, projectId: null }],
+    });
+    expect(await b.find(batch.id, "Supermarche")).toMatchObject({
+      projectId: null,
+      projectRuleId: null,
+    });
+  });
+});

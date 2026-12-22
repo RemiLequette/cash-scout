@@ -35,7 +35,7 @@ Une écriture compte dans le mois de sa date. Quand elle tombe juste avant ou ju
 
 ## Agir sur plusieurs écritures
 
-Filtrez le journal, puis cliquez sur **Sélectionner** (sur téléphone, sous **Filtres**) : toutes les écritures affichées sont cochées. Décochez celles à épargner, puis choisissez **Marquer rapprochées**, **Marquer en prévision**, **Changer la sous-catégorie**, **Définir le projet** (voir [Projets](04-projects.md)) ou **Supprimer**. **Annuler** défait toute l'action d'un coup.
+Filtrez le journal, puis cliquez sur **Sélectionner** (sur téléphone, sous **Filtres**) : toutes les écritures affichées sont cochées. Décochez celles à épargner, puis choisissez **Marquer rapprochées**, **Marquer en prévision**, **Changer la sous-catégorie**, **Définir le label** (voir [Labels](04-projects.md)) ou **Supprimer**. **Annuler** défait toute l'action d'un coup.
 
 - Seules les écritures chargées sont concernées : sur une longue période, le journal indique combien il en montre.
 - **Supprimer** laisse les côtés de transferts et les parts de ventilations : ouvrez-les pour supprimer l'ensemble.

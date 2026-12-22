@@ -27,6 +27,7 @@ import {
 } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useProjectOptions } from "../projects";
 import { useNameOf, useReference, useSubCategoryOptions, type Reference } from "../reference";
 import { QuickCreate, WithCreate, type Creatable } from "./QuickCreate";
 import { decimalInput } from "../journal";
@@ -108,6 +109,10 @@ function Review({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const options = useSubCategoryOptions(reference);
+  const labels = useProjectOptions(
+    bookId,
+    batch.lines.map((l) => l.projectId),
+  );
   const nameOf = useNameOf(reference.defaultLanguage);
   // A split counts in the totals: none of its parts is a transfer.
   const transferNatures = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
@@ -475,6 +480,8 @@ function Review({
                 transfers={transfers}
                 forecasts={batch.forecasts}
                 rule={ruleOf(line)}
+                labels={labels}
+                labelRule={rules.data?.find((r) => r.id === line.projectRuleId)}
                 onCreateRule={() => setRuleFor(line)}
                 onCreate={(kind) =>
                   setCreating({
@@ -512,6 +519,8 @@ function Review({
             subCategoryId: ruleFor.subCategoryId,
             description: ruleFor.description,
             transferAccountId: ruleFor.transferAccountId,
+            // A label a rule proposed already has its rule.
+            projectId: ruleFor.projectRuleId ? null : ruleFor.projectId,
             parts: ruleFor.parts,
           })}
           sample={{
@@ -601,6 +610,8 @@ function Line({
   transfers,
   forecasts,
   rule,
+  labels,
+  labelRule,
   onCreateRule,
   onCreate,
   selected,
@@ -615,6 +626,8 @@ function Line({
   transfers: Transfers;
   forecasts: MatchedEntry[];
   rule: Rule | undefined;
+  labels: ReturnType<typeof useProjectOptions>;
+  labelRule: Rule | undefined;
   onCreateRule: () => void;
   onCreate: (kind: Creatable) => void;
   selected: boolean;
@@ -673,6 +686,27 @@ function Line({
           onCreate={onCreate}
           onChange={onChange}
         />
+        {(line.status === "review" || line.status === "validated") &&
+          !line.transferAccountId &&
+          labels.length > 0 && (
+            <Stack gap={4} mt={4}>
+              <Select
+                size="xs"
+                aria-label={t("project.one")}
+                placeholder={t("project.one")}
+                searchable
+                clearable
+                data={labels}
+                value={line.projectId}
+                onChange={(value) => onChange({ projectId: value })}
+              />
+              {labelRule && labelRule.id !== rule?.id && (
+                <Text size="xs" c="grape">
+                  {t("statements.review.ruleLabels", { name: labelRule.name })}
+                </Text>
+              )}
+            </Stack>
+          )}
       </Table.Td>
       <Table.Td ta="right">
         {!imported && (

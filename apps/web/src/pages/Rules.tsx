@@ -23,6 +23,7 @@ import {
 } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useProjectOptions, useProjects } from "../projects";
 import { useNameOf, useReference, useSubCategoryOptions, type Reference } from "../reference";
 import {
   useDeleteRule,
@@ -66,6 +67,8 @@ interface Draft {
   subCategoryId: string | null;
   description: string;
   ignore: boolean;
+  /** The label. */
+  projectId: string | null;
   /** For a sub-category of a transfer nature. */
   transferAccountId: string | null;
   /** Otherwise, the fixed parts of a split, the sub-category being the remainder's. */
@@ -85,6 +88,7 @@ const blank: Draft = {
   subCategoryId: null,
   description: "",
   ignore: false,
+  projectId: null,
   transferAccountId: null,
   splitting: false,
   parts: [newFixedPart()],
@@ -103,6 +107,7 @@ export function draftOf(rule: Partial<Rule>): Draft {
     subCategoryId: rule.subCategoryId ?? null,
     description: rule.description ?? "",
     ignore: rule.ignore ?? false,
+    projectId: rule.projectId ?? null,
     transferAccountId: rule.transferAccountId ?? null,
     splitting: (rule.parts?.length ?? 0) > 0,
     parts: rule.parts?.length ? rule.parts.map((p) => ({ ...p })) : [newFixedPart()],
@@ -123,6 +128,7 @@ const input = (draft: Draft, transfer: boolean): RuleInput => ({
   subCategoryId: draft.ignore ? null : draft.subCategoryId,
   description: draft.description,
   ignore: draft.ignore,
+  projectId: draft.ignore || transfer ? null : draft.projectId,
   transferAccountId: !draft.ignore && transfer ? draft.transferAccountId : null,
   parts:
     !draft.ignore && !transfer && draft.splitting
@@ -190,6 +196,7 @@ function RuleFormBody({
 
   const options = useSubCategoryOptions(reference, initial.subCategoryId ?? undefined);
   const nameOf = useNameOf(reference.defaultLanguage);
+  const labels = useProjectOptions(bookId, [initial.projectId]);
   const transferNatures = new Set(reference.natures.filter((n) => n.transfer).map((n) => n.id));
   // A split counts in the totals: none of its parts is a transfer.
   const partOptions = useSubCategoryOptions(
@@ -341,6 +348,16 @@ function RuleFormBody({
             onChange={(parts) => set({ parts })}
             options={partOptions}
             remainder={chosenSub && nameOf(chosenSub.names)}
+          />
+        )}
+        {!draft.ignore && !transfer && labels.length > 0 && (
+          <Select
+            label={t("project.one")}
+            searchable
+            clearable
+            data={labels}
+            value={draft.projectId}
+            onChange={(value) => set({ projectId: value })}
           />
         )}
         <TextInput
@@ -499,6 +516,7 @@ export function RulesPanel({ bookId }: { bookId: string }) {
   const formats = useFormats(bookId);
   const remove = useDeleteRule(bookId);
   const order = useOrderRules(bookId);
+  const labels = useProjects(bookId);
   const [editing, setEditing] = useState<{ id?: string; draft: Draft } | null>(null);
 
   const list = rules.data ?? [];
@@ -539,6 +557,8 @@ export function RulesPanel({ bookId }: { bookId: string }) {
       rule.parts &&
         `⑂ ${rule.parts.map((p) => `${subName(p.subCategoryId)} ${p.amount}`).join(" ; ")}`,
       rule.description && `« ${rule.description} »`,
+      rule.projectId &&
+        `${t("project.one")} : ${labels.data?.projects.find((p) => p.id === rule.projectId)?.name ?? ""}`,
     ]
       .filter(Boolean)
       .join(" · ");

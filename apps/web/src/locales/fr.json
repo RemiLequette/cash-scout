@@ -77,7 +77,7 @@
     "demoDate": "Date de démo",
     "demoDateHint": "Livre de démo : il est montré à cette date au lieu d'aujourd'hui. Vide pour un vrai livre.",
     "demoBadge": "Démo · {date}",
-    "projects": "Projets"
+    "projects": "Labels"
   },
   "admin": {
     "title": "Utilisateurs",
@@ -276,6 +276,7 @@
       "undone": "Annulé : {removed, plural, one {# écriture supprimée} other {# écritures supprimées}}, {restored, plural, one {# écriture rétablie} other {# écritures rétablies}}{skipped, plural, =0 {} one {, # laissée telle quelle (modifiée depuis)} other {, # laissées telles quelles (modifiées depuis)}}.",
       "acceptRules": "Accepter les propositions des règles ({count})",
       "ruleProposes": "Proposé par la règle « {name} »",
+      "ruleLabels": "Label proposé par la règle « {name} »",
       "ruleIgnores": "La règle « {name} » propose d'ignorer cette ligne",
       "createRule": "Créer une règle…",
       "applyRules": "Essayer les règles",
@@ -296,7 +297,7 @@
     },
     "rules": {
       "title": "Règles",
-      "intro": "Une règle propose une sous-catégorie (avec un transfert ou une ventilation), une description ou d'ignorer les lignes d'un relevé qui répondent à ses conditions. Un relevé essaie d'abord les règles de son format, puis les règles communes, chaque groupe dans son ordre : la première qui convient l'emporte. Ce ne sont que des propositions, à accepter dans la revue.",
+      "intro": "Une règle propose une sous-catégorie (avec un transfert ou une ventilation), un label, une description ou d'ignorer les lignes d'un relevé qui répondent à ses conditions. Un relevé essaie d'abord les règles de son format, puis les règles communes, chaque groupe dans son ordre : la première qui convient l'emporte ; le label vient de la première qui convient et en a un. Ce ne sont que des propositions, à accepter dans la revue.",
       "new": "Nouvelle règle",
       "form": "Règle",
       "name": "Nom",
@@ -709,15 +710,15 @@
       "minusSubCategoryId": "Choisissez une sous-catégorie, différente de la première.",
       "amount": "Saisissez un montant positif, avec au plus les décimales de la devise."
     },
-    "plusProject": "Projet en +",
-    "minusProject": "Projet en −"
+    "plusProject": "Label en +",
+    "minusProject": "Label en −"
   },
   "project": {
-    "one": "Projet",
-    "all": "Tous les projets",
-    "title": "Projets",
-    "new": "Nouveau projet",
-    "edit": "Modifier le projet",
+    "one": "Label",
+    "all": "Tous les labels",
+    "title": "Labels",
+    "new": "Nouveau label",
+    "edit": "Modifier le label",
     "editButton": "Modifier",
     "name": "Nom",
     "start": "Début",
@@ -727,22 +728,22 @@
     "entries": "Écritures",
     "cost": "Coût net",
     "archived": "Archivé",
-    "showArchived": "Afficher les projets archivés",
-    "empty": "Aucun projet pour l'instant.",
-    "noEntries": "Aucune écriture n'appartient encore à ce projet.",
-    "back": "← Tous les projets",
+    "showArchived": "Afficher les labels archivés",
+    "empty": "Aucun label pour l'instant.",
+    "noEntries": "Aucune écriture n'a encore ce label.",
+    "back": "← Tous les labels",
     "archive": "Archiver",
     "unarchive": "Restaurer",
-    "deleteConfirm": "{count, plural, =0 {Supprimer ce projet ?} one {Supprimer ce projet ? Son écriture reste dans le journal, sans projet.} other {Supprimer ce projet ? Ses # écritures restent dans le journal, sans projet.}}",
+    "deleteConfirm": "{count, plural, =0 {Supprimer ce label ?} one {Supprimer ce label ? Son écriture reste dans le journal, sans label.} other {Supprimer ce label ? Ses # écritures restent dans le journal, sans label.}}",
     "byCategory": "Par catégorie",
     "byMonth": "Par mois",
     "month": "Mois",
     "entriesList": "Écritures",
     "bulk": {
-      "action": "Définir le projet",
-      "none": "Aucun projet",
+      "action": "Définir le label",
+      "none": "Aucun label",
       "apply": "{count, plural, one {Définir # écriture} other {Définir # écritures}}",
-      "remove": "{count, plural, one {Retirer le projet de # écriture} other {Retirer le projet de # écritures}}"
+      "remove": "{count, plural, one {Retirer le label de # écriture} other {Retirer le label de # écritures}}"
     }
   },
   "split": {

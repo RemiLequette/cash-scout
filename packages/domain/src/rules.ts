@@ -60,6 +60,14 @@ export const ruleInputSchema = z
     description: optionalText(500),
     /** The line is proposed to be ignored. */
     ignore: z.boolean().default(false),
+    /**
+     * The label (a project) the line is proposed. It is chosen on its own: the
+     * first fitting rule that has one gives it, whatever rule decides the rest.
+     */
+    projectId: z
+      .uuid()
+      .nullish()
+      .transform((value) => value ?? null),
     /** With a sub-category of a transfer nature: the other account of the transfer. */
     transferAccountId: z
       .uuid()
@@ -88,9 +96,13 @@ export const ruleInputSchema = z
     message: "Only a rule of a format can look at a column",
     path: ["column"],
   })
-  .refine((r) => r.ignore || r.subCategoryId !== null || r.description !== null, {
-    message: "A rule needs an action: a sub-category, a description, or ignoring the line",
+  .refine((r) => decidesLine(r) || r.projectId !== null, {
+    message: "A rule needs an action: a sub-category, a label, a description, or ignoring the line",
     path: ["subCategoryId"],
+  })
+  .refine((r) => !(r.projectId !== null && (r.ignore || r.transferAccountId !== null)), {
+    message: "An ignored line and a transfer have no label",
+    path: ["projectId"],
   })
   .refine((r) => !(r.ignore && r.subCategoryId !== null), {
     message: "A rule that ignores a line has no sub-category",
@@ -115,6 +127,18 @@ export const ruleInputSchema = z
   );
 export type RuleInput = z.input<typeof ruleInputSchema>;
 export type RuleFields = z.output<typeof ruleInputSchema>;
+
+/**
+ * Does the rule say what the line becomes? One that only gives a label does not,
+ * and leaves that to the rules after it.
+ */
+export function decidesLine(rule: {
+  ignore: boolean;
+  subCategoryId: string | null;
+  description: string | null;
+}): boolean {
+  return rule.ignore || rule.subCategoryId !== null || rule.description !== null;
+}
 
 /** The new order of the rules, first to last. */
 export const ruleOrderSchema = z.object({ ids: z.array(z.uuid()).min(1).max(1000) });

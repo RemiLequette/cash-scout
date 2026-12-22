@@ -3,6 +3,7 @@ import {
   bookAmount,
   budgetMonth,
   decide,
+  decidesLine,
   firstRule,
   forecastWindowDays,
   matchLines,
@@ -43,6 +44,7 @@ import {
   importRulePart,
   journalEntry,
   nature,
+  project,
   split,
   subCategory,
   transfer,
@@ -331,6 +333,14 @@ export async function clearProposals(tx: Tx, bookId: string, ofRules: SQL) {
   return lines.map((l) => l.id);
 }
 
+/** Takes back the labels rules proposed to lines not yet accepted. */
+export async function clearLabelProposals(tx: Tx, bookId: string, ofRules: SQL) {
+  await tx
+    .update(importLine)
+    .set({ projectId: null, projectRuleId: null })
+    .where(and(eq(importLine.bookId, bookId), eq(importLine.status, "review"), ofRules));
+}
+
 /** The sub-categories whose category has a transfer nature. */
 export async function transferSubCategories(tx: Tx, bookId: string) {
   const rows = await tx
@@ -389,6 +399,16 @@ export async function applyChanges(
       ])),
     ].map(([id, parts]) => [id, total(parts)] as const),
   );
+
+  const labelIds = [...new Set(changes.flatMap((c) => (c.projectId ? [c.projectId] : [])))];
+  if (labelIds.length > 0) {
+    const found = await tx
+      .select({ id: project.id, archivedAt: project.archivedAt })
+      .from(project)
+      .where(and(eq(project.bookId, bookId), inArray(project.id, labelIds)));
+    if (found.length !== labelIds.length) throw bad("Unknown label");
+    if (found.some((p) => p.archivedAt)) throw bad("The label is archived");
+  }
 
   const transferAccounts = await usableTransferAccounts(tx, bookId, batch);
   const transferSubs = await transferSubCategories(tx, bookId);
@@ -474,10 +494,18 @@ export async function applyChanges(
       change.parts !== undefined ||
       description !== line.description;
     const ruleId = touched ? null : line.ruleId;
-    Object.assign(line, next, { description, ruleId });
+    // The label has a rule of its own; a transfer has no label.
+    if (next.transferAccountId && change.projectId) throw bad("A transfer has no label");
+    const projectId = next.transferAccountId
+      ? null
+      : change.projectId === undefined
+        ? line.projectId
+        : change.projectId;
+    const projectRuleId = projectId === line.projectId ? line.projectRuleId : null;
+    Object.assign(line, next, { description, ruleId, projectId, projectRuleId });
     await tx
       .update(importLine)
-      .set({ ...next, description, ruleId })
+      .set({ ...next, description, ruleId, projectId, projectRuleId })
       .where(eq(importLine.id, line.id));
     if (parts !== had && (parts.length > 0 || had.length > 0)) {
       await writeLineParts(tx, bookId, line.id, parts);
@@ -601,6 +629,7 @@ export async function importBatchLines(
   );
   for (const line of pending) {
     let entryId = line.entryId;
+    let projectAdded = false;
     let previous: {
       previousDate: string;
       previousReconciled: boolean;
@@ -653,6 +682,22 @@ export async function importBatchLines(
             ? and(eq(journalEntry.bookId, bookId), eq(journalEntry.splitId, entry.splitId))
             : eq(journalEntry.id, entryId),
         );
+      // The entry takes the line's label when it has none, a split as a whole.
+      if (line.projectId && !entry.transferId) {
+        const whole = and(
+          eq(journalEntry.bookId, bookId),
+          entry.splitId ? eq(journalEntry.splitId, entry.splitId) : eq(journalEntry.id, entryId),
+        );
+        const [labelled] = await tx
+          .select({ id: journalEntry.id })
+          .from(journalEntry)
+          .where(and(whole, isNotNull(journalEntry.projectId)))
+          .limit(1);
+        if (!labelled) {
+          await tx.update(journalEntry).set({ projectId: line.projectId }).where(whole);
+          projectAdded = true;
+        }
+      }
       // A forecast takes the bank's amount, at its own rate; its planned amount stays.
       // In a split the remainder takes the difference: the other parts keep theirs.
       if (bank !== line.amount) {
@@ -739,6 +784,7 @@ export async function importBatchLines(
             reconciled: true,
             importBatchId: batch.id,
             splitId,
+            projectId: line.projectId,
           });
           amount -= part.amount;
         }
@@ -757,6 +803,7 @@ export async function importBatchLines(
           bookAmount: inBook(amount),
           reconciled: true,
           importBatchId: batch.id,
+          projectId: transferId ? null : line.projectId,
           ...(splitId ? { splitId, splitRemainder: true } : {}),
           ...(transferId
             ? {
@@ -771,7 +818,7 @@ export async function importBatchLines(
     }
     await tx
       .update(importLine)
-      .set({ status: "imported", entryId, ...previous })
+      .set({ status: "imported", entryId, projectAdded, ...previous })
       .where(eq(importLine.id, line.id));
   }
 
@@ -920,6 +967,20 @@ export async function undoImport(tx: Tx, bookId: string, batchId: string) {
               ? and(eq(journalEntry.bookId, bookId), eq(journalEntry.splitId, entry.splitId))
               : eq(journalEntry.id, line.entryId),
           );
+        if (line.projectAdded && line.projectId) {
+          await tx
+            .update(journalEntry)
+            .set({ projectId: null })
+            .where(
+              and(
+                eq(journalEntry.bookId, bookId),
+                eq(journalEntry.projectId, line.projectId),
+                entry.splitId
+                  ? eq(journalEntry.splitId, entry.splitId)
+                  : eq(journalEntry.id, line.entryId),
+              ),
+            );
+        }
         if (line.previousAmount !== null && line.previousAmount !== entry.amount) {
           await tx
             .update(journalEntry)
@@ -945,6 +1006,7 @@ export async function undoImport(tx: Tx, bookId: string, batchId: string) {
         previousReconciled: null,
         previousAmount: null,
         previousMonthShifted: null,
+        projectAdded: false,
         ...(line.previousReconciled === null ? { entryId: null } : {}),
       })
       .where(eq(importLine.id, line.id));
@@ -958,8 +1020,9 @@ export async function undoImport(tx: Tx, bookId: string, batchId: string) {
  * ignored. It looks at the lines still to review that have no entry and nothing the
  * user typed, so it can be run again after the rules changed: a line a rule had
  * proposed something for is looked at again, and loses the proposal when no rule
- * fits any more. The lines stay to review: the user accepts the proposals. Returns
- * how many lines got a different proposal.
+ * fits any more. The label is proposed apart, by the first fitting rule that has
+ * one, to lines matched to an entry too. The lines stay to review: the user accepts
+ * the proposals. Returns how many lines got a different proposal.
  */
 export async function applyRules(tx: Tx, bookId: string, batchId: string) {
   const batch = await batchOf(tx, bookId, batchId);
@@ -1000,29 +1063,35 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
   }
   // A rule is left out when what it proposes cannot be done in this batch.
   const transferSubs = await transferSubCategories(tx, bookId);
-  const rules = rulesForFormat(
+  const ofFormat = rulesForFormat(
     await tx
       .select()
       .from(importRule)
       .where(eq(importRule.bookId, bookId))
       .orderBy(asc(importRule.position), asc(importRule.createdAt)),
     batch.formatId,
-  ).filter(
+  );
+  const rules = ofFormat.filter(
     (rule) =>
+      decidesLine(rule) &&
       !(rule.subCategoryId && archived.has(rule.subCategoryId)) &&
       !(rule.transferAccountId && !transferAccounts.has(rule.transferAccountId)) &&
       // A transfer without its other account is no transfer: rules made before that was asked.
       !(rule.subCategoryId && !rule.transferAccountId && transferSubs.has(rule.subCategoryId)) &&
       ruleParts.get(rule.id) !== null,
   );
+  const archivedLabels = new Set(
+    (
+      await tx
+        .select({ id: project.id })
+        .from(project)
+        .where(and(eq(project.bookId, bookId), isNotNull(project.archivedAt)))
+    ).map((p) => p.id),
+  );
+  const labelRules = ofFormat.filter((r) => r.projectId && !archivedLabels.has(r.projectId));
   const headers = batch.headers ?? [];
 
-  const lines = (await linesOf(tx, batchId)).filter(
-    (line) =>
-      line.status === "review" &&
-      !line.entryId &&
-      (line.ruleId || (!line.subCategoryId && !line.description)),
-  );
+  const lines = (await linesOf(tx, batchId)).filter((line) => line.status === "review");
   const current = await partsOf(
     tx,
     lines.map((l) => l.id),
@@ -1032,35 +1101,59 @@ export async function applyRules(tx: Tx, bookId: string, batchId: string) {
 
   let changed = 0;
   for (const line of lines) {
-    const rule = firstRule(rules, { currency, amount: line.amount, cells: line.raw, headers });
-    if (!rule) {
-      if (line.ruleId) {
-        await clearProposals(tx, bookId, eq(importLine.id, line.id));
-        changed++;
+    const target = { currency, amount: line.amount, cells: line.raw, headers };
+    let { transferAccountId } = line;
+    let ignored = false;
+    let touched = false;
+
+    if (!line.entryId && (line.ruleId || (!line.subCategoryId && !line.description))) {
+      const rule = firstRule(rules, target);
+      if (!rule) {
+        if (line.ruleId) {
+          await clearProposals(tx, bookId, eq(importLine.id, line.id));
+          transferAccountId = null;
+          touched = true;
+        }
+      } else {
+        transferAccountId = rule.transferAccountId;
+        ignored = rule.ignore;
+        const parts = ruleParts.get(rule.id) ?? [];
+        if (
+          rule.id !== line.ruleId ||
+          rule.subCategoryId !== line.subCategoryId ||
+          rule.description !== line.description ||
+          rule.transferAccountId !== line.transferAccountId ||
+          key(parts) !== key(current.get(line.id))
+        ) {
+          await tx
+            .update(importLine)
+            .set({
+              ruleId: rule.id,
+              subCategoryId: rule.subCategoryId,
+              description: rule.description,
+              transferAccountId: rule.transferAccountId,
+            })
+            .where(eq(importLine.id, line.id));
+          await writeLineParts(tx, bookId, line.id, parts);
+          touched = true;
+        }
       }
-      continue;
     }
-    const parts = ruleParts.get(rule.id) ?? [];
-    if (
-      rule.id === line.ruleId &&
-      rule.subCategoryId === line.subCategoryId &&
-      rule.description === line.description &&
-      rule.transferAccountId === line.transferAccountId &&
-      key(parts) === key(current.get(line.id))
-    ) {
-      continue;
+
+    // A label the user chose stays; a transfer and an ignored line get none.
+    if (line.projectRuleId || !line.projectId || transferAccountId) {
+      const rule = transferAccountId || ignored ? undefined : firstRule(labelRules, target);
+      const projectId = rule?.projectId ?? null;
+      const projectRuleId = rule?.id ?? null;
+      if (projectId !== line.projectId || projectRuleId !== line.projectRuleId) {
+        await tx
+          .update(importLine)
+          .set({ projectId, projectRuleId })
+          .where(eq(importLine.id, line.id));
+        touched ||= projectId !== line.projectId;
+      }
     }
-    await tx
-      .update(importLine)
-      .set({
-        ruleId: rule.id,
-        subCategoryId: rule.subCategoryId,
-        description: rule.description,
-        transferAccountId: rule.transferAccountId,
-      })
-      .where(eq(importLine.id, line.id));
-    await writeLineParts(tx, bookId, line.id, parts);
-    changed++;
+    if (touched) changed++;
   }
   return changed;
 }

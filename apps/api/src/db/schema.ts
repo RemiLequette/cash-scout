@@ -931,6 +931,8 @@ export const importRule = pgTable(
     }),
     description: text("description"),
     ignore: boolean("ignore").notNull().default(false),
+    /** The label (a project) the line is proposed, whatever rule decides the rest. */
+    projectId: uuid("project_id").references(() => project.id, { onDelete: "set null" }),
     /** With a sub-category of a transfer nature: the other account of the transfer. */
     transferAccountId: uuid("transfer_account_id").references(() => bookAccount.id, {
       onDelete: "set null",
@@ -1067,6 +1069,14 @@ export const importLine = pgTable(
     }),
     /** The description of the entry to create, when it was rewritten. */
     description: text("description"),
+    /** The label (a project) of the entry, never of a transfer. */
+    projectId: uuid("project_id").references(() => project.id, { onDelete: "set null" }),
+    /** The rule that proposed the label; none when the user chose it. */
+    projectRuleId: uuid("project_rule_id").references(() => importRule.id, {
+      onDelete: "set null",
+    }),
+    /** The import gave a matched entry the line's label, which undoing it takes back. */
+    projectAdded: boolean("project_added").notNull().default(false),
     /** The journal entry the line is: chosen in the review, or created by the import. */
     entryId: uuid("entry_id").references(() => journalEntry.id, { onDelete: "set null" }),
     /** For a line matched to an entry: the entry's date and reconciled flag before the import, to undo it. */

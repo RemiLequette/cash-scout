@@ -36,7 +36,7 @@ async function refuseDuplicate(tx: Tx, bookId: string, name: string, exceptId?: 
       ),
     );
   if (found) {
-    throw new HTTPException(409, { message: "A project with this name already exists" });
+    throw new HTTPException(409, { message: "A label with this name already exists" });
   }
 }
 
@@ -84,14 +84,14 @@ export function projectRoutes(db: Db) {
       .get("/:id", async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        const id = idOf(c.req.param("id"), "Project");
+        const id = idOf(c.req.param("id"), "Label");
         const result = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "viewer");
           const [found] = await tx
             .select(columns)
             .from(project)
             .where(and(eq(project.id, id), eq(project.bookId, bookId)));
-          if (!found) throw new HTTPException(404, { message: "Project not found" });
+          if (!found) throw new HTTPException(404, { message: "Label not found" });
           const bookCurrency = await bookCurrencyOf(tx, bookId);
           const month = sql<string>`to_char(${journalEntry.date}, 'YYYY-MM')`;
           const cells = await tx
@@ -142,7 +142,7 @@ export function projectRoutes(db: Db) {
       .patch("/:id", zValidator("json", projectUpdateSchema), async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        const id = idOf(c.req.param("id"), "Project");
+        const id = idOf(c.req.param("id"), "Label");
         const { version, archived, ...input } = c.req.valid("json");
         const updated = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
@@ -150,7 +150,7 @@ export function projectRoutes(db: Db) {
             .select({ ...columns, archivedAt: project.archivedAt })
             .from(project)
             .where(rowOf(project, bookId, id));
-          if (!current) return missing("Project");
+          if (!current) return missing("Label");
           if (input.name !== undefined) await refuseDuplicate(tx, bookId, input.name, id);
           const startDate = input.startDate === undefined ? current.startDate : input.startDate;
           const endDate = input.endDate === undefined ? current.endDate : input.endDate;
@@ -172,7 +172,7 @@ export function projectRoutes(db: Db) {
             })
             .where(rowOf(project, bookId, id, version))
             .returning(columns);
-          if (!row) return missing("Project", version);
+          if (!row) return missing("Label", version);
           return row;
         });
         return c.json(updated);
@@ -182,7 +182,7 @@ export function projectRoutes(db: Db) {
       .delete("/:id", async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        const id = idOf(c.req.param("id"), "Project");
+        const id = idOf(c.req.param("id"), "Label");
         await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
           await tx
@@ -193,7 +193,7 @@ export function projectRoutes(db: Db) {
             .delete(project)
             .where(rowOf(project, bookId, id))
             .returning({ id: project.id });
-          if (deleted.length === 0) return missing("Project");
+          if (deleted.length === 0) return missing("Label");
         });
         return c.body(null, 204);
       })

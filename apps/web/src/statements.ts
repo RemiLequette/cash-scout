@@ -70,6 +70,10 @@ export interface BatchLine {
   ruleId: string | null;
   /** For a transfer to create: the other account. */
   transferAccountId: string | null;
+  /** The label of the entry. */
+  projectId: string | null;
+  /** The rule that proposed the label; none when the user chose it. */
+  projectRuleId: string | null;
   /** The fixed parts of the split to create; the line's sub-category is the remainder's. */
   parts: FixedPart[] | null;
   /** The entry of the journal the line is, chosen or created. */
@@ -318,6 +322,8 @@ export interface Rule {
   subCategoryId: string | null;
   description: string | null;
   ignore: boolean;
+  /** The label the lines are proposed. */
+  projectId: string | null;
   /** With a sub-category of a transfer nature: the other account of the transfer. */
   transferAccountId: string | null;
   /** The fixed parts of a split; the sub-category is then the remainder's. */
