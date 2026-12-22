@@ -128,7 +128,7 @@ export async function checkProject(
   current?: string | null,
 ) {
   if (!projectId) return;
-  await usable(projectOf(tx, bookId, projectId), "project", projectId === current);
+  await usable(projectOf(tx, bookId, projectId), "label", projectId === current);
 }
 
 export const entryColumns = {
@@ -312,7 +312,7 @@ export async function updateEntry(
     });
   }
   if (current.transferId && input.projectId) {
-    throw new HTTPException(400, { message: "A transfer has no project" });
+    throw new HTTPException(400, { message: "A transfer has no label" });
   }
   if (input.projectId !== undefined) {
     await checkProject(tx, bookId, input.projectId, current.projectId);

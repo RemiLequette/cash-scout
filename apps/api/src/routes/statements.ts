@@ -335,6 +335,8 @@ export function statementRoutes(db: Db) {
             subCategoryId: l.subCategoryId,
             description: l.description,
             ruleId: l.ruleId,
+            projectId: l.projectId,
+            projectRuleId: l.projectRuleId,
             transferAccountId: l.transferAccountId,
             // The fixed parts of the split to create; the line's sub-category is the remainder's.
             parts:

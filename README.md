@@ -107,9 +107,9 @@ Two ways of working, both supported:
 
 A **split** counts one bank movement in several sub-categories, for instance a net rent recorded as gross rent and charges, or a loan payment as capital and interest. It is a set of journal entries, its **parts**, that share the account, date and reconciled state; the **bank amount** is their sum. One part is the **remainder**: it takes what the others leave of the bank amount, so a planned split follows the statement line it is matched with. See [Split entries](docs/splits.md).
 
-### Projects
+### Labels
 
-A **project** follows what one subject costs across categories and months, a trip or works on a house. It is a label on journal entries: an entry has at most one project, set in its form, on a selection of entries, on each part of a split and on each side of a compensation, never on a side of a transfer. A project changes no total and no budget. Its page gives the net cost, by category and by month, and the entries; the journal can be filtered by project. See [Projects](docs/projects.md).
+A **label** (`project` in the code) follows what one subject costs across categories and months, a trip or works on a house. An entry has at most one label, set in its form, on a selection of entries, on each part of a split and on each side of a compensation, never on a side of a transfer. A label changes no total and no budget. Its page gives the net cost, by category and by month, and the entries; the journal can be filtered by label; [statement rules](docs/bank-import.md) can propose one. See [Labels](docs/projects.md).
 
 ### Transfers
 

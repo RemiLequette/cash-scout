@@ -1,6 +1,6 @@
-# Projects
+# Labels
 
-Design notes from a brainstorm.
+Design notes from a brainstorm. The application says **label** (decided on 2026-12-22); the code, the database and the API keep `project`, since `label` there is the bank's wording of a statement line. These notes use "project".
 
 **Built:** the model and API (`/books/:bookId/projects`, `?projectId=` and `bulk-project` on the journal), the Projects page and the page of a project, the Project field in the entry, split and compensation forms, the selection action and the filter of the journal, the book export, the online help and the README. The year-long demo book has no project yet.
 
@@ -50,6 +50,12 @@ Archiving a project hides it from the choices of the forms; its entries keep it.
 
 The planned amount of an entry already exists, and forecast entries are allowed. A trip prepared in advance, with its flights booked, therefore gives a **planned against actual** per project with no new mechanism. This is left to a second version.
 
+## Labels in statement rules
+
+A [statement rule](bank-import.md#rules) can give a label. It is chosen **apart** from the rest: the first fitting rule that has one gives it, whatever rule decides the sub-category, so that "payments in yen → Japan 2027" adds to "supermarket → groceries". A rule that only gives a label leaves the line to the rules after it.
+
+The review shows the label of each line, to change or remove. The line remembers the rule that proposed it (`import_line.project_rule_id`): a label chosen by hand stays when the rules are tried again. Transfers and ignored lines have none. A split takes it on all its parts. A line reconciled with an entry gives it its label only when the entry, or the whole split, has none, and undoing the import takes it back. An archived label is not proposed.
+
 ## Other effects
 
 - **Undo and redo:** the new table needs the undo trigger and deferrable foreign keys, as the other tables of the book.
@@ -61,7 +67,7 @@ The planned amount of an entry already exists, and forecast entries are allowed.
 
 ## Left for later
 
-Not in the first version: planned against actual, the project in the statement import (a project chosen for a batch or a line, or given by a rule), the project in the budget and the Evolution view.
+Not in the first version: planned against actual, a label chosen for a whole batch or for the selected lines, the project in the budget and the Evolution view.
 
 Deleting a project makes its entries lose it; archiving is the usual way.
 

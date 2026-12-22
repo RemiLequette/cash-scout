@@ -77,7 +77,7 @@
     "demoDate": "Demo date",
     "demoDateHint": "Demo book: it is shown at this date instead of today. Empty for a real book.",
     "demoBadge": "Demo · {date}",
-    "projects": "Projects"
+    "projects": "Labels"
   },
   "admin": {
     "title": "Users",
@@ -276,6 +276,7 @@
       "undone": "Undone: {removed, plural, one {# entry deleted} other {# entries deleted}}, {restored, plural, one {# entry restored} other {# entries restored}}{skipped, plural, =0 {} one {, # left as it is (changed since)} other {, # left as they are (changed since)}}.",
       "acceptRules": "Accept the proposals of the rules ({count})",
       "ruleProposes": "Proposed by the rule \"{name}\"",
+      "ruleLabels": "Label proposed by the rule “{name}”",
       "ruleIgnores": "The rule \"{name}\" proposes to ignore this line",
       "createRule": "Create a rule…",
       "applyRules": "Try the rules",
@@ -296,7 +297,7 @@
     },
     "rules": {
       "title": "Rules",
-      "intro": "A rule proposes a sub-category (with a transfer or a split), a description or ignoring the statement lines that fit its conditions. A statement tries the rules of its format first, then the common rules, each group in its order: the first that fits wins. They are only proposals, to accept in the review.",
+      "intro": "A rule proposes a sub-category (with a transfer or a split), a label, a description or ignoring the statement lines that fit its conditions. A statement tries the rules of its format first, then the common rules, each group in its order: the first that fits wins; the label comes from the first that fits and has one. They are only proposals, to accept in the review.",
       "new": "New rule",
       "form": "Rule",
       "name": "Name",
@@ -709,15 +710,15 @@
       "minusSubCategoryId": "Pick a sub-category, different from the first.",
       "amount": "Enter a positive amount with at most the currency's decimals."
     },
-    "plusProject": "Project in +",
-    "minusProject": "Project in −"
+    "plusProject": "Label in +",
+    "minusProject": "Label in −"
   },
   "project": {
-    "one": "Project",
-    "all": "All projects",
-    "title": "Projects",
-    "new": "New project",
-    "edit": "Edit the project",
+    "one": "Label",
+    "all": "All labels",
+    "title": "Labels",
+    "new": "New label",
+    "edit": "Edit the label",
     "editButton": "Edit",
     "name": "Name",
     "start": "Start",
@@ -727,22 +728,22 @@
     "entries": "Entries",
     "cost": "Net cost",
     "archived": "Archived",
-    "showArchived": "Show archived projects",
-    "empty": "No project yet.",
-    "noEntries": "No entry belongs to this project yet.",
-    "back": "← All projects",
+    "showArchived": "Show archived labels",
+    "empty": "No label yet.",
+    "noEntries": "No entry has this label yet.",
+    "back": "← All labels",
     "archive": "Archive",
     "unarchive": "Restore",
-    "deleteConfirm": "{count, plural, =0 {Delete this project?} one {Delete this project? Its # entry stays in the journal, without a project.} other {Delete this project? Its # entries stay in the journal, without a project.}}",
+    "deleteConfirm": "{count, plural, =0 {Delete this label?} one {Delete this label? Its # entry stays in the journal, without a label.} other {Delete this label? Its # entries stay in the journal, without a label.}}",
     "byCategory": "By category",
     "byMonth": "By month",
     "month": "Month",
     "entriesList": "Entries",
     "bulk": {
-      "action": "Set the project",
-      "none": "No project",
+      "action": "Set the label",
+      "none": "No label",
       "apply": "{count, plural, one {Set # entry} other {Set # entries}}",
-      "remove": "{count, plural, one {Remove the project of # entry} other {Remove the project of # entries}}"
+      "remove": "{count, plural, one {Remove the label of # entry} other {Remove the label of # entries}}"
     }
   },
   "split": {
