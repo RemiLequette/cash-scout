@@ -1,6 +1,8 @@
 import {
+  assumptionsSchema,
   columnMappingSchema,
   currencySchema,
+  gainTaxesSchema,
   languageSchema,
   yearStartMonthSchema,
 } from "@cash-scout/domain";
@@ -50,10 +52,13 @@ function valueOf(column: PgColumn): z.ZodType {
   if (type === "date") return z.iso.date();
   if (type.startsWith("timestamp")) return timestamp;
   // The JSON columns: the cells of a statement line, the headers and mapping of an
-  // import format, and names per language.
+  // import format, names per language, the taxes of a regime and what is assumed
+  // of a holding.
   if (type === "jsonb") {
     if (column.name === "raw" || column.name === "headers") return z.array(z.string());
     if (column.name === "mapping") return columnMappingSchema;
+    if (column.name === "gain_taxes") return gainTaxesSchema;
+    if (column.name === "assumptions") return assumptionsSchema;
     return z.record(z.string(), z.string());
   }
   // A new type of column must be read here before a book holding one can be imported.

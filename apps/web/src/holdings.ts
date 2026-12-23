@@ -1,6 +1,7 @@
 import type {
   AllocationInput,
   AllocationUpdate,
+  AssumptionsUpdate,
   HoldingInput,
   HoldingUpdate,
   ValuationInput,
@@ -58,6 +59,7 @@ export type HoldingChange =
   | { action: "update"; id: string; body: HoldingUpdate }
   | { action: "archive"; id: string; archived: boolean; version: number }
   | { action: "delete"; id: string }
+  | { action: "assumptions"; id: string; body: AssumptionsUpdate }
   | { action: "createValuation"; id: string; body: ValuationInput }
   | { action: "updateValuation"; id: string; valuationId: string; body: ValuationUpdate }
   | { action: "deleteValuation"; id: string; valuationId: string }
@@ -90,6 +92,13 @@ export function useHoldingChange(bookId: string) {
           );
         case "delete":
           return unwrap(holdings[":id"].$delete({ param: { ...param, id: change.id } }));
+        case "assumptions":
+          return unwrap(
+            holdings[":id"].assumptions.$put({
+              param: { ...param, id: change.id },
+              json: change.body,
+            }),
+          );
         case "createValuation":
           return unwrap(
             holdings[":id"].valuations.$post({

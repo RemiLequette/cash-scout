@@ -14,6 +14,7 @@ import {
   holding,
   holdingSubCategory,
   holdingType,
+  taxRegime,
   importBatch,
   journalEntry,
   loan,
@@ -88,6 +89,7 @@ const referring = new Map<PgTable, Referring[]>([
       ["accounts", bookAccount, bookAccount.holdingTypeId],
     ],
   ],
+  [taxRegime, [["holdings", holding, holding.taxRegimeId]]],
   [
     holding,
     [

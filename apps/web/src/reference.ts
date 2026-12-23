@@ -23,7 +23,8 @@ export type ReferenceKind =
   | "natures"
   | "balances"
   | "lines"
-  | "holding-types";
+  | "holding-types"
+  | "tax-regimes";
 
 /** Sends a change to the reference data API; the API validates the body. */
 async function send(bookId: string, method: string, path: string, body?: unknown) {

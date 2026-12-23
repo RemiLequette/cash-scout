@@ -5,6 +5,7 @@ import {
   fullPerformance,
   holdingPerformance,
   holdingYears,
+  loanSchedule,
   money,
   startingValuation,
   capitalMovements,
@@ -27,6 +28,9 @@ import {
 import { bookCurrencyOf } from "./journal.js";
 import { eventsOf, loadLoans } from "./loans.js";
 import { rateAt } from "./net-worth.js";
+
+/** The years ahead given for a sale, the current one first. */
+const outlookYears = 21;
 
 const acquisitionOf = (row: typeof holding.$inferSelect) =>
   row.acquisitionDate !== null && row.acquisitionCost !== null
@@ -62,8 +66,8 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
     .from(allocationShare)
     .where(eq(allocationShare.bookId, bookId));
 
-  // The entries of the sub-categories a holding owns and of the categories it shares, up to today.
-  const entries = (
+  // The entries of the sub-categories a holding owns and of the categories it shares.
+  const all = (
     await tx
       .select({
         date: journalEntry.date,
@@ -82,9 +86,10 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
             select category_id from allocation where book_id = ${bookId}))`,
       )
   )
-    .filter((e) => e.date <= today)
     // A year is the budget's, as in the year dashboard.
     .map((e) => ({ ...e, year: Number(budgetMonth(e.date, e.shifted).slice(0, 4)) }));
+  const entries = all.filter((e) => e.date <= today);
+  const planned = all.filter((e) => e.date > today);
 
   // What each loan leaves to repay, in the book currency.
   const loans = (await loadLoans(tx, bookId)).filter((l) => l.row.holdingId !== null);
@@ -152,6 +157,24 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
   const first = firsts.length > 0 ? Math.min(...firsts) : currentYear;
   const allYears = Array.from({ length: currentYear - first + 1 }, (_, i) => first + i);
 
+  const allocationsOf = (from: typeof entries) =>
+    allocations.map((one) => {
+      const amounts = new Map<number, bigint>();
+      for (const e of from) {
+        if (e.categoryId !== one.categoryId) continue;
+        amounts.set(e.year, (amounts.get(e.year) ?? 0n) + e.amount);
+      }
+      const ofOne = percents.filter((p) => p.allocationId === one.id);
+      return {
+        categoryId: one.categoryId,
+        holdingIds: members.filter((m) => m.allocationId === one.id).map((m) => m.holdingId),
+        amounts,
+        years: [...new Set(ofOne.map((p) => p.year))].map((year) => ({
+          year,
+          shares: ofOne.filter((p) => p.year === year),
+        })),
+      };
+    });
   const yearly = holdingYears(
     {
       holdings: input.map(({ row, capitalFlows, incomeEntries }) => ({
@@ -160,26 +183,64 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
         income: incomeEntries,
         acquisition: acquisitionOf(row),
       })),
-      allocations: allocations.map((one) => {
-        const amounts = new Map<number, bigint>();
-        for (const e of entries) {
-          if (e.categoryId !== one.categoryId) continue;
-          amounts.set(e.year, (amounts.get(e.year) ?? 0n) + e.amount);
-        }
-        const ofOne = percents.filter((p) => p.allocationId === one.id);
-        return {
-          categoryId: one.categoryId,
-          holdingIds: members.filter((m) => m.allocationId === one.id).map((m) => m.holdingId),
-          amounts,
-          years: [...new Set(ofOne.map((p) => p.year))].map((year) => ({
-            year,
-            shares: ofOne.filter((p) => p.year === year),
-          })),
-        };
-      }),
+      allocations: allocationsOf(entries),
     },
     allYears,
   );
+
+  // The planned entries of the years ahead, shared as the past ones are.
+  const ahead = Array.from({ length: outlookYears }, (_, i) => currentYear + i);
+  const plannedYearly = holdingYears(
+    {
+      holdings: input.map(({ row }) => ({
+        id: row.id,
+        capital: [],
+        income: planned.filter((e) =>
+          links.some(
+            (l) =>
+              l.holdingId === row.id && l.role === "income" && l.subCategoryId === e.subCategoryId,
+          ),
+        ),
+        acquisition: null,
+      })),
+      allocations: allocationsOf(planned),
+    },
+    ahead,
+  );
+
+  /**
+   * Each year ahead: what is planned, what the loans take and what they leave.
+   * Null with a loan that has no exchange rate.
+   */
+  const outlookOf = (holdingId: string) => {
+    if (loans.some((l) => l.row.holdingId === holdingId && unconverted.includes(l.row.name))) {
+      return null;
+    }
+    const own = debts.filter((debt) => debt.row.holdingId === holdingId);
+    const ends = ahead.map((year) => `${year}-12-31`);
+    const lines = own.flatMap(({ row, events, toBook }) =>
+      loanSchedule(row, events)
+        .filter((line) => line.date > today)
+        .map((line) => {
+          const paid = line.total + (line.insuranceSeparate ? line.insurance : 0n) + line.penalty;
+          return { date: line.date, amount: toBook ? toBook(paid, line.date) : paid };
+        }),
+    );
+    const left = own.map(({ row, events, toBook }) =>
+      debtsAt(row, events, ends).map((amount, i) => (toBook ? toBook(amount, ends[i]!) : amount)),
+    );
+    return plannedYearly.get(holdingId)!.map((y, i) => ({
+      year: y.year,
+      categories: outSubAmounts(y.categories),
+      shared: text(y.shared.reduce((sum, c) => sum + c.amount, 0n)),
+      payments: text(
+        lines
+          .filter((line) => line.date.startsWith(`${y.year}-`))
+          .reduce((sum, line) => sum + line.amount, 0n),
+      ),
+      debt: text(left.reduce((sum, amounts) => sum + amounts[i]!, 0n)),
+    }));
+  };
 
   type One = (typeof input)[number];
   /**
@@ -301,8 +362,18 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
       const net = netOf(one);
       const rises = financed ? (full?.rises ?? []) : (full?.rises ?? performance.years);
       const span = spans.get(row.id);
+      const own = loans.filter((l) => l.row.holdingId === row.id);
+      const owed = debts
+        .filter((debt) => debt.row.holdingId === row.id)
+        .reduce((sum, { row: loan, events, toBook }) => {
+          const left = debtsAt(loan, events, [today])[0]!;
+          return sum + (toBook ? toBook(left, today) : left);
+        }, 0n);
       return {
         id: row.id,
+        /** What is left to repay today; null with a loan that has no exchange rate. */
+        debt: own.some((l) => unconverted.includes(l.row.name)) ? null : text(owed),
+        outlook: outlookOf(row.id),
         total: performance.total ? outPeriod(performance.total) : null,
         periods: performance.years.map((p) => ({ year: p.year, ...outPeriod(p) })),
         /** What is owned of a financed holding, on its valuation dates. */

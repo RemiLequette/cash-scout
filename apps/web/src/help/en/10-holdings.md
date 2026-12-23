@@ -70,6 +70,41 @@ The flows are known from the journal only. For a holding older than it, the all-
 
 The start is the acquisition; without one, a first valuation older than every flow; otherwise the first flow. For a holding older than the journal, give an **acquisition**, or a first valuation dated before its first flow: with neither, what it was worth before the journal reads as a gain.
 
+## Rental yield, income or resale
+
+A holding with income and costs sub-categories has one more block on its page. The interest, insurance and penalties of its loans are left out: a yield judges the holding, not how it is financed.
+
+**Mark each sub-category** as **Rent**, **Charge** or **Tax**. One without a mark is not counted, and the page says so. A share of a shared category counts as tax. A tax saving is marked **Tax**, not Rent.
+
+The yields are those of the last full year, on the last valuation and on the purchase price:
+
+- **Gross**: the rent over the value.
+- **Charges ratio**: the charges over the rent.
+- **Net**: rent less charges; **Net after tax**: less the tax too.
+
+The table below compares two choices:
+
+- **Held for income**: the value is the net income after tax divided by your **income rate**.
+- **Resale**: at the **price** entered, or the last valuation, less the selling fees, the tax on the gain, the capital left to repay and the penalty. **Purchase price** gives the cautious reading, with no gain.
+
+The **IRR since the start** takes the past flows with everything included and ends them with what would be left to you today.
+
+Everything counts as you type. **Save** keeps the regime, the entries and the marks on the holding; your valuations and other figures do not change. The purchase date and price are for tax and yields only: unlike the acquisition, they are not counted as capital put in.
+
+### When to sell
+
+Under the comparison, one line for a sale at the end of a year, 1, 5, 10, 15 and 20 years from now: the price, the **flow of the year** (rent less charges, tax and loan payments), the tax on the gain, what would be left to you and the **return of keeping**. It compares with a sale today: what that would leave you is the money put in, each year's flow and the later sale are what it brings. The past does not count. It is marked ▲ when it reaches your **expected rate elsewhere**, ▼ otherwise.
+
+- A sub-category with **planned entries** in a calendar year takes them as they are: enter whole years. Otherwise the last full year is extended with the change of the rent and charges; for the current year only what is not entered yet counts, and no more than the part of the year still to come.
+- The **tax** is that of the planned entries, or else your percentage of the net income, by default that of the last full year.
+- The **price** changes each year by the percentage typed; the payments and the capital left come from the schedules of the loans.
+
+It compares your assumptions and takes no account of risk: it does not tell you to sell.
+
+### Tax regimes
+
+They are made in the reference data, **Tax regimes** tab: the taxes on the gain, each with its rate and allowances per year held, the depreciation added back, the distribution tax of a company. **No rate is given**: enter yours and check them, as they change with the law. The surtax on large gains is not computed.
+
 ## Flows by year
 
 The table has a column per year and a total. Amounts are seen from your accounts: money leaving them is negative. Click the amount of a sub-category to list its entries below.

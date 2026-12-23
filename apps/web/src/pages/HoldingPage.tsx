@@ -33,6 +33,7 @@ import { DataTable } from "../table";
 import { niceTicks } from "./AccountChart";
 import { draftOfHolding, HoldingForm, useMoney } from "./Holdings";
 import { Performance, YearlyFigures } from "./Returns";
+import { Yields } from "./Yields";
 
 function ErrorAlert({ error }: { error: Error | null }) {
   const { t } = useTranslation();
@@ -553,6 +554,27 @@ export function HoldingPage({
           detail={detail.data}
           returns={returned}
           bookCurrency={bookCurrency}
+        />
+      )}
+      {returned && holding.subCategories.some((c) => c.role === "income") && (
+        <Yields
+          key={`${holding.id}:${holding.version}`}
+          bookId={bookId}
+          bookCurrency={bookCurrency}
+          holding={holding}
+          returns={returned}
+          regimes={reference.data.taxRegimes}
+          financing={linkedLoans.flatMap((loan) =>
+            [
+              loan.capitalSubCategoryId,
+              loan.interestSubCategoryId,
+              loan.insuranceSubCategoryId,
+              loan.penaltySubCategoryId,
+            ].flatMap((id) => (id ? [id] : [])),
+          )}
+          subCategoryName={subCategoryName}
+          regimeName={nameOf}
+          canEdit={canEdit}
         />
       )}
       {returned && returned.years.length > 0 && (

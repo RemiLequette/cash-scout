@@ -435,6 +435,13 @@
       "when": 1797941505254,
       "tag": "0061_rule_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798024284673,
+      "tag": "0062_holding_yields",
+      "breakpoints": true
     }
   ]
 }

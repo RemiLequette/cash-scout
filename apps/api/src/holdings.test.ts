@@ -410,6 +410,88 @@ describe("valuations", () => {
   });
 });
 
+describe("yields", () => {
+  it("keeps the regime, the assumptions and the marks of a holding", async () => {
+    const s = await setup();
+    const regime = await s.post<{ id: string }>("/reference/tax-regimes", {
+      names: { fr: "Nu" },
+      gainTaxes: [{ name: "IR", rate: "19", allowances: [{ from: 6, to: 21, percent: "6" }] }],
+    });
+    const links = [
+      { subCategoryId: s.rentSub.id, role: "income" },
+      { subCategoryId: s.purchaseSub.id, role: "capital" },
+    ];
+    const flat = await s.create({ subCategories: links });
+    const save = (body: Record<string, unknown>, expected = 200) =>
+      json<Holding & { taxRegimeId: string; assumptions: Record<string, string | null> }>(
+        s.owner.request("PUT", s.url(`/holdings/${flat.id}/assumptions`), body),
+        expected,
+      );
+
+    const saved = await save({
+      taxRegimeId: regime.id,
+      assumptions: { purchaseDate: "2016-01-01", purchasePrice: "150000", rate: "5" },
+      kinds: [{ subCategoryId: s.rentSub.id, kind: "rent" }],
+      version: flat.version,
+    });
+    expect(saved.assumptions).toMatchObject({ rate: "5", salePrice: null });
+    expect(saved.subCategories).toContainEqual({
+      subCategoryId: s.rentSub.id,
+      role: "income",
+      kind: "rent",
+    });
+
+    // Only an income sub-category takes a mark.
+    await save(
+      {
+        taxRegimeId: null,
+        assumptions: {},
+        kinds: [{ subCategoryId: s.purchaseSub.id, kind: "rent" }],
+      },
+      400,
+    );
+    // The holding form keeps the marks.
+    const changed = await json<Holding>(
+      s.owner.request("PATCH", s.url(`/holdings/${flat.id}`), s.holding({ subCategories: links })),
+    );
+    expect(changed.subCategories).toContainEqual(expect.objectContaining({ kind: "rent" }));
+    await status(s.owner.request("DELETE", s.url(`/reference/tax-regimes/${regime.id}`)), 409);
+  });
+});
+
+describe("outlook", () => {
+  it("gives what is planned ahead and what the loans take and leave", async () => {
+    const s = await setup();
+    const flat = await s.create({
+      subCategories: [{ subCategoryId: s.rentSub.id, role: "income" }],
+      loanIds: [s.loan.id],
+    });
+    await s.entry(s.rentSub.id, "2026-03-05", "700");
+    await s.entry(s.rentSub.id, "2027-03-05", "800");
+
+    const returns = await json<{
+      holdings: {
+        id: string;
+        outlook: {
+          year: number;
+          categories: { subCategoryId: string; amount: string }[];
+          payments: string;
+          debt: string;
+        }[];
+      }[];
+    }>(s.owner.request("GET", s.url("/holdings/returns?today=2026-06-30")));
+    const outlook = returns.holdings.find((h) => h.id === flat.id)!.outlook;
+
+    expect(outlook.map((y) => y.year)).toEqual(Array.from({ length: 21 }, (_, i) => 2026 + i));
+    expect(outlook[0]!.categories).toEqual([]);
+    expect(outlook[1]!.categories).toEqual([{ subCategoryId: s.rentSub.id, amount: "800.00" }]);
+    // 100 000 over ten years: paid off by 2036.
+    expect(Number(outlook[1]!.payments)).toBeGreaterThan(11_000);
+    expect(Number(outlook[1]!.debt)).toBeGreaterThan(80_000);
+    expect(outlook[15]).toMatchObject({ payments: "0.00", debt: "0.00" });
+  });
+});
+
 describe("allocated categories", () => {
   it("list the holdings that share a category, with percentages per year", async () => {
     const s = await setup();
@@ -493,6 +575,11 @@ describe("book export", () => {
     });
     const garage = await s.create({ names: { fr: "Garage" } });
     await s.value(flat.id, "2026-01-10", "250000", "Agent");
+    const regime = await s.post("/reference/tax-regimes", { names: { fr: "Nu" } });
+    await s.owner.request("PUT", s.url(`/holdings/${flat.id}/assumptions`), {
+      taxRegimeId: regime.id,
+      assumptions: { rate: "4" },
+    });
     await s.post("/holdings/allocations", {
       categoryId: s.tax.id,
       holdingIds: [flat.id, garage.id],
@@ -513,6 +600,7 @@ describe("book export", () => {
     const archive = await json<BookArchive>(s.owner.request("GET", s.url("/export")));
     for (const name of [
       "holding_type",
+      "tax_regime",
       "holding",
       "holding_sub_category",
       "allocation",
@@ -535,6 +623,8 @@ describe("book export", () => {
     const copy = list.find((x) => x.acquisitionCost === "180000.00")!;
     expect(copy.id).not.toBe(flat.id);
     expect(copy.subCategories).toHaveLength(1);
+    expect(copy).toMatchObject({ assumptions: { rate: "4" } });
+    expect((copy as Holding & { taxRegimeId: string }).taxRegimeId).not.toBe(regime.id);
     expect(copy.loanIds).toHaveLength(1);
     expect(copy.last).toMatchObject({ value: "250000.00", note: "Agent" });
     const shared = await json<Allocation[]>(
@@ -581,7 +671,7 @@ describe("holdings isolation", () => {
     );
 
     // Row-level security, past the API.
-    for (const table of ["holding_type", "holding", "valuation"]) {
+    for (const table of ["holding_type", "tax_regime", "holding", "valuation"]) {
       const rows = await h.sql.unsafe(`select 1 from ${table}`);
       expect(rows, table).toHaveLength(0);
     }

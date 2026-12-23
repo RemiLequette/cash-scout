@@ -18,6 +18,8 @@ import {
   holdingTypeInputSchema,
   holdingTypeOrderSchema,
   holdingTypeUpdateSchema,
+  taxRegimeInputSchema,
+  taxRegimeUpdateSchema,
   lineOrderSchema,
   mergeSchema,
   money,
@@ -43,6 +45,7 @@ import {
   category,
   categoryGroup,
   holdingType,
+  taxRegime,
   importLine,
   journalEntry,
   loan,
@@ -301,6 +304,16 @@ const accountColumns = {
 };
 
 /** Shapes rows for JSON: `archived` flag instead of a date, thresholds as decimal text. */
+const taxRegimeColumns = {
+  version: taxRegime.version,
+  id: taxRegime.id,
+  names: taxRegime.names,
+  gainTaxes: taxRegime.gainTaxes,
+  addBackDepreciation: taxRegime.addBackDepreciation,
+  distributionRate: taxRegime.distributionRate,
+  archivedAt: taxRegime.archivedAt,
+};
+
 const out = <T extends { archivedAt: Date | null }>({ archivedAt, ...rest }: T) => ({
   ...rest,
   archived: archivedAt !== null,
@@ -353,6 +366,7 @@ export function referenceRoutes(db: Db) {
             subCategories,
             accounts,
             holdingTypes,
+            taxRegimes,
           ] = await Promise.all([
             languagesOf(tx, bookId),
             tx
@@ -386,6 +400,11 @@ export function referenceRoutes(db: Db) {
               .from(holdingType)
               .where(byBook(holdingType))
               .orderBy(asc(holdingType.position)),
+            tx
+              .select(taxRegimeColumns)
+              .from(taxRegime)
+              .where(byBook(taxRegime))
+              .orderBy(asc(taxRegime.id)),
           ]);
           return {
             ...languages,
@@ -403,6 +422,7 @@ export function referenceRoutes(db: Db) {
             subCategories: subCategories.map(out),
             accounts: accounts.map(outAccount),
             holdingTypes: holdingTypes.map(out),
+            taxRegimes: taxRegimes.map(out),
           };
         });
         return c.json(result);
@@ -620,6 +640,48 @@ export function referenceRoutes(db: Db) {
       })
       .delete("/holding-types/:id", async (c) =>
         deleteItem(c, db, holdingType, idOf(c.req.param("id"), "Item")),
+      )
+
+      // Tax regimes ------------------------------------------------------------
+      .post("/tax-regimes", zValidator("json", taxRegimeInputSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const input = c.req.valid("json");
+        const row = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          const names = await validNames(tx, bookId, input.names);
+          const [created] = await tx
+            .insert(taxRegime)
+            .values({ ...input, bookId, names })
+            .returning(taxRegimeColumns);
+          return created!;
+        });
+        return c.json(out(row), 201);
+      })
+      .patch("/tax-regimes/:id", zValidator("json", taxRegimeUpdateSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const id = idOf(c.req.param("id"), "Item");
+        const { names, archived, version, ...input } = c.req.valid("json");
+        const row = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          return updatedOne(
+            await tx
+              .update(taxRegime)
+              .set({
+                ...input,
+                ...archiveValue(archived),
+                ...(names && { names: await mergedNames(tx, bookId, taxRegime, id, names) }),
+              })
+              .where(rowOf(taxRegime, bookId, id, version))
+              .returning(taxRegimeColumns),
+            version,
+          );
+        });
+        return c.json(out(row));
+      })
+      .delete("/tax-regimes/:id", async (c) =>
+        deleteItem(c, db, taxRegime, idOf(c.req.param("id"), "Item")),
       )
 
       // Groups ---------------------------------------------------------------
