@@ -70,6 +70,31 @@ The flows are known from the journal only. For a holding older than it, the all-
 
 The start is the acquisition; without one, a first valuation older than every flow; otherwise the first flow. For a holding older than the journal, give an **acquisition**, or a first valuation dated before its first flow: with neither, what it was worth before the journal reads as a gain.
 
+## Rental yield, income or resale
+
+A holding with income and costs sub-categories has one more block on its page. The interest, insurance and penalties of its loans are left out: a yield judges the holding, not how it is financed.
+
+**Mark each sub-category** as **Rent**, **Charge** or **Tax**. One without a mark is not counted, and the page says so. A share of a shared category counts as tax. A tax saving is marked **Tax**, not Rent.
+
+The yields are those of the last full year, on the last valuation and on the purchase price:
+
+- **Gross**: the rent over the value.
+- **Charges ratio**: the charges over the rent.
+- **Net**: rent less charges; **Net after tax**: less the tax too.
+
+The table below compares two choices:
+
+- **Held for income**: the value is the net income after tax divided by your **income rate**.
+- **Resale**: at the **price** entered, or the last valuation, less the selling fees, the tax on the gain, the capital left to repay and the penalty. **Purchase price** gives the cautious reading, with no gain.
+
+The **IRR since the start** takes the past flows with everything included and ends them with what would be left to you today.
+
+Everything counts as you type. **Save** keeps the regime, the entries and the marks on the holding; your valuations and other figures do not change. The purchase date and price are for tax and yields only: unlike the acquisition, they are not counted as capital put in.
+
+### Tax regimes
+
+They are made in the reference data, **Tax regimes** tab: the taxes on the gain, each with its rate and allowances per year held, the depreciation added back, the distribution tax of a company. **No rate is given**: enter yours and check them, as they change with the law. The surtax on large gains is not computed.
+
 ## Flows by year
 
 The table has a column per year and a total. Amounts are seen from your accounts: money leaving them is negative. Click the amount of a sub-category to list its entries below.

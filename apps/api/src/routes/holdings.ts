@@ -2,6 +2,8 @@ import { zValidator } from "@hono/zod-validator";
 import {
   allocationInputSchema,
   allocationUpdateSchema,
+  assumptionsSchema,
+  assumptionsUpdateSchema,
   holdingArchiveSchema,
   holdingInputSchema,
   holdingQuerySchema,
@@ -31,6 +33,7 @@ import {
   loan,
   nature,
   subCategory,
+  taxRegime,
   valuation,
 } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
@@ -39,6 +42,14 @@ import { requireUnused } from "./in-use.js";
 import { bookCurrencyOf, bookTodayOf } from "./journal.js";
 import { checkHoldingType, mergedNames, validNames } from "./reference.js";
 import { returnsOf } from "./returns.js";
+
+const amountAssumptions = [
+  "purchasePrice",
+  "depreciation",
+  "contributed",
+  "salePrice",
+  "penalty",
+] as const;
 
 type HoldingRow = typeof holding.$inferSelect;
 type ValuationRow = typeof valuation.$inferSelect;
@@ -97,7 +108,9 @@ async function loadHoldings(tx: Tx, bookId: string, date: string, id?: string) {
       acquisitionCost: row.acquisitionCost === null ? null : textOf(row.acquisitionCost, currency),
       subCategories: subCategories
         .filter((c) => c.holdingId === row.id)
-        .map(({ subCategoryId, role }) => ({ subCategoryId, role })),
+        .map(({ subCategoryId, role, kind }) => ({ subCategoryId, role, kind })),
+      taxRegimeId: row.taxRegimeId,
+      assumptions: assumptionsSchema.parse(row.assumptions ?? {}),
       loanIds: loans.filter((l) => l.holdingId === row.id).map((l) => l.id),
       /** The value the holding is worth at the date: the last one on or before it. */
       last: out(last),
@@ -160,6 +173,20 @@ async function checkSubCategories(tx: Tx, bookId: string, ids: string[]) {
   }
 }
 
+/** A tax regime of the book, not archived unless the holding already has it. */
+async function checkTaxRegime(tx: Tx, bookId: string, id: string, current: string | null) {
+  const [found] = await tx
+    .select({ archivedAt: taxRegime.archivedAt })
+    .from(taxRegime)
+    .where(and(eq(taxRegime.id, id), eq(taxRegime.bookId, bookId)));
+  if (!found) {
+    throw new HTTPException(400, { message: "Unknown tax regime" });
+  }
+  if (found.archivedAt && id !== current) {
+    throw new HTTPException(400, { message: "The tax regime is archived" });
+  }
+}
+
 /** A category must be one a holding can be allocated a share of: not a transfer. */
 async function checkCategories(tx: Tx, bookId: string, ids: string[]) {
   if (ids.length === 0) return;
@@ -207,11 +234,22 @@ async function writeLinks(tx: Tx, bookId: string, id: string, values: Values) {
       });
     }
   }
+  // The marks are set apart from the form: a sub-category kept keeps its own.
+  const marked = await tx
+    .select({ id: holdingSubCategory.subCategoryId, kind: holdingSubCategory.kind })
+    .from(holdingSubCategory)
+    .where(eq(holdingSubCategory.holdingId, id));
+  const kindOf = new Map(marked.map((row) => [row.id, row.kind]));
   await tx.delete(holdingSubCategory).where(eq(holdingSubCategory.holdingId, id));
   if (values.subCategories.length > 0) {
-    await tx
-      .insert(holdingSubCategory)
-      .values(values.subCategories.map((c) => ({ ...c, bookId, holdingId: id })));
+    await tx.insert(holdingSubCategory).values(
+      values.subCategories.map((c) => ({
+        ...c,
+        bookId,
+        holdingId: id,
+        kind: c.role === "income" ? (kindOf.get(c.subCategoryId) ?? null) : null,
+      })),
+    );
   }
 
   const loanIds = values.loanIds;
@@ -521,6 +559,51 @@ export function holdingRoutes(db: Db) {
             .returning({ id: holding.id });
           if (!updated) return missing("Holding", version);
           await writeLinks(tx, bookId, id, input);
+          return respond(tx, bookId, id);
+        });
+        return c.json(result);
+      })
+
+      // What is assumed of a holding, its tax regime and the marks of its income.
+      .put("/:id/assumptions", zValidator("json", assumptionsUpdateSchema), async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const id = idOf(c.req.param("id"), "Holding");
+        const { taxRegimeId, assumptions, kinds, version } = c.req.valid("json");
+        const result = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "editor");
+          const current = await holdingOf(tx, bookId, id);
+          if (taxRegimeId) await checkTaxRegime(tx, bookId, taxRegimeId, current.taxRegimeId);
+          const currency = await bookCurrencyOf(tx, bookId);
+          for (const key of amountAssumptions) {
+            const value = assumptions[key];
+            if (value !== null) minorOf(value, currency);
+          }
+          const [updated] = await tx
+            .update(holding)
+            .set({ taxRegimeId, assumptions })
+            .where(rowOf(holding, bookId, id, version))
+            .returning({ id: holding.id });
+          if (!updated) return missing("Holding", version);
+          for (const { subCategoryId, kind } of kinds) {
+            const [marked] = await tx
+              .update(holdingSubCategory)
+              .set({ kind })
+              .where(
+                and(
+                  eq(holdingSubCategory.bookId, bookId),
+                  eq(holdingSubCategory.holdingId, id),
+                  eq(holdingSubCategory.subCategoryId, subCategoryId),
+                  eq(holdingSubCategory.role, "income"),
+                ),
+              )
+              .returning({ id: holdingSubCategory.subCategoryId });
+            if (!marked) {
+              throw new HTTPException(400, {
+                message: "Not an income sub-category of the holding",
+              });
+            }
+          }
           return respond(tx, bookId, id);
         });
         return c.json(result);

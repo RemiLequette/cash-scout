@@ -301,8 +301,17 @@ export async function returnsOf(tx: Tx, bookId: string, today: string) {
       const net = netOf(one);
       const rises = financed ? (full?.rises ?? []) : (full?.rises ?? performance.years);
       const span = spans.get(row.id);
+      const own = loans.filter((l) => l.row.holdingId === row.id);
+      const owed = debts
+        .filter((debt) => debt.row.holdingId === row.id)
+        .reduce((sum, { row: loan, events, toBook }) => {
+          const left = debtsAt(loan, events, [today])[0]!;
+          return sum + (toBook ? toBook(left, today) : left);
+        }, 0n);
       return {
         id: row.id,
+        /** What is left to repay today; null with a loan that has no exchange rate. */
+        debt: own.some((l) => unconverted.includes(l.row.name)) ? null : text(owed),
         total: performance.total ? outPeriod(performance.total) : null,
         periods: performance.years.map((p) => ({ year: p.year, ...outPeriod(p) })),
         /** What is owned of a financed holding, on its valuation dates. */

@@ -15,16 +15,16 @@ Copy one book, to the same instance or another one. This also restores one book 
 
 ## Content
 
-| Part           | Tables                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Book           | `book` (name, currency, default language, demo date), `book_language`                                                  |
-| Reference data | `category_group`, `nature`, `balance`, `balance_nature`, `category`, `sub_category`                                    |
-| Accounts       | `book_account`, with opening balances and holding types                                                                |
-| Holdings       | `holding_type`, `holding`, `holding_sub_category`, `valuation`, `allocation`, `allocation_holding`, `allocation_share` |
-| Journal        | `journal_entry`, `transfer`, `compensation`, `split`, `project`                                                        |
-| Loans          | `loan`, `loan_event`                                                                                                   |
-| Budgets        | `category_budget`, `budget_settlement`                                                                                 |
-| Import         | `import_rule`, `import_format`, `import_batch`, `import_line`                                                          |
+| Part           | Tables                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Book           | `book` (name, currency, default language, demo date), `book_language`                                                                |
+| Reference data | `category_group`, `nature`, `balance`, `balance_nature`, `category`, `sub_category`                                                  |
+| Accounts       | `book_account`, with opening balances and holding types                                                                              |
+| Holdings       | `holding_type`, `tax_regime`, `holding`, `holding_sub_category`, `valuation`, `allocation`, `allocation_holding`, `allocation_share` |
+| Journal        | `journal_entry`, `transfer`, `compensation`, `split`, `project`                                                                      |
+| Loans          | `loan`, `loan_event`                                                                                                                 |
+| Budgets        | `category_budget`, `budget_settlement`                                                                                               |
+| Import         | `import_rule`, `import_format`, `import_batch`, `import_line`                                                                        |
 
 Archived items are included.
 

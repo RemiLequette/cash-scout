@@ -185,6 +185,7 @@ Built step by step; the design notes, and what is built, are in [Wealth](docs/we
 - A **loan** (built) holds its terms and dated events (drawdown, early repayment, buy-back). Its schedule is computed, never stored; it generates the planned splits of its payments, capital as saving, and gives the remaining capital, which is checked against the capital repaid in the journal.
 - **Net worth** (built) is, at each month or year end, the accounts' balances, plus the holdings' last valuations, minus the loans' remaining capital, as a table and a chart by holding type.
 - A holding's **return** (built): the gain and the yearly internal rate of return between two valuations, from the capital put in; for a holding with income and costs or a loan, with everything included (one's own money against its value less what is left to repay); and a table of its flows by year and category, with the savings effort, the net income and the capital gain. Every flow is read from the journal; a loan's schedule only plans its payments and gives what is left to repay. Computed, never stored.
+- A holding with an income also has its **rental yields** (gross, charges ratio, net, net after tax, on its last valuation and its purchase price) and a comparison of **holding it for that income or selling it**, with the taxes on the gain by the **tax regime** the book gives it (see [Yields and sale decision](docs/holding-decision.md)).
 
 ## Reports
 

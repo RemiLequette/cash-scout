@@ -43,6 +43,7 @@ import {
   type ReferenceKind,
 } from "../reference";
 import { DataTable } from "../table";
+import { taxBody, taxDrafts, TaxFields, type TaxDraftFields } from "./TaxFields";
 
 // ---------------------------------------------------------------------------
 // Shared pieces
@@ -1633,6 +1634,74 @@ function HoldingTypesTab({ bookId, reference, canEdit, showArchived, openEditor 
 }
 
 // ---------------------------------------------------------------------------
+// Tax regimes
+// ---------------------------------------------------------------------------
+
+function TaxRegimesTab({ bookId, reference, canEdit, showArchived, openEditor }: TabProps) {
+  const { t } = useTranslation();
+  const nameOf = useNameOf(reference.defaultLanguage);
+  const regimes = reference.taxRegimes
+    .filter((regime) => showArchived || !regime.archived)
+    .sort((a, b) => nameOf(a.names).localeCompare(nameOf(b.names)));
+
+  const editor = (item?: Reference["taxRegimes"][number]): EditorState => ({
+    title: item ? t("reference.editTaxRegime") : t("reference.newTaxRegime"),
+    kind: "tax-regimes",
+    id: item?.id,
+    version: item?.version,
+    names: item?.names ?? {},
+    fields: {
+      gainTaxes: taxDrafts(item?.gainTaxes ?? []),
+      addBackDepreciation: item?.addBackDepreciation ?? false,
+      distributionRate: item?.distributionRate ?? "0",
+    },
+    extra: (fields, set) => <TaxFields fields={fields as unknown as TaxDraftFields} set={set} />,
+    body: (names, fields) => ({ names, ...taxBody(fields as unknown as TaxDraftFields) }),
+  });
+
+  return (
+    <Stack>
+      {canEdit && (
+        <Group>
+          <Button onClick={() => openEditor(editor())}>{t("reference.newTaxRegime")}</Button>
+        </Group>
+      )}
+      {regimes.length === 0 && <Text c="dimmed">{t("reference.emptyTaxRegimes")}</Text>}
+      <Table>
+        <Table.Tbody>
+          {regimes.map((item) => (
+            <Table.Tr key={item.id}>
+              <Table.Td>
+                <Group gap="xs">
+                  <Text fw={500}>{nameOf(item.names)}</Text>
+                  {item.gainTaxes.map((tax, at) => (
+                    <Badge key={at} size="xs" variant="light" color="gray">
+                      {tax.name} {tax.rate} %
+                    </Badge>
+                  ))}
+                  <ArchivedBadge archived={item.archived} />
+                </Group>
+              </Table.Td>
+              <Table.Td w={50}>
+                <ItemMenu
+                  bookId={bookId}
+                  kind="tax-regimes"
+                  id={item.id}
+                  version={item.version}
+                  archived={item.archived}
+                  canEdit={canEdit}
+                  onEdit={() => openEditor(editor(item))}
+                />
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Stack>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
@@ -1687,6 +1756,7 @@ export function ReferenceData({
             <Tabs.Tab value="natures">{t("reference.natures")}</Tabs.Tab>
             <Tabs.Tab value="accounts">{t("reference.accounts")}</Tabs.Tab>
             <Tabs.Tab value="holdingTypes">{t("reference.holdingTypes")}</Tabs.Tab>
+            <Tabs.Tab value="taxRegimes">{t("reference.taxRegimes")}</Tabs.Tab>
           </Tabs.List>
           <Switch
             label={t("reference.showArchived")}
@@ -1705,6 +1775,9 @@ export function ReferenceData({
         </Tabs.Panel>
         <Tabs.Panel value="holdingTypes" pt="md">
           <HoldingTypesTab {...props} />
+        </Tabs.Panel>
+        <Tabs.Panel value="taxRegimes" pt="md">
+          <TaxRegimesTab {...props} />
         </Tabs.Panel>
       </Tabs>
       <Modal opened={editor !== null} onClose={() => setEditor(null)} title={editor?.title}>

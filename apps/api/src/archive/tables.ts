@@ -30,6 +30,7 @@ import {
   project,
   split,
   subCategory,
+  taxRegime,
   transfer,
   valuation,
 } from "../db/schema.js";
@@ -52,7 +53,8 @@ export const ARCHIVED: readonly ArchivedTable[] = [
   { table: subCategory, references: { categoryId: category } },
   { table: holdingType, references: {} },
   { table: bookAccount, references: { holdingTypeId: holdingType } },
-  { table: holding, references: { typeId: holdingType } },
+  { table: taxRegime, references: {} },
+  { table: holding, references: { typeId: holdingType, taxRegimeId: taxRegime } },
   { table: holdingSubCategory, references: { holdingId: holding, subCategoryId: subCategory } },
   { table: allocation, references: { categoryId: category } },
   { table: allocationHolding, references: { allocationId: allocation, holdingId: holding } },

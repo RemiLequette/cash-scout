@@ -70,6 +70,31 @@ Les flux ne sont connus que par le journal. Pour un actif plus ancien que lui, l
 
 L'origine est l'acquisition ; sans elle, une première valorisation plus ancienne que tous les flux ; sinon le premier flux. Pour un actif plus ancien que le journal, donnez donc une **acquisition**, ou une première valorisation datée d'avant son premier flux : sans l'une ni l'autre, ce qu'il valait avant le journal passe pour un gain.
 
+## Rendement locatif, rente ou revente
+
+Pour un actif qui a des sous-catégories de revenus et coûts, sa page a un bloc de plus. Les intérêts, l'assurance et les pénalités de ses emprunts n'y entrent pas : un rendement juge le bien, pas son financement.
+
+**Marquez chaque sous-catégorie** en **Loyer**, **Charge** ou **Impôt**. Une sous-catégorie non marquée n'est pas comptée, et la page le signale. La quote-part d'une catégorie partagée compte comme impôt. Une économie d'impôt se marque **Impôt**, pas Loyer.
+
+Les rendements portent sur la dernière année complète, sur la dernière valorisation et sur le prix d'achat :
+
+- **Brut** : les loyers rapportés à la valeur.
+- **Taux de charges** : les charges rapportées aux loyers.
+- **Net** : loyers moins charges ; **Net après impôt** : moins l'impôt aussi.
+
+Le tableau du bas compare deux choix :
+
+- **Rente** : la valeur est le revenu net après impôt divisé par votre **taux de rente**.
+- **Revente** : au **prix** saisi, ou à la dernière valorisation, moins les frais de vente, l'impôt sur la plus-value, le capital restant dû et la pénalité. **Prix d'achat** donne la lecture prudente, sans plus-value.
+
+Le **TRI depuis l'origine** reprend les flux passés « tout compris » et les termine par ce qui vous resterait aujourd'hui.
+
+Tout se recalcule à la saisie. **Enregistrer** garde le régime, les saisies et les marques sur l'actif ; vos valorisations et vos autres chiffres ne changent pas. La date et le prix d'achat servent à l'impôt et aux rendements seulement : contrairement à l'acquisition, ils ne comptent pas comme capital investi.
+
+### Régimes fiscaux
+
+Ils se créent dans les données de référence, onglet **Régimes fiscaux** : les impôts sur la plus-value, chacun avec son taux et ses abattements par année de détention, l'amortissement réintégré, l'impôt sur la distribution pour une société. **Aucun taux n'est fourni** : saisissez les vôtres et vérifiez-les, ils changent avec la loi. La surtaxe sur les grosses plus-values n'est pas calculée.
+
 ## Flux par année
 
 Le tableau a une colonne par année et un total. Les montants sont vus de vos comptes : ce qui en sort est négatif. Un clic sur le montant d'une sous-catégorie liste ses écritures sous le tableau.

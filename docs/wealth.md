@@ -187,6 +187,10 @@ For a holding with entries in its sub-categories, a table laid out as the year d
 - Years are budget years; the current one has its figures so far. A year's table starts with the first entry of the holding's sub-categories.
 - A click on a category's amount lists its entries.
 
+## Yields and sale decision
+
+See [Yields and sale decision](holding-decision.md).
+
 ## Out of scope for now
 
 - Market prices, indices or portfolio positions: every value is entered by hand.

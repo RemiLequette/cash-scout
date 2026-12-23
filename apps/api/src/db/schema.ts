@@ -1,4 +1,10 @@
-import type { ColumnMappingInput, Names } from "@cash-scout/domain";
+import type {
+  Assumptions,
+  ColumnMappingInput,
+  GainTax,
+  IncomeKind,
+  Names,
+} from "@cash-scout/domain";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -356,6 +362,23 @@ export const holdingType = pgTable(
   ],
 );
 
+/** How a holding's income and a gain on its sale are taxed (see docs/holding-decision.md). */
+export const taxRegime = pgTable(
+  "tax_regime",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookId: bookId(),
+    names: names(),
+    gainTaxes: jsonb("gain_taxes").$type<GainTax[]>().notNull().default([]),
+    addBackDepreciation: boolean("add_back_depreciation").notNull().default(false),
+    /** A percentage as decimal text. */
+    distributionRate: text("distribution_rate").notNull().default("0"),
+    archivedAt: archivedAt(),
+    version: version(),
+  },
+  (t) => [unique().on(t.id, t.bookId), index("tax_regime_book_idx").on(t.bookId)],
+);
+
 /** A bank account of a book (not the sign-in `account` of better-auth). */
 export const bookAccount = pgTable(
   "book_account",
@@ -499,6 +522,9 @@ export const holding = pgTable(
     /** For a holding older than the journal: when it was acquired and its total cost. */
     acquisitionDate: date("acquisition_date", { mode: "string" }),
     acquisitionCost: bigint("acquisition_cost", { mode: "bigint" }),
+    taxRegimeId: uuid("tax_regime_id"),
+    /** What the user assumes of it, for its yields and a sale; none yet when null. */
+    assumptions: jsonb("assumptions").$type<Assumptions>(),
     archivedAt: archivedAt(),
     ...timestamps,
     version: version(),
@@ -509,6 +535,10 @@ export const holding = pgTable(
     foreignKey({
       columns: [t.typeId, t.bookId],
       foreignColumns: [holdingType.id, holdingType.bookId],
+    }),
+    foreignKey({
+      columns: [t.taxRegimeId, t.bookId],
+      foreignColumns: [taxRegime.id, taxRegime.bookId],
     }),
     check(
       "holding_acquisition_check",
@@ -530,6 +560,8 @@ export const holdingSubCategory = pgTable(
     holdingId: uuid("holding_id").notNull(),
     subCategoryId: uuid("sub_category_id").notNull(),
     role: holdingRole("role").notNull(),
+    /** For income and costs: rent, charge or income tax, once marked. */
+    kind: text("kind").$type<IncomeKind>(),
   },
   (t) => [
     primaryKey({ columns: [t.subCategoryId] }),
