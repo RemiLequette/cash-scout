@@ -1028,6 +1028,18 @@
     "distribution": "Distribution tax",
     "left": "What is left to you",
     "irr": "IRR since the start",
-    "netYield": "Net yield after tax"
+    "netYield": "Net yield after tax",
+    "whenToSell": "When to sell",
+    "expectedRate": "Expected rate elsewhere (%)",
+    "priceChange": "Price change (% a year)",
+    "rentChange": "Rent and charges change (% a year)",
+    "incomeTaxRate": "Tax on net income (%)",
+    "yearlyDepreciation": "Depreciation per year",
+    "sellAt": "Sale",
+    "endOf": "End of {year}",
+    "yearFlow": "Flow of the year",
+    "keepRate": "Return of keeping",
+    "nothingLeft": "A sale today would leave nothing: no return of keeping is given.",
+    "noOutlook": "A sale price is needed, and loans that convert to the currency of the book."
   }
 }

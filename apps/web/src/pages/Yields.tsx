@@ -7,8 +7,10 @@ import {
   assumptionsSchema,
   incomeKinds,
   incomeValue,
+  keepReturns,
   parseAmount,
   periodReturn,
+  project,
   sale,
   money as toMoney,
   toDecimalString,
@@ -17,6 +19,7 @@ import {
   type Assumptions,
   type IncomeKind,
   type Names,
+  type SaleInput,
 } from "@cash-scout/domain";
 import {
   Alert,
@@ -38,6 +41,7 @@ import type { Reference } from "../reference";
 import { DataTable } from "../table";
 import { useMoney } from "./Holdings";
 import { useRate } from "./Returns";
+import { WhenToSell } from "./WhenToSell";
 
 type Field = keyof Assumptions;
 type Draft = Record<Field, string>;
@@ -49,6 +53,7 @@ const amountFields: Field[] = [
   "contributed",
   "salePrice",
   "penalty",
+  "yearlyDepreciation",
 ];
 
 export function Yields({
@@ -148,10 +153,10 @@ export function Yields({
   };
 
   const worth = net === null ? null : incomeValue(net, typed("rate"));
-  const sold =
+  const now: SaleInput | null =
     salePrice === null || debt === null
       ? null
-      : sale({
+      : {
           price: salePrice,
           date: today(),
           sellingFees: typed("sellingFees"),
@@ -164,7 +169,41 @@ export function Yields({
               : null,
           depreciation: amount(typed("depreciation")) ?? 0n,
           contributed: amount(typed("contributed")) ?? 0n,
-        });
+        };
+  const sold = now && sale(now);
+
+  const amountsOf = (list: { subCategoryId: string; amount: string }[]) =>
+    list.map((c) => ({ subCategoryId: c.subCategoryId, amount: minor(c.amount) }));
+  const thisYear = returns.years.find((y) => y.year === year + 1);
+  const incomeTaxRate = typed("incomeTaxRate");
+  const ahead =
+    now && returns.outlook
+      ? keepReturns({
+          today: today(),
+          now,
+          priceChange: Number(typed("priceChange") ?? 0),
+          yearlyDepreciation: amount(typed("yearlyDepreciation")) ?? 0n,
+          years: project({
+            today: today(),
+            base: {
+              categories: amountsOf(figures?.categories ?? []),
+              shared: (figures?.shared ?? []).map((c) => ({ amount: minor(c.amount) })),
+            },
+            done: amountsOf(thisYear?.categories ?? []),
+            years: returns.outlook.map((y) => ({
+              year: y.year,
+              categories: amountsOf(y.categories),
+              shared: minor(y.shared),
+              payments: minor(y.payments),
+              debt: minor(y.debt),
+            })),
+            kinds,
+            financing: new Set(financing),
+            rentChange: Number(typed("rentChange") ?? 0),
+            incomeTaxRate: incomeTaxRate === null ? null : Number(incomeTaxRate),
+          }),
+        })
+      : null;
   const held = worth === null || debt === null ? null : worth - debt;
 
   const bases = [
@@ -361,6 +400,25 @@ export function Yields({
             ))}
           </Table.Tbody>
         </DataTable>
+        <Title order={5}>{t("yields.whenToSell")}</Title>
+        <Group gap="xs" align="flex-end">
+          {input("expectedRate", t("yields.expectedRate"))}
+          {input("priceChange", t("yields.priceChange"), "0")}
+          {input("rentChange", t("yields.rentChange"), "0")}
+          {input("incomeTaxRate", t("yields.incomeTaxRate"))}
+          {regime?.addBackDepreciation &&
+            input("yearlyDepreciation", amountLabel("yearlyDepreciation"))}
+        </Group>
+        {sold && sold.inPocket <= 0n && <Alert color="yellow">{t("yields.nothingLeft")}</Alert>}
+        {ahead ? (
+          <WhenToSell
+            sales={ahead}
+            expected={typed("expectedRate") === null ? null : Number(typed("expectedRate"))}
+            text={text}
+          />
+        ) : (
+          <Text c="dimmed">{t("yields.noOutlook")}</Text>
+        )}
         {canEdit && (
           <Group justify="flex-end">
             <Button onClick={save} disabled={invalid.length > 0} loading={change.isPending}>

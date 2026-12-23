@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { allowance, incomeValue, sale, yearIncome, yearsHeld, yields } from "./yields.js";
+import {
+  allowance,
+  incomeValue,
+  keepReturns,
+  project,
+  sale,
+  yearIncome,
+  yearsHeld,
+  yields,
+} from "./yields.js";
 
 const ranges = [
   { from: 6, to: 21, percent: "6" },
@@ -99,5 +108,79 @@ describe("sale", () => {
   it("does not tax a loss, nor without a purchase", () => {
     expect(sale({ ...input, price: 10_000_000n }).gainTax).toBe(0n);
     expect(sale({ ...input, purchase: null })).toMatchObject({ gainTax: 0n, taxed: false });
+  });
+});
+
+describe("when to sell", () => {
+  const ahead = (year: number, over = {}) => ({
+    year,
+    categories: [],
+    shared: 0n,
+    payments: 0n,
+    debt: 0n,
+    ...over,
+  });
+  const input = {
+    today: "2026-06-30",
+    base: {
+      categories: [
+        { subCategoryId: "rent", amount: 1_000_000n },
+        { subCategoryId: "charges", amount: -200_000n },
+      ],
+      shared: [{ amount: -80_000n }],
+    },
+    done: [{ subCategoryId: "rent", amount: 900_000n }],
+    kinds: new Map([
+      ["rent", "rent" as const],
+      ["charges", "charge" as const],
+    ]),
+    financing: new Set<string>(),
+    rentChange: 0,
+    incomeTaxRate: null,
+  };
+
+  it("takes what is planned, and extends the last year elsewhere", () => {
+    const years = project({
+      ...input,
+      years: [
+        ahead(2026),
+        ahead(2027, { categories: [{ subCategoryId: "rent", amount: 500_000n }] }),
+        ahead(2028, { shared: -10_000n, payments: 300_000n }),
+      ],
+    });
+    // The rent not entered yet, and the charges of the half year left.
+    expect(years[0]).toMatchObject({ rent: 100_000n, charges: 100_822n, tax: 0n });
+    expect(years[1]).toMatchObject({ rent: 500_000n, charges: 200_000n, tax: 30_000n });
+    expect(years[2]).toMatchObject({ tax: 10_000n, flow: 490_000n });
+  });
+
+  it("gives the return of keeping rather than selling today", () => {
+    const years = project({
+      ...input,
+      today: "2026-12-31",
+      done: [],
+      incomeTaxRate: 0,
+      years: Array.from({ length: 6 }, (_, i) => ahead(2026 + i)),
+    });
+    const sales = keepReturns({
+      today: "2026-12-31",
+      now: {
+        price: 16_000_000n,
+        date: "2026-12-31",
+        sellingFees: null,
+        debt: 0n,
+        penalty: 0n,
+        regime: null,
+        purchase: null,
+        depreciation: 0n,
+        contributed: 0n,
+      },
+      priceChange: 0,
+      yearlyDepreciation: 0n,
+      years,
+    });
+    expect(sales.map((s) => s.years)).toEqual([1, 5]);
+    // 8 000 a year on 160 000 kept at the same price: 5 %.
+    expect(sales[1]!.rate).toBeCloseTo(5, 1);
   });
 });

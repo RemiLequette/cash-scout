@@ -91,6 +91,16 @@ The **IRR since the start** takes the past flows with everything included and en
 
 Everything counts as you type. **Save** keeps the regime, the entries and the marks on the holding; your valuations and other figures do not change. The purchase date and price are for tax and yields only: unlike the acquisition, they are not counted as capital put in.
 
+### When to sell
+
+Under the comparison, one line for a sale at the end of a year, 1, 5, 10, 15 and 20 years from now: the price, the **flow of the year** (rent less charges, tax and loan payments), the tax on the gain, what would be left to you and the **return of keeping**. It compares with a sale today: what that would leave you is the money put in, each year's flow and the later sale are what it brings. The past does not count. It is marked ▲ when it reaches your **expected rate elsewhere**, ▼ otherwise.
+
+- A sub-category with **planned entries** in a calendar year takes them as they are: enter whole years. Otherwise the last full year is extended with the change of the rent and charges; for the current year only what is not entered yet counts, and no more than the part of the year still to come.
+- The **tax** is that of the planned entries, or else your percentage of the net income, by default that of the last full year.
+- The **price** changes each year by the percentage typed; the payments and the capital left come from the schedules of the loans.
+
+It compares your assumptions and takes no account of risk: it does not tell you to sell.
+
 ### Tax regimes
 
 They are made in the reference data, **Tax regimes** tab: the taxes on the gain, each with its rate and allowances per year held, the depreciation added back, the distribution tax of a company. **No rate is given**: enter yours and check them, as they change with the law. The surtax on large gains is not computed.

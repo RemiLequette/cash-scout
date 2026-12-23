@@ -1028,6 +1028,18 @@
     "distribution": "Impôt sur la distribution",
     "left": "Ce qui vous reste",
     "irr": "TRI depuis l’origine",
-    "netYield": "Rendement net après impôt"
+    "netYield": "Rendement net après impôt",
+    "whenToSell": "Quand vendre",
+    "expectedRate": "Rendement attendu ailleurs (%)",
+    "priceChange": "Évolution du prix (% par an)",
+    "rentChange": "Évolution loyers et charges (% par an)",
+    "incomeTaxRate": "Impôt sur le revenu net (%)",
+    "yearlyDepreciation": "Amortissement par an",
+    "sellAt": "Vente",
+    "endOf": "Fin {year}",
+    "yearFlow": "Flux de l'année",
+    "keepRate": "Rendement de la conservation",
+    "nothingLeft": "Une vente aujourd'hui ne laisserait rien : aucun rendement de conservation n'est donné.",
+    "noOutlook": "Il faut un prix de revente et des emprunts convertibles dans la devise du livre."
   }
 }

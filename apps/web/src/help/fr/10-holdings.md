@@ -91,6 +91,16 @@ Le **TRI depuis l'origine** reprend les flux passés « tout compris » et les t
 
 Tout se recalcule à la saisie. **Enregistrer** garde le régime, les saisies et les marques sur l'actif ; vos valorisations et vos autres chiffres ne changent pas. La date et le prix d'achat servent à l'impôt et aux rendements seulement : contrairement à l'acquisition, ils ne comptent pas comme capital investi.
 
+### Quand vendre
+
+Sous la comparaison, une ligne par vente à la fin d'une année, dans 1, 5, 10, 15 et 20 ans : le prix, le **flux de l'année** (loyers moins charges, impôt et échéances d'emprunt), l'impôt sur la plus-value, ce qui resterait en poche et le **rendement de la conservation**. Celui-ci compare à une vente aujourd'hui : ce qu'elle vous laisserait est la mise, les flux de chaque année et la vente future sont ce qu'elle rapporte. Le passé ne compte pas. Il est marqué ▲ quand il atteint votre **rendement attendu ailleurs**, ▼ sinon.
+
+- Une sous-catégorie qui a des **écritures prévues** une année civile les prend telles quelles : saisissez des années entières. Sinon, la dernière année complète est prolongée avec l'évolution des loyers et charges ; pour l'année en cours, seul ce qui n'est pas encore saisi compte, dans la limite de la part de l'année qui reste.
+- L'**impôt** est celui des écritures prévues, sinon votre pourcentage du revenu net, à défaut celui de la dernière année complète.
+- Le **prix** évolue chaque année du pourcentage saisi ; les échéances et le capital restant dû viennent des tableaux des emprunts.
+
+C'est une comparaison sur vos hypothèses, sans tenir compte du risque : elle ne dit pas de vendre.
+
 ### Régimes fiscaux
 
 Ils se créent dans les données de référence, onglet **Régimes fiscaux** : les impôts sur la plus-value, chacun avec son taux et ses abattements par année de détention, l'amortissement réintégré, l'impôt sur la distribution pour une société. **Aucun taux n'est fourni** : saisissez les vôtres et vérifiez-les, ils changent avec la loi. La surtaxe sur les grosses plus-values n'est pas calculée.

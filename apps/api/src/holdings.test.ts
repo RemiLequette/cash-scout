@@ -459,6 +459,39 @@ describe("yields", () => {
   });
 });
 
+describe("outlook", () => {
+  it("gives what is planned ahead and what the loans take and leave", async () => {
+    const s = await setup();
+    const flat = await s.create({
+      subCategories: [{ subCategoryId: s.rentSub.id, role: "income" }],
+      loanIds: [s.loan.id],
+    });
+    await s.entry(s.rentSub.id, "2026-03-05", "700");
+    await s.entry(s.rentSub.id, "2027-03-05", "800");
+
+    const returns = await json<{
+      holdings: {
+        id: string;
+        outlook: {
+          year: number;
+          categories: { subCategoryId: string; amount: string }[];
+          payments: string;
+          debt: string;
+        }[];
+      }[];
+    }>(s.owner.request("GET", s.url("/holdings/returns?today=2026-06-30")));
+    const outlook = returns.holdings.find((h) => h.id === flat.id)!.outlook;
+
+    expect(outlook.map((y) => y.year)).toEqual(Array.from({ length: 21 }, (_, i) => 2026 + i));
+    expect(outlook[0]!.categories).toEqual([]);
+    expect(outlook[1]!.categories).toEqual([{ subCategoryId: s.rentSub.id, amount: "800.00" }]);
+    // 100 000 over ten years: paid off by 2036.
+    expect(Number(outlook[1]!.payments)).toBeGreaterThan(11_000);
+    expect(Number(outlook[1]!.debt)).toBeGreaterThan(80_000);
+    expect(outlook[15]).toMatchObject({ payments: "0.00", debt: "0.00" });
+  });
+});
+
 describe("allocated categories", () => {
   it("list the holdings that share a category, with percentages per year", async () => {
     const s = await setup();

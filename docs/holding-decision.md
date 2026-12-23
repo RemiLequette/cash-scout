@@ -2,7 +2,7 @@
 
 Design of the yields and the sale decision of a holding that brings an income, such as a rented property. It adds to [Wealth](wealth.md) and changes none of its figures.
 
-**Built:** lot 1 (the calculations in `yields.ts` of `packages/domain`, the tax regimes in the reference data, the assumptions of a holding and the block on its page). Lot 2, [When to sell](#when-to-sell), is not.
+**Built:** lot 1 (the calculations in `yields.ts` of `packages/domain`, the tax regimes in the reference data, the assumptions of a holding and the block on its page). Lot 2, [When to sell](#when-to-sell), is built too.
 
 ## Questions it answers
 
@@ -88,6 +88,12 @@ The past is not counted: it changes nothing to the choice. For a sale in N years
 Keeping is worth it while this return is above the expected rate elsewhere. The page gives it for 1, 5, 10, 15 and 20 years. It is none when selling today would leave nothing.
 
 The screen shows the comparison and its assumptions; it gives no order to sell.
+
+A sale in N years is dated 31 December of the current year plus N. Each year ahead (`project` of `packages/domain`):
+
+- a sub-category takes its planned entries of the calendar year when it has any, else the last full year changed by the yearly change; the current year counts what is left of that after what is entered, at most the part of the year still to come;
+- the income tax is the planned one when there is any, else the typed percentage of the net income, else that of the last full year;
+- the loan payments and the capital left come from the schedules.
 
 ## Lots
 

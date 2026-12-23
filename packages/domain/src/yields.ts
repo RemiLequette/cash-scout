@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { versionSchema } from "./book.js";
 import { entryDateSchema } from "./journal.js";
+import { xirr } from "./returns.js";
 import { namesSchema } from "./reference.js";
 
 /** What an income and costs sub-category of a holding holds. */
@@ -20,6 +21,12 @@ const percentSchema = z
   .trim()
   .regex(/^\d{1,3}(\.\d{1,4})?$/, "Invalid percentage")
   .refine((text) => Number(text) <= 100, "Invalid percentage");
+
+/** A yearly change, which may be a fall. */
+const changeSchema = z
+  .string()
+  .trim()
+  .regex(/^-?\d{1,2}(\.\d{1,4})?$/, "Invalid percentage");
 
 const amountSchema = z
   .string()
@@ -86,6 +93,14 @@ export const assumptionsSchema = z.object({
   penalty: amountSchema.nullable().default(null),
   /** The rate the income is valued at. */
   rate: percentSchema.nullable().default(null),
+  /** What the money would return elsewhere, a year, net of tax. */
+  expectedRate: percentSchema.nullable().default(null),
+  /** Yearly change of the price, then of the rent and charges. */
+  priceChange: changeSchema.nullable().default(null),
+  rentChange: changeSchema.nullable().default(null),
+  /** Income tax on the net income where none is planned. */
+  incomeTaxRate: percentSchema.nullable().default(null),
+  yearlyDepreciation: amountSchema.nullable().default(null),
 });
 export type Assumptions = z.output<typeof assumptionsSchema>;
 
@@ -243,4 +258,156 @@ export function sale(input: SaleInput): Sale {
     inPocket: proceeds - distributionTax,
     taxed: regime !== null && purchase !== null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// When to sell
+// ---------------------------------------------------------------------------
+
+/** The years ahead a sale is looked at. */
+export const horizons = [1, 5, 10, 15, 20] as const;
+
+type SubAmount = { subCategoryId: string; amount: bigint };
+
+/** A calendar year ahead: what is planned after today, and its loans. */
+export interface OutlookYear {
+  year: number;
+  /** The planned entries of its income and costs sub-categories. */
+  categories: readonly SubAmount[];
+  /** Its share of the planned entries of the allocated categories. */
+  shared: bigint;
+  /** What its loans take in the year, positive. */
+  payments: bigint;
+  /** What is left to repay at the end of the year. */
+  debt: bigint;
+}
+
+export interface ProjectionInput {
+  today: string;
+  /** The last full year, extended where nothing is planned. */
+  base: Pick<YearIncomeInput, "categories" | "shared">;
+  /** The current year's entries up to today. */
+  done: readonly SubAmount[];
+  /** From the current year on, one a year. */
+  years: readonly OutlookYear[];
+  kinds: ReadonlyMap<string, IncomeKind>;
+  financing: ReadonlySet<string>;
+  /** Yearly change of the rent and charges, in percent. */
+  rentChange: number;
+  /** In percent of the net income; null for that of the last full year. */
+  incomeTaxRate: number | null;
+}
+
+export interface ProjectedYear {
+  year: number;
+  rent: bigint;
+  charges: bigint;
+  tax: bigint;
+  payments: bigint;
+  debt: bigint;
+  /** What the holding brings the owner in the year. */
+  flow: bigint;
+}
+
+/**
+ * Each year ahead. A sub-category takes its planned entries of a year when it
+ * has any; otherwise those of the last full year, changed by `rentChange`. For
+ * the current year that is what is left after what is already entered, and no
+ * more than the part of the year still to come.
+ */
+export function project(input: ProjectionInput): ProjectedYear[] {
+  const { base, kinds, financing } = input;
+  const marked = (kind: IncomeKind, id: string) => !financing.has(id) && kinds.get(id) === kind;
+  const sum = (list: readonly SubAmount[], id: string) =>
+    list.reduce((total, e) => (e.subCategoryId === id ? total + e.amount : total), 0n);
+  const last = yearIncome({ ...base, kinds, financing });
+  const lastNet = last.rent - last.charges;
+  const taxRate =
+    input.incomeTaxRate ?? (lastNet > 0n ? (Number(last.tax) * 100) / Number(lastNet) : 0);
+  const current = input.years[0]?.year ?? 0;
+  // The part of the current year still to come.
+  const remaining = (Date.parse(`${current}-12-31`) - Date.parse(input.today)) / 86_400_000 / 365;
+
+  return input.years.map(({ year, categories, shared, payments, debt }) => {
+    const grown = (1 + input.rentChange / 100) ** (year - current + 1);
+    const amountOf = (id: string) => {
+      if (categories.some((c) => c.subCategoryId === id)) return sum(categories, id);
+      const expected = share(sum(base.categories, id), grown * 100);
+      if (year !== current) return expected;
+      const left = expected - sum(input.done, id);
+      if (left > 0n !== expected > 0n) return 0n;
+      // No more than the time left allows, however little is entered.
+      const most = share(expected, Math.max(0, remaining) * 100);
+      return (expected > 0n ? left < most : left > most) ? left : most;
+    };
+    const ids = new Set([...base.categories, ...categories].map((c) => c.subCategoryId));
+    const total = (kind: IncomeKind) =>
+      [...ids].reduce((all, id) => (marked(kind, id) ? all + amountOf(id) : all), 0n);
+    const rent = total("rent");
+    const charges = -total("charge");
+    const planned = shared !== 0n || categories.some((c) => marked("tax", c.subCategoryId));
+    const net = rent - charges;
+    const tax = planned
+      ? -(
+          shared +
+          categories.reduce((all, c) => (marked("tax", c.subCategoryId) ? all + c.amount : all), 0n)
+        )
+      : net > 0n
+        ? share(net, taxRate)
+        : 0n;
+    return { year, rent, charges, tax, payments, debt, flow: net - tax - payments };
+  });
+}
+
+export interface KeepInput {
+  today: string;
+  /** A sale today; its price, debt and depreciation are those of today. */
+  now: SaleInput;
+  /** Yearly change of the price, in percent. */
+  priceChange: number;
+  yearlyDepreciation: bigint;
+  years: readonly ProjectedYear[];
+}
+
+export interface SaleAhead extends Sale {
+  years: number;
+  year: number;
+  price: bigint;
+  /** What the holding brings in the year of the sale. */
+  flow: bigint;
+  /**
+   * The yearly return of keeping it until then rather than selling today; null
+   * when a sale today would leave nothing.
+   */
+  rate: number | null;
+}
+
+/** A sale at the end of the year, so many years from now. */
+export function keepReturns(input: KeepInput): SaleAhead[] {
+  const { now, today } = input;
+  const current = Number(today.slice(0, 4));
+  const inPocketToday = sale(now).inPocket;
+  return horizons.flatMap((years) => {
+    const year = current + years;
+    const held = input.years.filter((y) => y.year <= year);
+    const at = held.at(-1);
+    if (at?.year !== year) return [];
+    const price = share(now.price, (1 + input.priceChange / 100) ** years * 100);
+    const date = `${year}-12-31`;
+    const sold = sale({
+      ...now,
+      price,
+      date,
+      debt: at.debt,
+      penalty: at.debt > 0n ? now.penalty : 0n,
+      depreciation: now.depreciation + input.yearlyDepreciation * BigInt(years),
+    });
+    const flows = [
+      { date: today, amount: -inPocketToday },
+      ...held.map((y) => ({ date: `${y.year}-12-31`, amount: y.flow })),
+      { date, amount: sold.inPocket },
+    ];
+    const rate = inPocketToday > 0n ? xirr(flows) : null;
+    return [{ ...sold, years, year, price, flow: at.flow, rate }];
+  });
 }
