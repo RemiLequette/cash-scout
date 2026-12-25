@@ -111,6 +111,7 @@ interface MonthEnd {
   bookAmount: string;
   plannedAmount: string;
   unused: string;
+  over: string;
   reconciled: boolean;
 }
 
@@ -141,10 +142,15 @@ describe("budget lines", () => {
       unused: "100.00",
       reconciled: false,
     });
-    expect(lines.find((l) => l.month === 2)).toMatchObject({ amount: "0.00", unused: "0.00" });
+    expect(lines.find((l) => l.month === 2)).toMatchObject({
+      amount: "0.00",
+      unused: "0.00",
+      over: "50.00",
+    });
     expect(lines.find((l) => l.month === 3)).toMatchObject({
       amount: "-70.00",
       bookAmount: "-70.00",
+      over: "0.00",
     });
     expect(lines.find((l) => l.month === 4)).toMatchObject({ amount: "-100.00" });
     expect(await b.monthEnds(2027)).toEqual([]);

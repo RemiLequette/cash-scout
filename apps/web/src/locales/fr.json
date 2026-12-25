@@ -617,6 +617,7 @@
     "monthEndBadge": "budget",
     "monthEndHint": "Calculé d'après la grille de la catégorie, moins les écritures non prévues du mois, sur le compte du budget. Non modifiable ; rapprochez-le pour abandonner le reste.",
     "monthEndLetGo": "{amount} abandonnés",
+    "monthEndOver": "{amount} hors budget",
     "chartTitle": "Évolution des comptes",
     "chartTitleOne": "Évolution du compte {name}",
     "chartToday": "aujourd'hui",

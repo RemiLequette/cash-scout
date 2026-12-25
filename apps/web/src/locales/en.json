@@ -617,6 +617,7 @@
     "monthEndBadge": "budget",
     "monthEndHint": "Computed from the category's grid, less the month's unplanned entries, on the budget's account. It cannot be edited; reconcile it to let the rest go.",
     "monthEndLetGo": "{amount} let go",
+    "monthEndOver": "{amount} over budget",
     "chartTitle": "Evolution of the accounts",
     "chartTitleOne": "Evolution of account {name}",
     "chartToday": "today",

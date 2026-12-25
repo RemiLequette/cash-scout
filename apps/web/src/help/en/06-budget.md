@@ -60,7 +60,7 @@ A reconciled entry is not changed here. In this list the amount is the **planned
 
 ## The Budget line
 
-Each month whose grid is not zero has a **Budget** line on its last day, in the journal. Its amount is the grid less the month's **unplanned** entries, never past zero. A refund raises it.
+Each month whose grid is not zero has a **Budget** line on its last day, in the journal. Its amount is the grid less the month's **unplanned** entries, never past zero. A refund raises it. When those entries go past the grid, the line shows the amount **over budget**, reconciled or not.
 
 Planned entries do not consume the grid: how they differ from their plan is their **variance**.
 

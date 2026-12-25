@@ -1422,6 +1422,11 @@ function MonthEndAmount({ line, bookCurrency }: Pick<MonthEndViewProps, "line" |
           {t("journal.monthEndLetGo", { amount: formatAmount(line.unused, bookCurrency) })}
         </Text>
       )}
+      {Number(line.over) !== 0 && (
+        <Text size="xs" c="dimmed">
+          {t("journal.monthEndOver", { amount: formatAmount(line.over, bookCurrency) })}
+        </Text>
+      )}
     </div>
   );
 }

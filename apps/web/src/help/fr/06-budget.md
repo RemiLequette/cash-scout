@@ -60,7 +60,7 @@ Une écriture rapprochée ne se modifie pas ici. Dans cette liste, le montant es
 
 ## La ligne Budget
 
-Chaque mois dont la grille n'est pas à zéro a une ligne **Budget** à son dernier jour, dans le journal. Son montant est la grille moins les écritures **non prévues** du mois, jamais au-delà de zéro. Un remboursement l'augmente.
+Chaque mois dont la grille n'est pas à zéro a une ligne **Budget** à son dernier jour, dans le journal. Son montant est la grille moins les écritures **non prévues** du mois, jamais au-delà de zéro. Un remboursement l'augmente. Quand ces écritures dépassent la grille, la ligne indique le montant **hors budget**, rapprochée ou non.
 
 Les écritures planifiées ne consomment pas la grille : leur différence avec le prévu est leur **écart**.
 

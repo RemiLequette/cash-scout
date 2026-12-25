@@ -2,6 +2,7 @@ import {
   convert,
   MONTHS,
   money,
+  overspentBudget,
   remainingBudget,
   toDecimalString,
   unconvert,
@@ -155,6 +156,8 @@ export interface MonthEnd {
   plannedBookAmount: string;
   /** What remained before reconciling, in the book currency, with the nature's sign. */
   unused: string;
+  /** What the unplanned entries used past the grid, in the book currency, with the nature's sign. */
+  over: string;
   reconciled: boolean;
 }
 
@@ -210,6 +213,7 @@ export async function monthEnds(
         plannedAmount: toDecimalString(own(planned)),
         plannedBookAmount: toDecimalString(planned),
         unused: toDecimalString(money(remaining, bookCurrency)),
+        over: toDecimalString(money(overspentBudget(budget, used[index]!), bookCurrency)),
         reconciled,
       });
     });
