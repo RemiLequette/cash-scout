@@ -91,3 +91,13 @@ export function remainingBudget(budget: bigint, used: bigint): bigint {
   if (budget >= 0n) return left > 0n ? left : 0n;
   return left < 0n ? left : 0n;
 }
+
+/**
+ * What the month's unplanned entries used past its grid amount (both read with
+ * the nature's sign): 0 as long as the budget is not used up.
+ */
+export function overspentBudget(budget: bigint, used: bigint): bigint {
+  const over = used - budget;
+  if (budget >= 0n) return over > 0n ? over : 0n;
+  return over < 0n ? over : 0n;
+}
