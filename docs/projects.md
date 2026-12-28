@@ -73,7 +73,7 @@ Deleting a project makes its entries lose it; archiving is the usual way.
 
 ## The grid
 
-The **Labels** menu opens on a grid like the year dashboard (the list of projects is its second tab): a row per project, unfolding into categories and sub-categories, a cost read positive; a column per year of the book, or per month of one year, by **budget month** (the project's page goes by date). The monthly average counts the months elapsed. Ticked projects add a row counting each entry once. A cell shows its entries. `GET /projects/grid` adds the labelled entries up by set of labels, sub-category and budget month, from which the client builds the rows; the journal reads `?projectIds=` for any of several.
+The **Labels** menu opens on a grid like the year dashboard (the list of projects is its second tab): a row per project, unfolding into categories and sub-categories, a cost read positive; a column per year of the book, or per month of one year, by **budget month** (the project's page goes by date). The average is per year by year, counting the months elapsed, and per month by month. Ticked projects add a row counting each entry once. A cell shows its entries. `GET /projects/grid` adds the labelled entries up by set of labels, sub-category and budget month, from which the client builds the rows; the journal reads `?projectIds=` for any of several.
 
 ## Out of scope
 

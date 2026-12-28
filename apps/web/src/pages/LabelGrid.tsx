@@ -33,7 +33,7 @@ const PAGE_SIZE = 500;
 /** The row adding up the ticked labels. */
 const TICKED = "ticked";
 
-/** A half away from zero, for the average of a month. */
+/** A half away from zero, for the averages. */
 const divide = (total: bigint, months: number) => {
   const by = BigInt(months);
   return (total * 2n + (total < 0n ? -by : by)) / (2n * by);
@@ -109,7 +109,7 @@ export function LabelGrid({
   const years = Array.from({ length: Math.max(nowYear, ...held) - first + 1 }, (_, i) => first + i);
   const months = yearMonths(shownYear, start);
   const columns = monthly ? months.length : years.length;
-  // After the periods: the total, then what the average of a month is made of.
+  // After the periods: the total, then what the average is made of.
   const TOTAL = columns;
   const ELAPSED = columns + 1;
   const elapsed = monthly
@@ -294,7 +294,9 @@ export function LabelGrid({
                 </th>
               ))}
               <th className={cx(classes.number, classes.total)}>{t("dashboard.total")}</th>
-              <th className={cx(classes.number, classes.total)}>{t("dashboard.perMonth")}</th>
+              <th className={cx(classes.number, classes.total)}>
+                {t(monthly ? "dashboard.perMonth" : "evolution.perYear")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -364,22 +366,23 @@ export function LabelGrid({
                       {amount(minor)}
                     </td>
                   ))}
-                  {[row.amounts[TOTAL]!, divide(row.amounts[ELAPSED]!, Math.max(1, elapsed))].map(
-                    (minor, i) => (
-                      <td
-                        key={i}
-                        className={cx(
-                          classes.number,
-                          classes.total,
-                          negative(minor),
-                          picked(row.key, -1) && classes.selected,
-                        )}
-                        onClick={pick(-1)}
-                      >
-                        {amount(minor)}
-                      </td>
-                    ),
-                  )}
+                  {[
+                    row.amounts[TOTAL]!,
+                    divide(row.amounts[ELAPSED]! * (monthly ? 1n : 12n), Math.max(1, elapsed)),
+                  ].map((minor, i) => (
+                    <td
+                      key={i}
+                      className={cx(
+                        classes.number,
+                        classes.total,
+                        negative(minor),
+                        picked(row.key, -1) && classes.selected,
+                      )}
+                      onClick={pick(-1)}
+                    >
+                      {amount(minor)}
+                    </td>
+                  ))}
                 </tr>
               );
             })}
