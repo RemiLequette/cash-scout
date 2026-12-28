@@ -1678,6 +1678,7 @@ export function Journal({
   const [subCategories, setSubCategories] = useState<Set<string> | null>(null);
   const [status, setStatus] = useState<"all" | "true" | "false" | "compensations">("all");
   const [projectId, setProjectId] = useState<string | null>(null);
+  const [showBudgetLines, setShowBudgetLines] = useState(true);
   const [search, setSearch] = useState("");
   const [q] = useDebouncedValue(search, 300);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1863,6 +1864,7 @@ export function Journal({
   for (const line of monthEnds.data ?? []) {
     const month = line.date.slice(0, 7);
     if (
+      !showBudgetLines ||
       q ||
       (months && !months.has(month)) ||
       (accountId && line.accountId !== accountId) ||
@@ -1917,6 +1919,7 @@ export function Journal({
     subCategories,
     status !== "all" ? status : null,
     projectId,
+    !showBudgetLines,
     search.trim(),
   ].filter(Boolean).length;
 
@@ -1977,6 +1980,14 @@ export function Journal({
           onChange={setProjectId}
         />
       )}
+      {status !== "compensations" && (
+        <Switch
+          size="xs"
+          label={t("journal.budgetLines")}
+          checked={showBudgetLines}
+          onChange={(e) => setShowBudgetLines(e.currentTarget.checked)}
+        />
+      )}
       <Button
         size="xs"
         variant="subtle"
@@ -1985,6 +1996,7 @@ export function Journal({
           setSubCategories(null);
           setStatus("all");
           setProjectId(null);
+          setShowBudgetLines(true);
           setSearch("");
         }}
       >

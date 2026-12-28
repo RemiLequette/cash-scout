@@ -592,6 +592,7 @@
     "goToChart": "Graphe",
     "filters": "Filtres",
     "clearFilters": "Tout effacer",
+    "budgetLines": "Lignes de budget",
     "filterOnAccount": "N'afficher que ce compte",
     "income": "Recettes {amount}",
     "spending": "Dépenses {amount}",

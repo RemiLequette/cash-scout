@@ -592,6 +592,7 @@
     "goToChart": "Chart",
     "filters": "Filters",
     "clearFilters": "Clear all",
+    "budgetLines": "Budget lines",
     "filterOnAccount": "Show only this account",
     "income": "Income {amount}",
     "spending": "Spending {amount}",
