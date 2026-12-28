@@ -25,7 +25,7 @@ To find the entries of a stay, filter the journal by date and account, tick them
 
 **Labels** opens on the **Grid**; the **List** tab is where labels are created. Each label has its row, unfolding into categories then sub-categories, with spending as a positive amount. The columns are the **years** of the book, or the **months** of one year, those of the budget as in the dashboard; periods ahead show the forecasts.
 
-**Per month** is the average. By year, it covers the months from the start of the first year shown to the current month; by month, the twelve months of the year.
+The last column is the average. By year, it is **per year**: the amounts of the months from the start of the first year shown to the current month, brought to twelve months. By month, it is **per month**, over the twelve months of the year.
 
 Click an amount to see its entries below. Tick labels to add the **Total of ticked** row, where an entry holding several counts once: car rental, taxis and trains for instance, to compare with a car of your own. Double-click the name of a label to open its page.
 

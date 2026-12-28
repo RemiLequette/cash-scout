@@ -25,7 +25,7 @@ Pour retrouver les écritures d'un séjour, filtrez le journal par dates et par 
 
 **Labels** s'ouvre sur le **Tableau** ; l'onglet **Liste** sert à créer les labels. Chaque label a sa ligne, à déplier en catégories puis sous-catégories, les dépenses comptées positivement. Les colonnes sont les **années** du livre, ou les **mois** d'une année, ceux du budget comme dans le tableau de bord ; les périodes à venir montrent les prévisions.
 
-**Par mois** est la moyenne. Par années, elle porte sur les mois écoulés depuis le début de la première année affichée, jusqu'au mois en cours ; par mois, sur les douze mois de l'année.
+La dernière colonne est la moyenne. Par années, elle est **par an** : les montants des mois écoulés depuis le début de la première année affichée, jusqu'au mois en cours, ramenés à douze mois. Par mois, elle est **par mois**, sur les douze mois de l'année.
 
 Cliquez sur un montant pour voir ses écritures dessous. Cochez des labels pour ajouter la ligne **Total des cochés**, où une écriture qui en a plusieurs compte une seule fois : par exemple la location de voiture, les taxis et le train, à comparer à une voiture à vous. Un double clic sur le nom d'un label ouvre sa page.
 
