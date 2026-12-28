@@ -353,8 +353,11 @@ function Layout() {
         </Container>
       </AppShell.Header>
       <AppShell.Main>
-        {/* The dashboard's grid has 14 columns: it takes the whole width, as the evolution. */}
-        <Container size="lg" fluid={view === "dashboard" || view === "evolution"}>
+        {/* The dashboard's grid has 14 columns: it takes the whole width, as the evolution and the labels. */}
+        <Container
+          size="lg"
+          fluid={view === "dashboard" || view === "evolution" || view === "projects"}
+        >
           <HealthAlert />
           {session ? <Outlet /> : <SignIn />}
         </Container>

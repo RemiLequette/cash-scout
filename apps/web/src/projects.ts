@@ -21,6 +21,14 @@ export function useProjects(bookId: string) {
   });
 }
 
+/** The labelled entries added up by set of labels, sub-category and budget month. */
+export function useLabelGrid(bookId: string) {
+  return useQuery({
+    queryKey: [...key(bookId), "grid"],
+    queryFn: () => unwrap(projects.grid.$get({ param: { bookId } })),
+  });
+}
+
 /** One project, with its entries added up by sub-category and month. */
 export function useProject(bookId: string, id: string | undefined) {
   return useQuery({

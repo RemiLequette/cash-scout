@@ -288,6 +288,12 @@ export const journalQuerySchema = z.object({
   subCategoryId: z.uuid().optional(),
   /** Only the entries of this project. */
   projectId: z.uuid().optional(),
+  /** Only the entries with one of these labels, comma-separated, each entry once. */
+  projectIds: z
+    .string()
+    .transform((text) => (text === "" ? [] : text.split(",")))
+    .pipe(z.array(z.uuid()).max(100))
+    .optional(),
   /** Only these sub-categories, comma-separated; an empty list matches no entry. */
   subCategoryIds: z
     .string()

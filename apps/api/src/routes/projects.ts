@@ -8,6 +8,7 @@ import {
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { BUDGET_DATE } from "../db/budget-date.js";
 import { withUser, type Db, type Tx } from "../db/client.js";
 import { journalEntry, journalEntryProject, project } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
@@ -74,6 +75,49 @@ export function projectRoutes(db: Db) {
               ...row,
               // Money in minus money out: a cost reads as negative.
               net: toDecimalString(money(BigInt(net), bookCurrency)),
+            })),
+          };
+        });
+        return c.json(result);
+      })
+
+      // The labelled entries added up by their set of labels, sub-category and
+      // budget month, in the book currency: from the set, a total over several
+      // labels counts each entry once.
+      .get("/grid", async (c) => {
+        const me = c.var.user.id;
+        const bookId = idOf(c.req.param("bookId"));
+        const result = await withUser(db, me, async (tx) => {
+          await requireRole(tx, bookId, me, "viewer");
+          const bookCurrency = await bookCurrencyOf(tx, bookId);
+          const labelled = tx
+            .select({
+              entryId: journalEntryProject.entryId,
+              labels: sql<string[]>`array_agg(${journalEntryProject.projectId}::text
+                order by ${journalEntryProject.projectId})`.as("labels"),
+            })
+            .from(journalEntryProject)
+            .where(eq(journalEntryProject.bookId, bookId))
+            .groupBy(journalEntryProject.entryId)
+            .as("labelled");
+          const month = sql<string>`to_char(${BUDGET_DATE}, 'YYYY-MM')`;
+          const cells = await tx
+            .select({
+              projectIds: labelled.labels,
+              subCategoryId: journalEntry.subCategoryId,
+              month,
+              total: sql<string>`sum(${journalEntry.bookAmount})`,
+            })
+            .from(journalEntry)
+            .innerJoin(labelled, eq(labelled.entryId, journalEntry.id))
+            .where(eq(journalEntry.bookId, bookId))
+            .groupBy(labelled.labels, journalEntry.subCategoryId, month)
+            .orderBy(month, journalEntry.subCategoryId, labelled.labels);
+          return {
+            bookCurrency,
+            cells: cells.map((cell) => ({
+              ...cell,
+              total: toDecimalString(money(BigInt(cell.total), bookCurrency)),
             })),
           };
         });
