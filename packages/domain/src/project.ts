@@ -3,8 +3,8 @@ import { versionSchema } from "./book.js";
 
 /**
  * Projects (see docs/projects.md): a subject whose spending is followed across
- * categories and months, such as a trip or works on a house. An entry belongs to
- * at most one project.
+ * categories and months, such as a trip or works on a house. An entry may have
+ * several.
  */
 
 const nameSchema = z.string().trim().min(1).max(100);
@@ -38,8 +38,15 @@ export const projectUpdateSchema = z
   .refine(orderedDates, orderedIssue);
 export type ProjectUpdate = z.input<typeof projectUpdateSchema>;
 
-/** Gives several entries the same project at once, or none with `null`. */
+/** The labels of an entry or a line: any number of them, each once. */
+export const projectIdsSchema = z
+  .array(z.uuid())
+  .max(20)
+  .refine((ids) => new Set(ids).size === ids.length, { message: "A label is given twice" });
+
+/** Adds a label to several entries at once, or takes it off them. */
 export const bulkProjectSchema = z.object({
   ids: z.array(z.uuid()).min(1).max(1000),
-  projectId: z.uuid().nullable(),
+  projectId: z.uuid(),
+  action: z.enum(["add", "remove"]),
 });

@@ -13,6 +13,7 @@ import {
   bookAccount,
   importFormat,
   importLine,
+  importLineProject,
   importRule,
   importRulePart,
   project,
@@ -263,7 +264,7 @@ export function statementRuleRoutes(db: Db) {
           await requireRole(tx, bookId, me, "editor");
           // The proposals it made to lines not yet accepted go with it.
           await clearProposals(tx, bookId, eq(importLine.ruleId, id));
-          await clearLabelProposals(tx, bookId, eq(importLine.projectRuleId, id));
+          await clearLabelProposals(tx, bookId, eq(importLineProject.ruleId, id));
           const gone = await tx
             .delete(importRule)
             .where(and(eq(importRule.id, id), eq(importRule.bookId, bookId)))

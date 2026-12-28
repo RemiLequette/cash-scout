@@ -21,7 +21,7 @@ Copy one book, to the same instance or another one. This also restores one book 
 | Reference data | `category_group`, `nature`, `balance`, `balance_nature`, `category`, `sub_category`                                                  |
 | Accounts       | `book_account`, with opening balances and holding types                                                                              |
 | Holdings       | `holding_type`, `tax_regime`, `holding`, `holding_sub_category`, `valuation`, `allocation`, `allocation_holding`, `allocation_share` |
-| Journal        | `journal_entry`, `transfer`, `compensation`, `split`, `project`                                                                      |
+| Journal        | `journal_entry`, `transfer`, `compensation`, `split`, `project`, `journal_entry_project`                                             |
 | Loans          | `loan`, `loan_event`                                                                                                                 |
 | Budgets        | `category_budget`, `budget_settlement`                                                                                               |
 | Import         | `import_rule`, `import_format`, `import_batch`, `import_line`                                                                        |

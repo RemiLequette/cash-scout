@@ -20,6 +20,7 @@ import {
   Group,
   Menu,
   Modal,
+  MultiSelect,
   Paper,
   Popover,
   ScrollArea,
@@ -105,8 +106,8 @@ export interface Draft {
   originalAmount: string;
   originalCurrency: string | null;
   reconciled: boolean;
-  /** The project the entry belongs to, if any. */
-  projectId: string | null;
+  /** The labels of the entry. */
+  projectIds: string[];
   /** The budget month a shifted entry is meant to count in, "2026-11". */
   keptMonth: string | null;
   /** Shown read-only when editing. */
@@ -131,7 +132,7 @@ export function draftOf(
     originalAmount: entry.originalAmount ?? "",
     originalCurrency: entry.originalCurrency,
     reconciled: mode === "edit" ? entry.reconciled : false,
-    projectId: entry.projectId,
+    projectIds: entry.projectIds,
     keptMonth: mode === "edit" && entry.monthShifted ? budgetMonth(entry.date, true) : null,
     ...(mode === "edit" && {
       plannedAmount: entry.plannedAmount,
@@ -151,7 +152,7 @@ export const emptyDraft = (accountId: string | null = null): Draft => ({
   originalAmount: "",
   originalCurrency: null,
   reconciled: false,
-  projectId: null,
+  projectIds: [],
   keptMonth: null,
 });
 
@@ -192,7 +193,7 @@ function validate(
     originalAmount: originalAmount || null,
     originalCurrency: originalAmount ? draft.originalCurrency : null,
     reconciled: draft.reconciled,
-    projectId: draft.projectId,
+    projectIds: draft.projectIds,
     monthShifted: shifted(draft),
   };
   const parsed = entryInputSchema.safeParse(candidate);
@@ -259,7 +260,7 @@ export function EntryForm({
     reference,
     initial.id ? (initial.subCategoryId ?? undefined) : undefined,
   );
-  const projectOptions = useProjectOptions(bookId, [initial.projectId]);
+  const projectOptions = useProjectOptions(bookId, initial.projectIds);
   const account = reference.accounts.find((a) => a.id === draft.accountId);
   const needsRate = account !== undefined && account.currency !== bookCurrency;
   const { body, errors } = validate(draft, account?.currency, bookCurrency);
@@ -333,13 +334,13 @@ export function EntryForm({
           onChange={(e) => set({ description: e.currentTarget.value })}
         />
         {projectOptions.length > 0 && (
-          <Select
-            label={t("project.one")}
+          <MultiSelect
+            label={t("project.title")}
             searchable
             clearable
             data={projectOptions}
-            value={draft.projectId}
-            onChange={(value) => set({ projectId: value })}
+            value={draft.projectIds}
+            onChange={(value) => set({ projectIds: value })}
           />
         )}
         <TextInput
@@ -1148,7 +1149,11 @@ function toRows(
         natureSign: category && natures.get(category.natureId)?.sign,
         transfer: category && natures.get(category.natureId)?.transfer,
         account: account ? nameOf(account.names) : "",
-        project: (entry.projectId && projects.get(entry.projectId)) || "",
+        project: entry.projectIds
+          .map((id) => projects.get(id) ?? "")
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, language))
+          .join(", "),
       };
     })
     .reverse();

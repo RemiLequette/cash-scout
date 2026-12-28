@@ -26,6 +26,7 @@ import {
   applyRules,
   batchOf,
   importBatchLines,
+  lineLabelsOf,
   linesOf,
   openingOf,
   partsOf,
@@ -285,6 +286,10 @@ export function statementRoutes(db: Db) {
               tx,
               lines.map((l) => l.id),
             ),
+            labels: await lineLabelsOf(
+              tx,
+              lines.map((l) => l.id),
+            ),
             duplicates: new Set([...seen].map((r) => r.id)),
             ...(await proposals(tx, bookId, batch.accountId, lines)),
             opening: await openingOf(tx, batch.accountId, lines),
@@ -335,8 +340,10 @@ export function statementRoutes(db: Db) {
             subCategoryId: l.subCategoryId,
             description: l.description,
             ruleId: l.ruleId,
-            projectId: l.projectId,
-            projectRuleId: l.projectRuleId,
+            labels: (result.labels.get(l.id) ?? []).map(({ projectId, ruleId }) => ({
+              projectId,
+              ruleId,
+            })),
             transferAccountId: l.transferAccountId,
             // The fixed parts of the split to create; the line's sub-category is the remainder's.
             parts:

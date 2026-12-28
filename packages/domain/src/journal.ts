@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { currencySchema, versionSchema } from "./book.js";
+import { projectIdsSchema } from "./project.js";
 import { convert, currencyDigits, money, type Money } from "./money.js";
 
 /**
@@ -50,8 +51,8 @@ export const entryInputSchema = z
     reconciled: z.boolean().optional(),
     /** Counts in the budget of the month before or after its date's (see budget-month.ts). */
     monthShifted: z.boolean().optional(),
-    /** The project the entry belongs to (see docs/projects.md). */
-    projectId: z.uuid().nullable().optional(),
+    /** The labels of the entry (see docs/projects.md). */
+    projectIds: projectIdsSchema.optional(),
     /**
      * Part of the budget's plan: the planned amount is then the amount. An entry
      * made in the journal is not planned, and its planned amount is 0.
@@ -80,7 +81,7 @@ export const entryUpdateSchema = z
     originalCurrency: currencySchema.nullable(),
     reconciled: z.boolean(),
     monthShifted: z.boolean(),
-    projectId: z.uuid().nullable(),
+    projectIds: projectIdsSchema,
     planned: z.boolean(),
     version: versionSchema,
   })
@@ -106,8 +107,8 @@ const splitPartSchema = z.object({
   amount: amountTextSchema,
   /** Takes what the other parts leave of the bank amount. */
   remainder: z.boolean().default(false),
-  /** The project of this part; the parts of a split may belong to different ones. */
-  projectId: z.uuid().nullable().optional(),
+  /** The labels of this part; the parts of a split may have different ones. */
+  projectIds: projectIdsSchema.optional(),
 });
 
 const splitFields = {
@@ -220,9 +221,9 @@ const compensationFields = {
   minusSubCategoryId: z.uuid(),
   /** In the book currency. */
   amount: positiveAmountSchema,
-  /** The project of each side, if any (see docs/projects.md). */
-  plusProjectId: z.uuid().nullable(),
-  minusProjectId: z.uuid().nullable(),
+  /** The labels of each side (see docs/projects.md). */
+  plusProjectIds: projectIdsSchema,
+  minusProjectIds: projectIdsSchema,
 };
 
 const differentSides = {
@@ -235,8 +236,8 @@ export const compensationInputSchema = z
   .object({
     ...compensationFields,
     description: descriptionSchema.default(""),
-    plusProjectId: compensationFields.plusProjectId.optional(),
-    minusProjectId: compensationFields.minusProjectId.optional(),
+    plusProjectIds: compensationFields.plusProjectIds.optional(),
+    minusProjectIds: compensationFields.minusProjectIds.optional(),
   })
   .refine((c) => c.plusSubCategoryId !== c.minusSubCategoryId, differentSides);
 export type CompensationInput = z.input<typeof compensationInputSchema>;

@@ -8,14 +8,8 @@ import { withUser, type Db, type Tx } from "../db/client.js";
 import { category, compensation, journalEntry, nature, subCategory } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
-import {
-  accountOf,
-  bookCurrencyOf,
-  checkProject,
-  entryColumns,
-  outEntry,
-  usable,
-} from "./journal.js";
+import { accountOf, bookCurrencyOf, entryColumns, outEntry, usable } from "./journal.js";
+import { checkLabels, setLabels } from "./labels.js";
 
 /** A sub-category of the book whose category counts in the totals. */
 async function countedSubCategory(tx: Tx, bookId: string, id: string, allowArchived: boolean) {
@@ -102,8 +96,8 @@ async function createCompensation(
   await countedSubCategory(tx, bookId, input.minusSubCategoryId, false);
   const bookCurrency = await bookCurrencyOf(tx, bookId);
   await compensationAccount(tx, bookId, input.accountId, bookCurrency, false);
-  await checkProject(tx, bookId, input.plusProjectId);
-  await checkProject(tx, bookId, input.minusProjectId);
+  await checkLabels(tx, bookId, input.plusProjectIds ?? []);
+  await checkLabels(tx, bookId, input.minusProjectIds ?? []);
   const { minor } = checked(() => parseAmount(input.amount, bookCurrency));
   const [created] = await tx
     .insert(compensation)
@@ -116,22 +110,27 @@ async function createCompensation(
     date: input.date,
     description: input.description,
   };
-  await tx.insert(journalEntry).values([
-    {
-      ...shared,
-      ...side(minor),
-      compensationSide: "plus" as const,
-      subCategoryId: input.plusSubCategoryId,
-      projectId: input.plusProjectId ?? null,
-    },
-    {
-      ...shared,
-      ...side(-minor),
-      compensationSide: "minus" as const,
-      subCategoryId: input.minusSubCategoryId,
-      projectId: input.minusProjectId ?? null,
-    },
-  ]);
+  const sides = await tx
+    .insert(journalEntry)
+    .values([
+      {
+        ...shared,
+        ...side(minor),
+        compensationSide: "plus" as const,
+        subCategoryId: input.plusSubCategoryId,
+      },
+      {
+        ...shared,
+        ...side(-minor),
+        compensationSide: "minus" as const,
+        subCategoryId: input.minusSubCategoryId,
+      },
+    ])
+    .returning({ id: journalEntry.id, side: journalEntry.compensationSide });
+  for (const made of sides) {
+    const labels = made.side === "plus" ? input.plusProjectIds : input.minusProjectIds;
+    await setLabels(tx, bookId, made.id, labels ?? []);
+  }
   return created!.id;
 }
 
@@ -182,21 +181,16 @@ async function updateCompensation(
       .update(journalEntry)
       .set({ ...shared, ...values })
       .where(and(eq(journalEntry.compensationId, id), eq(journalEntry.compensationSide, which)));
-  const plusProjectId = input.plusProjectId === undefined ? plus.projectId : input.plusProjectId;
-  const minusProjectId =
-    input.minusProjectId === undefined ? minus.projectId : input.minusProjectId;
-  await checkProject(tx, bookId, plusProjectId, plus.projectId);
-  await checkProject(tx, bookId, minusProjectId, minus.projectId);
-  await write("plus", {
-    ...side(minor),
-    subCategoryId: plusSubCategoryId,
-    projectId: plusProjectId,
-  });
-  await write("minus", {
-    ...side(-minor),
-    subCategoryId: minusSubCategoryId,
-    projectId: minusProjectId,
-  });
+  for (const [entry, labels] of [
+    [plus, input.plusProjectIds],
+    [minus, input.minusProjectIds],
+  ] as const) {
+    if (labels === undefined) continue;
+    await checkLabels(tx, bookId, labels, entry.projectIds);
+    await setLabels(tx, bookId, entry.id, labels);
+  }
+  await write("plus", { ...side(minor), subCategoryId: plusSubCategoryId });
+  await write("minus", { ...side(-minor), subCategoryId: minusSubCategoryId });
 }
 
 /**

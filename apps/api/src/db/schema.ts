@@ -853,8 +853,7 @@ export const journalEntry = pgTable(
     splitId: uuid("split_id"),
     /** The part of a split that takes what the others leave of the bank amount. */
     splitRemainder: boolean("split_remainder").notNull().default(false),
-    /** The project the entry belongs to; never a side of a transfer. */
-    projectId: uuid("project_id"),
+
     /** The loan whose schedule planned the entry. */
     loanId: uuid("loan_id"),
     /** What the entry is of its loan: its payment, its insurance paid apart, or a penalty. */
@@ -897,12 +896,7 @@ export const journalEntry = pgTable(
       sql`(${t.splitId} IS NOT NULL OR NOT ${t.splitRemainder}) AND (${t.splitId} IS NULL OR (${t.transferId} IS NULL AND ${t.compensationId} IS NULL))`,
     ),
     index("journal_entry_split_idx").on(t.splitId),
-    foreignKey({
-      columns: [t.projectId, t.bookId],
-      foreignColumns: [project.id, project.bookId],
-    }),
-    index("journal_entry_project_idx").on(t.projectId),
-    check("journal_entry_project_check", sql`${t.projectId} IS NULL OR ${t.transferId} IS NULL`),
+    unique("journal_entry_id_book_id_unique").on(t.id, t.bookId),
     foreignKey({
       columns: [t.loanId, t.bookId],
       foreignColumns: [loan.id, loan.bookId],
@@ -1101,14 +1095,7 @@ export const importLine = pgTable(
     }),
     /** The description of the entry to create, when it was rewritten. */
     description: text("description"),
-    /** The label (a project) of the entry, never of a transfer. */
-    projectId: uuid("project_id").references(() => project.id, { onDelete: "set null" }),
-    /** The rule that proposed the label; none when the user chose it. */
-    projectRuleId: uuid("project_rule_id").references(() => importRule.id, {
-      onDelete: "set null",
-    }),
-    /** The import gave a matched entry the line's label, which undoing it takes back. */
-    projectAdded: boolean("project_added").notNull().default(false),
+
     /** The journal entry the line is: chosen in the review, or created by the import. */
     entryId: uuid("entry_id").references(() => journalEntry.id, { onDelete: "set null" }),
     /** For a line matched to an entry: the entry's date and reconciled flag before the import, to undo it. */
@@ -1158,6 +1145,56 @@ export const importLinePart = pgTable(
       foreignColumns: [importLine.id, importLine.bookId],
     }).onDelete("cascade"),
     index("import_line_part_line_idx").on(t.lineId),
+  ],
+);
+
+/**
+ * The labels (projects) of a journal entry, any number; a side of a transfer has
+ * none, which the API sees to.
+ */
+export const journalEntryProject = pgTable(
+  "journal_entry_project",
+  {
+    bookId: bookId(),
+    entryId: uuid("entry_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.entryId, t.projectId] }),
+    foreignKey({
+      columns: [t.entryId, t.bookId],
+      foreignColumns: [journalEntry.id, journalEntry.bookId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.projectId, t.bookId],
+      foreignColumns: [project.id, project.bookId],
+    }).onDelete("cascade"),
+    index("journal_entry_project_project_idx").on(t.projectId),
+  ],
+);
+
+/** The labels (projects) of a statement line, never of a transfer. */
+export const importLineProject = pgTable(
+  "import_line_project",
+  {
+    bookId: bookId(),
+    lineId: uuid("line_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    /** The rule that proposed the label; none when the user chose it. */
+    ruleId: uuid("rule_id").references(() => importRule.id, { onDelete: "set null" }),
+    /** The import gave a matched entry this label, which undoing it takes back. */
+    added: boolean("added").notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.lineId, t.projectId] }),
+    foreignKey({
+      columns: [t.lineId, t.bookId],
+      foreignColumns: [importLine.id, importLine.bookId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.projectId, t.bookId],
+      foreignColumns: [project.id, project.bookId],
+    }).onDelete("cascade"),
   ],
 );
 

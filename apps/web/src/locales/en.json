@@ -724,8 +724,8 @@
       "minusSubCategoryId": "Pick a sub-category, different from the first.",
       "amount": "Enter a positive amount with at most the currency's decimals."
     },
-    "plusProject": "Label in +",
-    "minusProject": "Label in −"
+    "plusProject": "Labels in +",
+    "minusProject": "Labels in −"
   },
   "project": {
     "one": "Label",
@@ -748,16 +748,15 @@
     "back": "← All labels",
     "archive": "Archive",
     "unarchive": "Restore",
-    "deleteConfirm": "{count, plural, =0 {Delete this label?} one {Delete this label? Its # entry stays in the journal, without a label.} other {Delete this label? Its # entries stay in the journal, without a label.}}",
+    "deleteConfirm": "{count, plural, =0 {Delete this label?} one {Delete this label? Its # entry stays in the journal, without it.} other {Delete this label? Its # entries stay in the journal, without it.}}",
     "byCategory": "By category",
     "byMonth": "By month",
     "month": "Month",
     "entriesList": "Entries",
     "bulk": {
-      "action": "Set the label",
-      "none": "No label",
-      "apply": "{count, plural, one {Set # entry} other {Set # entries}}",
-      "remove": "{count, plural, one {Remove the label of # entry} other {Remove the label of # entries}}"
+      "action": "Labels",
+      "add": "{count, plural, one {Add to # entry} other {Add to # entries}}",
+      "remove": "{count, plural, one {Remove from # entry} other {Remove from # entries}}"
     }
   },
   "split": {

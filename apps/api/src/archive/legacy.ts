@@ -40,6 +40,39 @@ export function withoutPaymentTypes(tables: Record<string, unknown[]>): Record<s
   return kept;
 }
 
+/**
+ * Files exported while an entry had at most one label name it on the entry and on
+ * the statement line: it becomes a row of the link tables.
+ */
+export function withLabelLinks(tables: Record<string, unknown[]>): Record<string, unknown[]> {
+  const out = { ...tables };
+  const links = (name: string, link: string, of: (row: Row) => Row) => {
+    const rows = out[name];
+    if (!rows) return;
+    const found = rows.filter(isRow).filter((row) => row.projectId != null);
+    if (found.length > 0) out[link] = [...(out[link] ?? []), ...found.map(of)];
+    out[name] = rows.map((row) => {
+      if (!isRow(row)) return row;
+      const copy = { ...row };
+      delete copy.projectId;
+      delete copy.projectRuleId;
+      delete copy.projectAdded;
+      return copy;
+    });
+  };
+  links("journal_entry", "journal_entry_project", (row) => ({
+    entryId: row.id,
+    projectId: row.projectId,
+  }));
+  links("import_line", "import_line_project", (row) => ({
+    lineId: row.id,
+    projectId: row.projectId,
+    ruleId: row.projectRuleId ?? null,
+    added: row.projectAdded ?? false,
+  }));
+  return out;
+}
+
 const usedVirtual = "The file has a virtual account in use: they no longer exist";
 
 /** The columns that name an account. */

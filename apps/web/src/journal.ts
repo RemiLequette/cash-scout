@@ -205,7 +205,7 @@ export type JournalChange =
   | { action: "reconcile"; ids: string[]; reconciled: boolean }
   | { action: "bulkDelete"; ids: string[] }
   | { action: "bulkSubCategory"; ids: string[]; subCategoryId: string }
-  | { action: "bulkProject"; ids: string[]; projectId: string | null }
+  | { action: "bulkProject"; ids: string[]; projectId: string; mode: "add" | "remove" }
   | { action: "createTransfer"; body: TransferInput }
   | { action: "updateTransfer"; id: string; body: TransferUpdate }
   | { action: "deleteTransfer"; id: string }
@@ -257,7 +257,7 @@ export function useJournalChange(bookId: string) {
           await unwrap(
             journal["bulk-project"].$post({
               param,
-              json: { ids: change.ids, projectId: change.projectId },
+              json: { ids: change.ids, projectId: change.projectId, action: change.mode },
             }),
           );
           return;

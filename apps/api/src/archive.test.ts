@@ -68,7 +68,7 @@ async function filledBook() {
     subCategoryId: sub,
     description: "Boulangerie",
     amount: "-12.50",
-    projectId: trip,
+    projectIds: [trip],
   });
   await create("/transfers", {
     date: "2026-11-04",
@@ -172,7 +172,23 @@ describe("book export and import", () => {
     expect(second.tables.import_line!.filter((l) => l.entryId).length).toBeGreaterThan(0);
     // An entry keeps its project, which was renumbered with the rest.
     const projectId = second.tables.project![0]!.id;
-    expect(second.tables.journal_entry!.filter((e) => e.projectId === projectId)).toHaveLength(1);
+    expect(
+      second.tables.journal_entry_project!.filter((l) => l.projectId === projectId),
+    ).toHaveLength(1);
+
+    // A file from when an entry had one project at most names it on the entry.
+    const older = structuredClone(first) as unknown as {
+      version: number;
+      tables: Record<string, Record<string, unknown>[]>;
+    };
+    older.version = 2;
+    for (const link of older.tables.journal_entry_project!) {
+      older.tables.journal_entry!.find((e) => e.id === link.entryId)!.projectId = link.projectId;
+    }
+    delete older.tables.journal_entry_project;
+    delete older.tables.import_line_project;
+    const old = await json<{ id: string }>(importFile(owner, older, "?name=Ancien"), 201);
+    expect((await exportOf(owner, old.id)).tables.journal_entry_project).toHaveLength(1);
 
     // The same balances, whatever the order the accounts come in.
     const balances = async (path: string) => {

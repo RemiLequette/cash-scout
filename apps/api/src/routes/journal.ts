@@ -45,14 +45,15 @@ import {
   category,
   compensation,
   journalEntry,
+  journalEntryProject,
   nature,
-  project,
   split,
   subCategory,
 } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
 import { monthEnds, yearStartOf } from "./budget-months.js";
+import { addLabels, checkLabels, entryLabels, removeLabels, setLabels } from "./labels.js";
 
 export async function bookCurrencyOf(tx: Tx, bookId: string): Promise<string> {
   const [row] = await tx.select({ currency: book.currency }).from(book).where(eq(book.id, bookId));
@@ -112,25 +113,6 @@ function originalOf(amount: string | null | undefined, currency: string | null |
   };
 }
 
-/** A project of the book, for an entry; an archived one only stays on the entries that have it. */
-export function projectOf(tx: Tx, bookId: string, id: string) {
-  return tx
-    .select({ archivedAt: project.archivedAt })
-    .from(project)
-    .where(and(eq(project.id, id), eq(project.bookId, bookId)));
-}
-
-/** Checks the project an entry is given: unknown or newly archived ones are refused. */
-export async function checkProject(
-  tx: Tx,
-  bookId: string,
-  projectId: string | null | undefined,
-  current?: string | null,
-) {
-  if (!projectId) return;
-  await usable(projectOf(tx, bookId, projectId), "label", projectId === current);
-}
-
 export const entryColumns = {
   version: journalEntry.version,
   id: journalEntry.id,
@@ -153,13 +135,15 @@ export const entryColumns = {
   compensationSide: journalEntry.compensationSide,
   splitId: journalEntry.splitId,
   splitRemainder: journalEntry.splitRemainder,
-  projectId: journalEntry.projectId,
+  projectIds: entryLabels,
   loanId: journalEntry.loanId,
   loanPart: journalEntry.loanPart,
   createdAt: journalEntry.createdAt,
   updatedAt: journalEntry.updatedAt,
 };
-export type EntryRow = Omit<typeof journalEntry.$inferSelect, "bookId" | "importBatchId">;
+export type EntryRow = Omit<typeof journalEntry.$inferSelect, "bookId" | "importBatchId"> & {
+  projectIds: string[];
+};
 
 /** Shapes an entry for JSON: amounts as decimal text in their currency. */
 export function outEntry(row: EntryRow, currency: string, bookCurrency: string) {
@@ -258,7 +242,7 @@ export async function createEntry(
   const account = await usable(accountOf(tx, bookId, input.accountId), "account");
   await usable(subCategoryOf(tx, bookId, input.subCategoryId), "sub-category");
   await refuseTransferForPlainEntry(tx, bookId, input.subCategoryId);
-  await checkProject(tx, bookId, input.projectId);
+  await checkLabels(tx, bookId, input.projectIds ?? []);
   const bookCurrency = await bookCurrencyOf(tx, bookId);
   const amount = checked(() => parseAmount(input.amount, account.currency));
   const rate = checked(() => resolveRate(account.currency, bookCurrency, input.exchangeRate));
@@ -277,10 +261,10 @@ export async function createEntry(
       ...originalOf(input.originalAmount, input.originalCurrency),
       reconciled: input.reconciled ?? false,
       monthShifted: input.monthShifted ?? false,
-      projectId: input.projectId ?? null,
     })
     .returning(entryColumns);
-  return outEntry(created!, account.currency, bookCurrency);
+  const projectIds = await setLabels(tx, bookId, created!.id, input.projectIds ?? []);
+  return outEntry({ ...created!, projectIds }, account.currency, bookCurrency);
 }
 
 /** Changes an entry; with `version`, only if nobody changed it since. */
@@ -311,11 +295,11 @@ export async function updateEntry(
       message: "This entry is one side of a transfer: change the transfer",
     });
   }
-  if (current.transferId && input.projectId) {
+  if (current.transferId && input.projectIds?.length) {
     throw new HTTPException(400, { message: "A transfer has no label" });
   }
-  if (input.projectId !== undefined) {
-    await checkProject(tx, bookId, input.projectId, current.projectId);
+  if (input.projectIds !== undefined) {
+    await checkLabels(tx, bookId, input.projectIds, current.projectIds);
   }
   if (input.planned && current.reconciled) {
     throw new HTTPException(400, {
@@ -349,6 +333,8 @@ export async function updateEntry(
     (current.monthShifted && input.date !== undefined
       ? shiftToKeep(input.date, budgetMonth(current.date, true))
       : undefined);
+  // Before the entry itself, so that what it returns reads them.
+  if (input.projectIds !== undefined) await setLabels(tx, bookId, id, input.projectIds);
   const [updated] = await tx
     .update(journalEntry)
     .set({
@@ -358,7 +344,6 @@ export async function updateEntry(
       subCategoryId: input.subCategoryId,
       description: input.description,
       reconciled: input.reconciled,
-      projectId: input.projectId,
       amount: amount.minor,
       // Written in the budget's plan: the plan and the expected amount move together.
       plannedAmount: input.planned ? amount.minor : undefined,
@@ -503,19 +488,21 @@ export async function recategorizeEntries(
 }
 
 /**
- * Gives a project, or none, to the entries among those given. The sides of
- * transfers have none. A split or a compensation changes revision with its entries.
+ * Adds a label to the entries among those given, or takes it off them. The sides
+ * of transfers have none. A split or a compensation changes revision with its entries.
  */
 export async function projectEntries(
   tx: Tx,
   bookId: string,
   ids: string[],
-  projectId: string | null,
+  projectId: string,
+  action: "add" | "remove",
 ) {
-  await checkProject(tx, bookId, projectId);
+  // An archived label can still be taken off.
+  await checkLabels(tx, bookId, [projectId], action === "remove" ? [projectId] : []);
   const updated = await tx
     .update(journalEntry)
-    .set({ projectId })
+    .set({ updatedAt: new Date() })
     .where(
       and(
         eq(journalEntry.bookId, bookId),
@@ -523,7 +510,14 @@ export async function projectEntries(
         isNull(journalEntry.transferId),
       ),
     )
-    .returning({ splitId: journalEntry.splitId, compensationId: journalEntry.compensationId });
+    .returning({
+      id: journalEntry.id,
+      splitId: journalEntry.splitId,
+      compensationId: journalEntry.compensationId,
+    });
+  const entryIds = updated.map((row) => row.id);
+  if (action === "add") await addLabels(tx, bookId, entryIds, [projectId]);
+  else await removeLabels(tx, entryIds, [projectId]);
   const splitIds = new Set(updated.flatMap((row) => (row.splitId ? [row.splitId] : [])));
   for (const id of splitIds) await touchSplit(tx, bookId, id);
   const compensationIds = new Set(
@@ -560,7 +554,7 @@ function outSplit(parts: EntryRow[], currency: string) {
     parts: parts.map((p) => ({
       id: p.id,
       subCategoryId: p.subCategoryId,
-      projectId: p.projectId,
+      projectIds: p.projectIds,
       description: p.description,
       amount: text(p.amount),
       plannedAmount: text(p.plannedAmount),
@@ -590,7 +584,17 @@ export function journalRoutes(db: Db) {
           if (query.subCategoryId) {
             filters.push(eq(journalEntry.subCategoryId, query.subCategoryId));
           }
-          if (query.projectId) filters.push(eq(journalEntry.projectId, query.projectId));
+          if (query.projectId) {
+            filters.push(
+              inArray(
+                journalEntry.id,
+                tx
+                  .select({ id: journalEntryProject.entryId })
+                  .from(journalEntryProject)
+                  .where(eq(journalEntryProject.projectId, query.projectId)),
+              ),
+            );
+          }
           if (query.months) {
             filters.push(
               query.months.length > 0
@@ -950,10 +954,10 @@ export function journalRoutes(db: Db) {
       .post("/bulk-project", zValidator("json", bulkProjectSchema), async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
-        const { ids, projectId } = c.req.valid("json");
+        const { ids, projectId, action } = c.req.valid("json");
         const updated = await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
-          return projectEntries(tx, bookId, ids, projectId);
+          return projectEntries(tx, bookId, ids, projectId, action);
         });
         return c.json({ updated });
       })

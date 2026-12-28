@@ -348,12 +348,11 @@ describe("labels in import rules", () => {
   interface Labelled extends Line {
     date: string;
     amount: string;
-    projectId: string | null;
-    projectRuleId: string | null;
+    labels: { projectId: string; ruleId: string | null }[];
   }
   interface Entry {
     description: string;
-    projectId: string | null;
+    projectIds: string[];
   }
 
   async function labelled() {
@@ -388,22 +387,33 @@ describe("labels in import rules", () => {
       status: "review",
       subCategoryId: food,
       ruleId: groceries.id,
-      projectId: b.labelId,
-      projectRuleId: label.id,
+      labels: [{ projectId: b.labelId, ruleId: label.id }],
     });
     expect(await b.find(batch.id, "Energie")).toMatchObject({
       subCategoryId: null,
       ruleId: null,
-      projectId: b.labelId,
+      labels: [{ projectId: b.labelId }],
     });
-    expect(await b.find(batch.id, "Boulangerie")).toMatchObject({ projectId: null });
+    expect(await b.find(batch.id, "Boulangerie")).toMatchObject({ labels: [] });
 
     // The rule gone, so are the labels it proposed.
     await b.owner.request("DELETE", `${b.rules}/${label.id}`);
     expect(await b.find(batch.id, "Supermarche")).toMatchObject({
       subCategoryId: food,
-      projectId: null,
+      labels: [],
     });
+  });
+
+  it("gives a line the labels of every rule that fits", async () => {
+    const b = await labelled();
+    const res = await b.owner.request("POST", `/books/${b.bookId}/projects`, { name: "Voiture" });
+    const car = ((await res.json()) as { id: string }).id;
+    await b.add({ name: "Voyage", text: "test", projectId: b.labelId });
+    await b.add({ name: "Auto", text: "supermarche", projectId: car });
+    const batch = await b.keep();
+
+    const found = await b.find(batch.id, "Supermarche");
+    expect(found.labels.map((l) => l.projectId)).toEqual([b.labelId, car].sort());
   });
 
   it("refuses a label with an ignored line, or one of another book", async () => {
@@ -445,19 +455,18 @@ describe("labels in import rules", () => {
     expect(decided.status).toBe(204);
     const run = await b.owner.request("POST", `${b.batches}/${batch.id}/import`, {});
     expect(run.status).toBe(200);
-    expect((await b.entries()).map((e) => e.projectId)).toEqual([b.labelId, b.labelId]);
+    expect((await b.entries()).map((e) => e.projectIds)).toEqual([[b.labelId], [b.labelId]]);
 
     const undone = await b.owner.request("POST", `${b.batches}/${batch.id}/undo`, {});
     expect(undone.status).toBe(200);
-    expect(await b.entries()).toMatchObject([{ description: "Prevu", projectId: null }]);
+    expect(await b.entries()).toMatchObject([{ description: "Prevu", projectIds: [] }]);
 
     // Cleared by hand, the label is no longer a rule's.
     await b.owner.request("PATCH", `${b.batches}/${batch.id}/lines`, {
-      changes: [{ id: supermarket.id, projectId: null }],
+      changes: [{ id: supermarket.id, projectIds: [] }],
     });
     expect(await b.find(batch.id, "Supermarche")).toMatchObject({
-      projectId: null,
-      projectRuleId: null,
+      labels: [],
     });
   });
 });

@@ -442,6 +442,13 @@
       "when": 1798024284673,
       "tag": "0062_holding_yields",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798452877574,
+      "tag": "0063_entry_labels",
+      "breakpoints": true
     }
   ]
 }

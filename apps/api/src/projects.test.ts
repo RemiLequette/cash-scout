@@ -9,11 +9,11 @@ interface Entry {
   date: string;
   subCategoryId: string;
   amount: string;
-  projectId: string | null;
+  projectIds: string[];
   splitId: string | null;
   compensationId: string | null;
   transferId: string | null;
-  split: { parts: { id: string; projectId: string | null }[] } | null;
+  split: { parts: { id: string; projectIds: string[] }[] } | null;
 }
 interface Project {
   id: string;
@@ -105,9 +105,9 @@ describe("projects", () => {
     const b = await setup();
     const trip = await b.project({ startDate: "2027-04-01", endDate: "2027-04-20" });
     expect(trip).toMatchObject({ name: "Japon 2027", archived: false });
-    await b.entry({ projectId: trip.id, amount: "-120.50" });
-    await b.entry({ projectId: trip.id, subCategoryId: b.refund.id, amount: "20" });
-    await b.entry({ date: "2027-05-02", projectId: trip.id, amount: "-5" });
+    await b.entry({ projectIds: [trip.id], amount: "-120.50" });
+    await b.entry({ projectIds: [trip.id], subCategoryId: b.refund.id, amount: "20" });
+    await b.entry({ date: "2027-05-02", projectIds: [trip.id], amount: "-5" });
     await b.entry();
 
     const list = await json<{
@@ -158,11 +158,11 @@ describe("projects", () => {
   it("adds a project's entries up by sub-category and month", async () => {
     const b = await setup();
     const trip = await b.project();
-    await b.entry({ projectId: trip.id, amount: "-10" });
-    await b.entry({ projectId: trip.id, amount: "-15" });
+    await b.entry({ projectIds: [trip.id], amount: "-10" });
+    await b.entry({ projectIds: [trip.id], amount: "-15" });
     await b.entry({
       date: "2027-05-03",
-      projectId: trip.id,
+      projectIds: [trip.id],
       subCategoryId: b.market.id,
       amount: "-7",
     });
@@ -179,21 +179,23 @@ describe("projects", () => {
     const b = await setup();
     const trip = await b.project();
     const other = await b.project({ name: "Travaux" });
-    const entry = await b.entry({ projectId: trip.id });
-    expect(entry.projectId).toBe(trip.id);
+    const entry = await b.entry({ projectIds: [trip.id] });
+    expect(entry.projectIds).toEqual([trip.id]);
     expect((await b.journal(`?projectId=${trip.id}`)).total).toBe(1);
     expect((await b.journal(`?projectId=${other.id}`)).total).toBe(0);
 
     const moved = await json<Entry>(
-      b.owner.request("PATCH", b.url(`/journal/${entry.id}`), { projectId: other.id }),
+      b.owner.request("PATCH", b.url(`/journal/${entry.id}`), { projectIds: [other.id] }),
     );
-    expect(moved.projectId).toBe(other.id);
+    expect(moved.projectIds).toEqual([other.id]);
     const cleared = await json<Entry>(
-      b.owner.request("PATCH", b.url(`/journal/${entry.id}`), { projectId: null }),
+      b.owner.request("PATCH", b.url(`/journal/${entry.id}`), { projectIds: [] }),
     );
-    expect(cleared.projectId).toBeNull();
+    expect(cleared.projectIds).toEqual([]);
     await status(
-      b.owner.request("PATCH", b.url(`/journal/${entry.id}`), { projectId: crypto.randomUUID() }),
+      b.owner.request("PATCH", b.url(`/journal/${entry.id}`), {
+        projectIds: [crypto.randomUUID()],
+      }),
       400,
     );
   });
@@ -207,6 +209,7 @@ describe("projects", () => {
       b.owner.request("POST", b.url("/journal/bulk-project"), {
         ids: [first.id, second.id],
         projectId: trip.id,
+        action: "add",
       }),
     );
     expect(done.updated).toBe(2);
@@ -214,7 +217,8 @@ describe("projects", () => {
     await json(
       b.owner.request("POST", b.url("/journal/bulk-project"), {
         ids: [first.id],
-        projectId: null,
+        projectId: trip.id,
+        action: "remove",
       }),
     );
     expect((await b.journal(`?projectId=${trip.id}`)).total).toBe(1);
@@ -223,17 +227,17 @@ describe("projects", () => {
   it("does not give an archived project to an entry, but the ones that have it keep it", async () => {
     const b = await setup();
     const trip = await b.project();
-    const entry = await b.entry({ projectId: trip.id });
+    const entry = await b.entry({ projectIds: [trip.id] });
     await json(b.owner.request("PATCH", b.url(`/projects/${trip.id}`), { archived: true }));
-    await b.entry({ projectId: trip.id }, 400);
+    await b.entry({ projectIds: [trip.id] }, 400);
     // The entry that already has it can still be changed.
     const changed = await json<Entry>(
       b.owner.request("PATCH", b.url(`/journal/${entry.id}`), {
-        projectId: trip.id,
+        projectIds: [trip.id],
         description: "Billets",
       }),
     );
-    expect(changed.projectId).toBe(trip.id);
+    expect(changed.projectIds).toEqual([trip.id]);
   });
 
   it("gives parts of a split their own projects", async () => {
@@ -244,17 +248,17 @@ describe("projects", () => {
         date: "2027-04-12",
         accountId: b.account.id,
         parts: [
-          { subCategoryId: b.market.id, amount: "-20", projectId: trip.id },
+          { subCategoryId: b.market.id, amount: "-20", projectIds: [trip.id] },
           { subCategoryId: b.bakery.id, amount: "-80", remainder: true },
         ],
       }),
       201,
     );
-    expect(created.parts.map((p) => p.projectId)).toEqual([trip.id, null]);
+    expect(created.parts.map((p) => p.projectIds)).toEqual([[trip.id], []]);
     expect((await b.journal(`?projectId=${trip.id}`)).entries).toHaveLength(1);
 
     // A part left unsaid keeps its project; splitting an entry gives it to the new parts.
-    const entry = await b.entry({ projectId: trip.id, amount: "-100" });
+    const entry = await b.entry({ projectIds: [trip.id], amount: "-100" });
     const split = await json<{ parts: Entry[] }>(
       b.owner.request("POST", b.url("/splits"), {
         date: entry.date,
@@ -266,7 +270,7 @@ describe("projects", () => {
       }),
       201,
     );
-    expect(split.parts.map((p) => p.projectId)).toEqual([trip.id, trip.id]);
+    expect(split.parts.map((p) => p.projectIds)).toEqual([[trip.id], [trip.id]]);
   });
 
   it("gives each side of a compensation its project, and none to a transfer", async () => {
@@ -280,19 +284,19 @@ describe("projects", () => {
         plusSubCategoryId: b.refund.id,
         minusSubCategoryId: b.bakery.id,
         amount: "50",
-        plusProjectId: trip.id,
+        plusProjectIds: [trip.id],
       }),
       201,
     );
-    expect(created.plus.projectId).toBe(trip.id);
-    expect(created.minus.projectId).toBeNull();
+    expect(created.plus.projectIds).toEqual([trip.id]);
+    expect(created.minus.projectIds).toEqual([]);
     const changed = await json<{ plus: Entry; minus: Entry }>(
       b.owner.request("PATCH", b.url(`/compensations/${created.id}`), {
-        minusProjectId: trip.id,
-        plusProjectId: null,
+        minusProjectIds: [trip.id],
+        plusProjectIds: [],
       }),
     );
-    expect([changed.plus.projectId, changed.minus.projectId]).toEqual([null, trip.id]);
+    expect([changed.plus.projectIds, changed.minus.projectIds]).toEqual([[], [trip.id]]);
 
     const transfer = await json<{ source: Entry; destination: Entry }>(
       b.owner.request("POST", b.url("/transfers"), {
@@ -305,7 +309,7 @@ describe("projects", () => {
       201,
     );
     await status(
-      b.owner.request("PATCH", b.url(`/journal/${transfer.source.id}`), { projectId: trip.id }),
+      b.owner.request("PATCH", b.url(`/journal/${transfer.source.id}`), { projectIds: [trip.id] }),
       400,
     );
     // A selection that holds a side of a transfer leaves it alone.
@@ -313,17 +317,52 @@ describe("projects", () => {
       b.owner.request("POST", b.url("/journal/bulk-project"), {
         ids: [transfer.source.id, transfer.destination.id],
         projectId: trip.id,
+        action: "add",
       }),
     );
     expect(done.updated).toBe(0);
   });
 
+  it("gives an entry several projects, counted in each", async () => {
+    const b = await setup();
+    const trip = await b.project();
+    const car = await b.project({ name: "Location voiture" });
+    const entry = await b.entry({ projectIds: [trip.id, car.id], amount: "-200" });
+    expect(entry.projectIds).toEqual([trip.id, car.id].sort());
+    await b.entry({ projectIds: [trip.id, trip.id] }, 400);
+
+    const list = await json<{ projects: { net: string; entries: number }[] }>(
+      b.owner.request("GET", b.url("/projects")),
+    );
+    expect(list.projects.map((p) => [p.entries, p.net])).toEqual([
+      [1, "-200.00"],
+      [1, "-200.00"],
+    ]);
+
+    // Taken off one, the entry keeps the other; undone, it has both again.
+    await json(
+      b.owner.request("POST", b.url("/journal/bulk-project"), {
+        ids: [entry.id],
+        projectId: trip.id,
+        action: "remove",
+      }),
+    );
+    expect((await b.journal()).entries[0]!.projectIds).toEqual([car.id]);
+    await json(b.owner.request("POST", b.url("/undo")));
+    expect((await b.journal()).entries[0]!.projectIds).toEqual([trip.id, car.id].sort());
+
+    // Deleting the entry and undoing brings its labels back.
+    await status(b.owner.request("DELETE", b.url(`/journal/${entry.id}`)), 204);
+    await json(b.owner.request("POST", b.url("/undo")));
+    expect((await b.journal()).entries[0]!.projectIds).toEqual([trip.id, car.id].sort());
+  });
+
   it("deleting a project leaves its entries without one", async () => {
     const b = await setup();
     const trip = await b.project();
-    const entry = await b.entry({ projectId: trip.id });
+    const entry = await b.entry({ projectIds: [trip.id] });
     await status(b.owner.request("DELETE", b.url(`/projects/${trip.id}`)), 204);
-    expect((await b.journal()).entries.find((e) => e.id === entry.id)!.projectId).toBeNull();
+    expect((await b.journal()).entries.find((e) => e.id === entry.id)!.projectIds).toEqual([]);
     await status(b.owner.request("GET", b.url(`/projects/${trip.id}`)), 404);
   });
 

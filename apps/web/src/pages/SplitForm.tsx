@@ -16,6 +16,7 @@ import {
   Button,
   Checkbox,
   Group,
+  MultiSelect,
   Loader,
   Radio,
   Select,
@@ -47,8 +48,8 @@ interface PartDraft {
   description: string;
   /** Not used by the remainder, whose amount follows. */
   amount: string;
-  /** The project of this part, if any: the parts may belong to different ones. */
-  projectId: string | null;
+  /** The labels of this part: the parts may have different ones. */
+  projectIds: string[];
 }
 
 /** What the form edits: an existing split (id) or a new one. */
@@ -68,11 +69,11 @@ export interface SplitDraft {
   remainder: number;
 }
 
-const newPart = (projectId: string | null = null): PartDraft => ({
+const newPart = (projectIds: string[] = []): PartDraft => ({
   subCategoryId: null,
   description: "",
   amount: "",
-  projectId,
+  projectIds,
 });
 
 const emptyDraft = (): SplitDraft => ({
@@ -97,14 +98,14 @@ export function splitFromEntry(entry: Draft): SplitDraft {
     reconciled: entry.reconciled,
     keptMonth: entry.keptMonth,
     parts: [
-      // The new part starts in the project of what it is taken from.
-      newPart(entry.projectId),
+      // The new part starts with the labels of what it is taken from.
+      newPart(entry.projectIds),
       {
         id: entry.id,
         subCategoryId: entry.subCategoryId,
         description: entry.description,
         amount: "",
-        projectId: entry.projectId,
+        projectIds: entry.projectIds,
       },
     ],
     remainder: 1,
@@ -131,7 +132,7 @@ function draftOf(split: Split): SplitDraft {
       subCategoryId: part.subCategoryId,
       description: part.description,
       amount: part.amount,
-      projectId: part.projectId,
+      projectIds: part.projectIds,
     })),
     remainder: Math.max(
       0,
@@ -176,7 +177,7 @@ function bodyOf(draft: SplitDraft, currency: string, bookCurrency: string) {
       description: part.description,
       amount: i === draft.remainder ? rest : decimalInput(part.amount),
       remainder: i === draft.remainder,
-      projectId: part.projectId,
+      projectIds: part.projectIds,
     })),
   };
   // A saved split left with its remainder alone becomes an ordinary entry.
@@ -233,7 +234,7 @@ function Fields({
 
   const projectOptions = useProjectOptions(
     bookId,
-    initial.parts.map((p) => p.projectId),
+    initial.parts.flatMap((p) => p.projectIds),
   );
   const rest = remainderOf(draft, currency);
   const body = bodyOf(draft, currency, bookCurrency);
@@ -339,13 +340,13 @@ function Fields({
                   </Table.Td>
                   {projectOptions.length > 0 && (
                     <Table.Td>
-                      <Select
-                        aria-label={t("project.one")}
+                      <MultiSelect
+                        aria-label={t("project.title")}
                         searchable
                         clearable
                         data={projectOptions}
-                        value={part.projectId}
-                        onChange={(value) => patchPart(index, { projectId: value })}
+                        value={part.projectIds}
+                        onChange={(value) => patchPart(index, { projectIds: value })}
                       />
                     </Table.Td>
                   )}

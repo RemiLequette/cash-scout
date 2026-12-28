@@ -109,7 +109,7 @@ A **split** counts one bank movement in several sub-categories, for instance a n
 
 ### Labels
 
-A **label** (`project` in the code) follows what one subject costs across categories and months, a trip or works on a house. An entry has at most one label, set in its form, on a selection of entries, on each part of a split and on each side of a compensation, never on a side of a transfer. A label changes no total and no budget. Its page gives the net cost, by category and by month, and the entries; the journal can be filtered by label; [statement rules](docs/bank-import.md) can propose one. See [Labels](docs/projects.md).
+A **label** (`project` in the code) follows what one subject costs across categories and months, a trip or works on a house. An entry can have several labels, set in its form, on a selection of entries, on each part of a split and on each side of a compensation, never on a side of a transfer. A label changes no total and no budget. Its page gives the net cost, by category and by month, and the entries; the journal can be filtered by label; [statement rules](docs/bank-import.md) can propose one. See [Labels](docs/projects.md).
 
 ### Transfers
 

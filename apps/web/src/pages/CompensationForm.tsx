@@ -1,5 +1,5 @@
 import { compensationInputSchema, parseAmount, type CompensationInput } from "@cash-scout/domain";
-import { Alert, Button, Group, Loader, Select, Stack, TextInput } from "@mantine/core";
+import { Alert, Button, Group, Loader, MultiSelect, Select, Stack, TextInput } from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,8 +23,8 @@ export interface CompensationDraft {
   plusSubCategoryId: string | null;
   minusSubCategoryId: string | null;
   /** The project of each side, if any. */
-  plusProjectId: string | null;
-  minusProjectId: string | null;
+  plusProjectIds: string[];
+  minusProjectIds: string[];
   amount: string;
 }
 
@@ -34,8 +34,8 @@ const emptyDraft = (accountId: string | null): CompensationDraft => ({
   accountId,
   plusSubCategoryId: null,
   minusSubCategoryId: null,
-  plusProjectId: null,
-  minusProjectId: null,
+  plusProjectIds: [],
+  minusProjectIds: [],
   amount: "",
 });
 
@@ -47,8 +47,8 @@ const draftOf = (compensation: Compensation): CompensationDraft => ({
   accountId: compensation.plus.accountId,
   plusSubCategoryId: compensation.plus.subCategoryId,
   minusSubCategoryId: compensation.minus.subCategoryId,
-  plusProjectId: compensation.plus.projectId,
-  minusProjectId: compensation.minus.projectId,
+  plusProjectIds: compensation.plus.projectIds,
+  minusProjectIds: compensation.minus.projectIds,
   amount: compensation.plus.amount,
 });
 
@@ -66,8 +66,8 @@ function validate(
     accountId: draft.accountId ?? "",
     plusSubCategoryId: draft.plusSubCategoryId ?? "",
     minusSubCategoryId: draft.minusSubCategoryId ?? "",
-    plusProjectId: draft.plusProjectId,
-    minusProjectId: draft.minusProjectId,
+    plusProjectIds: draft.plusProjectIds,
+    minusProjectIds: draft.minusProjectIds,
     amount: decimalInput(draft.amount),
   };
   const parsed = compensationInputSchema.safeParse(candidate);
@@ -107,7 +107,10 @@ function Fields({
   const [shown, setShown] = useState<Partial<Record<Field, true>>>({});
   const set = (patch: Partial<CompensationDraft>) => setDraft({ ...draft, ...patch });
   const { body, errors } = validate(draft, bookCurrency);
-  const projectOptions = useProjectOptions(bookId, [initial.plusProjectId, initial.minusProjectId]);
+  const projectOptions = useProjectOptions(bookId, [
+    ...initial.plusProjectIds,
+    ...initial.minusProjectIds,
+  ]);
   const error = (field: Field) => (shown[field] ? t(`compensation.invalid.${field}`) : undefined);
 
   // Both sides sit on one account in the book currency; an archived one only
@@ -192,13 +195,13 @@ function Fields({
           onChange={(value) => set({ plusSubCategoryId: value })}
         />
         {projectOptions.length > 0 && (
-          <Select
+          <MultiSelect
             label={t("compensation.plusProject")}
             searchable
             clearable
             data={projectOptions}
-            value={draft.plusProjectId}
-            onChange={(value) => set({ plusProjectId: value })}
+            value={draft.plusProjectIds}
+            onChange={(value) => set({ plusProjectIds: value })}
           />
         )}
         <Select
@@ -211,13 +214,13 @@ function Fields({
           onChange={(value) => set({ minusSubCategoryId: value })}
         />
         {projectOptions.length > 0 && (
-          <Select
+          <MultiSelect
             label={t("compensation.minusProject")}
             searchable
             clearable
             data={projectOptions}
-            value={draft.minusProjectId}
-            onChange={(value) => set({ minusProjectId: value })}
+            value={draft.minusProjectIds}
+            onChange={(value) => set({ minusProjectIds: value })}
           />
         )}
         <TextInput
