@@ -16,6 +16,7 @@ import {
   withBatchFormats,
   withCategoryPositions,
   withHoldingSubCategories,
+  withLabelLinks,
   withRawStatementColumns,
   withCompensationAccounts,
   withoutAccountKinds,
@@ -110,7 +111,9 @@ export function readArchive(content: unknown) {
     withoutAccountKinds(
       withRawStatementColumns(
         withBatchFormats(
-          withoutPaymentTypes(withHoldingSubCategories(withCategoryPositions(parsed.data.tables))),
+          withoutPaymentTypes(
+            withHoldingSubCategories(withCategoryPositions(withLabelLinks(parsed.data.tables))),
+          ),
         ),
       ),
       refuse,

@@ -10,16 +10,16 @@ Ouvrez **Labels** dans le menu et cliquez sur **Nouveau label**. Donnez-lui un n
 
 ## Donner un label à des écritures
 
-Une écriture a **au plus un label**. Il y a quatre façons :
+Une écriture peut avoir **plusieurs labels** : une location de voiture au Japon peut appartenir au voyage et aux locations de voiture. Elle compte en entier dans chacun, les totaux de deux labels ne s'additionnent donc pas. Il y a quatre façons :
 
-- Dans le formulaire d'une écriture, le champ **Label**. Il apparaît dès que le livre a un label.
-- Dans le journal, **Sélectionner**, cochez les écritures, puis **Définir le label**. Ne choisir aucun label et valider le retire. **Annuler** défait toute l'action.
-- Dans une [ventilation](04-journal.md), chaque part a son propre label : les souvenirs d'un achat mixte peuvent appartenir au voyage, les courses non. Dans une [compensation](04-journal.md), chacune des deux lignes peut en avoir un, par exemple le remboursement d'un ami compté dans le voyage.
+- Dans le formulaire d'une écriture, le champ **Labels**. Il apparaît dès que le livre a un label.
+- Dans le journal, **Sélectionner**, cochez les écritures, puis **Labels**. Choisissez un label, puis **Ajouter** ou **Retirer** : les autres labels des écritures restent. **Annuler** défait toute l'action.
+- Dans une [ventilation](04-journal.md), chaque part a ses propres labels : les souvenirs d'un achat mixte peuvent appartenir au voyage, les courses non. Dans une [compensation](04-journal.md), chacune des deux lignes peut avoir les siens, par exemple le remboursement d'un ami compté dans le voyage.
 - Depuis un [relevé bancaire](08-bank-statements.md), où une règle peut le proposer.
 
 Les côtés d'un [transfert](05-transfers.md) n'en ont pas, puisque ce ne sont pas des dépenses. Les sélectionner les laisse de côté.
 
-Pour retrouver les écritures d'un séjour, filtrez le journal par dates et par compte, cochez-les et définissez le label. Les **Filtres** du journal contiennent aussi une liste **Label**, qui n'affiche que ses écritures.
+Pour retrouver les écritures d'un séjour, filtrez le journal par dates et par compte, cochez-les et ajoutez le label. Les **Filtres** du journal contiennent aussi une liste **Label**, qui n'affiche que ses écritures.
 
 ## La page d'un label
 
@@ -35,4 +35,4 @@ Un voyage payé dans une autre devise compte au taux de change enregistré avec 
 
 **Archivez** un label une fois terminé : il n'est plus proposé pour de nouvelles écritures, mais celles qui l'ont le gardent. **Afficher les labels archivés** le fait revenir dans la liste, et **Restaurer** le rend de nouveau utilisable.
 
-**Supprimer** retire le label seulement. Ses écritures restent dans le journal, sans label. **Annuler** le rétablit.
+**Supprimer** retire le label seulement. Ses écritures restent dans le journal, sans lui. **Annuler** le rétablit.

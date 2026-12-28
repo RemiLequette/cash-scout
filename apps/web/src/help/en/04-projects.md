@@ -10,16 +10,16 @@ Open **Labels** in the menu and click **New label**. Give it a name; the start a
 
 ## Giving entries a label
 
-An entry has **at most one label**. There are four ways:
+An entry can have **several labels**: a car rented in Japan can belong to the trip and to car rentals. It counts in full in each, so the totals of two labels do not add up. There are four ways:
 
-- In the form of an entry, the **Label** field. It appears once the book has a label.
-- In the journal, **Select**, tick the entries, then **Set the label**. Choosing no label and applying removes it. **Undo** takes back the whole action.
-- In a [split](04-journal.md), each part has its own label: the souvenirs of a mixed purchase can belong to the trip, the groceries not. In a [compensation](04-journal.md), each of the two lines can have one, for instance a friend's refund counted against the trip.
+- In the form of an entry, the **Labels** field. It appears once the book has a label.
+- In the journal, **Select**, tick the entries, then **Labels**. Choose a label, then **Add** or **Remove**: the other labels of the entries stay. **Undo** takes back the whole action.
+- In a [split](04-journal.md), each part has its own labels: the souvenirs of a mixed purchase can belong to the trip, the groceries not. In a [compensation](04-journal.md), each of the two lines can have its own, for instance a friend's refund counted against the trip.
 - From a [bank statement](08-bank-statements.md), where a rule can propose it.
 
 The sides of a [transfer](05-transfers.md) have none, since they are not spending. Selecting them leaves them alone.
 
-To find the entries of a stay, filter the journal by date and account, tick them and set the label. The journal's **Filters** also hold a **Label** list, which shows only its entries.
+To find the entries of a stay, filter the journal by date and account, tick them and add the label. The journal's **Filters** also hold a **Label** list, which shows only its entries.
 
 ## The page of a label
 
@@ -35,4 +35,4 @@ A trip paid in another currency counts at the exchange rate saved with each entr
 
 **Archive** a label once it is over: it is no longer offered for new entries, while those that have it keep it. **Show archived labels** brings it back in the list, and **Restore** makes it usable again.
 
-**Delete** removes the label only. Its entries stay in the journal, without a label. **Undo** takes it back.
+**Delete** removes the label only. Its entries stay in the journal, without it. **Undo** takes it back.

@@ -15,6 +15,7 @@ import {
   Checkbox,
   Group,
   Modal,
+  MultiSelect,
   Pagination,
   Paper,
   Popover,
@@ -111,7 +112,7 @@ function Review({
   const options = useSubCategoryOptions(reference);
   const labels = useProjectOptions(
     bookId,
-    batch.lines.map((l) => l.projectId),
+    batch.lines.flatMap((l) => l.labels.map((label) => label.projectId)),
   );
   const nameOf = useNameOf(reference.defaultLanguage);
   // A split counts in the totals: none of its parts is a transfer.
@@ -481,7 +482,9 @@ function Review({
                 forecasts={batch.forecasts}
                 rule={ruleOf(line)}
                 labels={labels}
-                labelRule={rules.data?.find((r) => r.id === line.projectRuleId)}
+                labelRules={(rules.data ?? []).filter((r) =>
+                  line.labels.some((label) => label.ruleId === r.id),
+                )}
                 onCreateRule={() => setRuleFor(line)}
                 onCreate={(kind) =>
                   setCreating({
@@ -520,7 +523,7 @@ function Review({
             description: ruleFor.description,
             transferAccountId: ruleFor.transferAccountId,
             // A label a rule proposed already has its rule.
-            projectId: ruleFor.projectRuleId ? null : ruleFor.projectId,
+            projectId: ruleFor.labels.find((label) => !label.ruleId)?.projectId ?? null,
             parts: ruleFor.parts,
           })}
           sample={{
@@ -611,7 +614,7 @@ function Line({
   forecasts,
   rule,
   labels,
-  labelRule,
+  labelRules,
   onCreateRule,
   onCreate,
   selected,
@@ -627,7 +630,7 @@ function Line({
   forecasts: MatchedEntry[];
   rule: Rule | undefined;
   labels: ReturnType<typeof useProjectOptions>;
-  labelRule: Rule | undefined;
+  labelRules: Rule[];
   onCreateRule: () => void;
   onCreate: (kind: Creatable) => void;
   selected: boolean;
@@ -690,21 +693,23 @@ function Line({
           !line.transferAccountId &&
           labels.length > 0 && (
             <Stack gap={4} mt={4}>
-              <Select
+              <MultiSelect
                 size="xs"
-                aria-label={t("project.one")}
-                placeholder={t("project.one")}
+                aria-label={t("project.title")}
+                placeholder={line.labels.length === 0 ? t("project.title") : undefined}
                 searchable
                 clearable
                 data={labels}
-                value={line.projectId}
-                onChange={(value) => onChange({ projectId: value })}
+                value={line.labels.map((label) => label.projectId)}
+                onChange={(value) => onChange({ projectIds: value })}
               />
-              {labelRule && labelRule.id !== rule?.id && (
-                <Text size="xs" c="grape">
-                  {t("statements.review.ruleLabels", { name: labelRule.name })}
-                </Text>
-              )}
+              {labelRules
+                .filter((labelRule) => labelRule.id !== rule?.id)
+                .map((labelRule) => (
+                  <Text key={labelRule.id} size="xs" c="grape">
+                    {t("statements.review.ruleLabels", { name: labelRule.name })}
+                  </Text>
+                ))}
             </Stack>
           )}
       </Table.Td>

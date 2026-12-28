@@ -17,7 +17,6 @@ import { checked, idOf, missing, requireRole, rowOf } from "./access.js";
 import {
   accountOf,
   bookCurrencyOf,
-  checkProject,
   entryColumns,
   outEntry,
   refuseTransferSubCategory,
@@ -25,6 +24,7 @@ import {
   subCategoryOf,
   usable,
 } from "./journal.js";
+import { checkLabels, labelsOf, setLabels } from "./labels.js";
 
 type Input = z.output<typeof splitInputSchema> | z.output<typeof splitUpdateSchema>;
 type Row = typeof journalEntry.$inferSelect;
@@ -78,7 +78,11 @@ async function writeParts(tx: Tx, bookId: string, id: string, input: Input, curr
     .set({ splitRemainder: false })
     .where(and(eq(journalEntry.splitId, id), eq(journalEntry.splitRemainder, true)));
 
-  const inherited = current[0]?.projectId ?? null;
+  const labels = await labelsOf(
+    tx,
+    current.map((row) => row.id),
+  );
+  const inherited = (current[0] && labels.get(current[0].id)) ?? [];
   const reconciled = input.reconciled ?? current[0]?.reconciled ?? false;
   const monthShifted = input.monthShifted ?? current[0]?.monthShifted ?? false;
   for (const part of input.parts) {
@@ -92,10 +96,10 @@ async function writeParts(tx: Tx, bookId: string, id: string, input: Input, curr
       used.has(part.subCategoryId),
     );
     await refuseTransferSubCategory(tx, bookId, part.subCategoryId);
-    // A part left without a project keeps its own; a new one takes the project of what it splits.
-    const projectId =
-      part.projectId === undefined ? (old ? old.projectId : inherited) : part.projectId;
-    await checkProject(tx, bookId, projectId, old?.projectId);
+    // A part given no labels keeps its own; a new one takes those of what it splits.
+    const had = (old && labels.get(old.id)) ?? [];
+    const projectIds = part.projectIds ?? (old ? had : inherited);
+    await checkLabels(tx, bookId, projectIds, old ? had : inherited);
     const amount = checked(() => parseAmount(part.amount, account.currency));
     const values = {
       date: input.date,
@@ -107,16 +111,21 @@ async function writeParts(tx: Tx, bookId: string, id: string, input: Input, curr
       bookAmount: checked(() => bookAmount(amount, rate, bookCurrency)).minor,
       reconciled,
       monthShifted,
-      projectId,
       splitId: alone ? null : id,
       splitRemainder: !alone && part.remainder,
       ...(input.planned && { plannedAmount: amount.minor }),
     };
+    let entryId = old?.id;
     if (old) {
       await tx.update(journalEntry).set(values).where(eq(journalEntry.id, old.id));
     } else {
-      await tx.insert(journalEntry).values({ plannedAmount: 0n, bookId, ...values });
+      const [made] = await tx
+        .insert(journalEntry)
+        .values({ plannedAmount: 0n, bookId, ...values })
+        .returning({ id: journalEntry.id });
+      entryId = made!.id;
     }
+    await setLabels(tx, bookId, entryId!, projectIds);
   }
   if (alone) {
     await tx.delete(split).where(and(eq(split.id, id), eq(split.bookId, bookId)));

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { amountTextSchema, daysBetween, maxSplitParts, rateSchema } from "./journal.js";
+import { projectIdsSchema } from "./project.js";
 
 /**
  * Reviewing an import batch (see docs/bank-import.md): what is decided for each
@@ -140,8 +141,8 @@ export const lineChangeSchema = z
      */
     transferAccountId: z.uuid().nullable().optional(),
     description: z.string().trim().max(500).nullable().optional(),
-    /** The label (a project) of the line; not for a transfer. */
-    projectId: z.uuid().nullable().optional(),
+    /** The labels (projects) of the line; none for a transfer. */
+    projectIds: projectIdsSchema.optional(),
     /** The new entry is the remainder of a split with these fixed parts; null for none. */
     parts: fixedPartsSchema.nullable().optional(),
   })

@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { withUser, type Db, type Tx } from "../db/client.js";
-import { importFormat, importLine, importRule } from "../db/schema.js";
+import { importFormat, importLine, importLineProject, importRule } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { clearLabelProposals, clearProposals } from "../statements/review.js";
 import { idOf, requireRole } from "./access.js";
@@ -115,7 +115,7 @@ export function statementFormatRoutes(db: Db) {
           .from(importRule)
           .where(and(eq(importRule.bookId, bookId), eq(importRule.formatId, id)));
         await clearProposals(tx, bookId, inArray(importLine.ruleId, ofFormat));
-        await clearLabelProposals(tx, bookId, inArray(importLine.projectRuleId, ofFormat));
+        await clearLabelProposals(tx, bookId, inArray(importLineProject.ruleId, ofFormat));
         const gone = await tx
           .delete(importFormat)
           .where(and(eq(importFormat.id, id), eq(importFormat.bookId, bookId)))

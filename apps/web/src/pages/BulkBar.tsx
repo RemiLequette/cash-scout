@@ -152,7 +152,7 @@ export function BulkBar({
         <Stack>
           <Select
             aria-label={t("project.one")}
-            placeholder={t("project.bulk.none")}
+            placeholder={t("project.one")}
             searchable
             clearable
             data={projectOptions}
@@ -164,24 +164,27 @@ export function BulkBar({
             <Button variant="default" onClick={() => setProjecting(false)}>
               {t("common.cancel")}
             </Button>
-            <Button
-              disabled={busy || projectable.length === 0}
-              onClick={() => {
-                onChange({
-                  action: "bulkProject",
-                  ids: projectable.map((e) => e.id),
-                  projectId,
-                });
-                setProjecting(false);
-              }}
-            >
-              {withLeft(
-                t(projectId ? "project.bulk.apply" : "project.bulk.remove", {
-                  count: projectable.length,
-                }),
-                selected.length - projectable.length,
-              )}
-            </Button>
+            {(["remove", "add"] as const).map((mode) => (
+              <Button
+                key={mode}
+                variant={mode === "remove" ? "default" : "filled"}
+                disabled={busy || !projectId || projectable.length === 0}
+                onClick={() => {
+                  onChange({
+                    action: "bulkProject",
+                    ids: projectable.map((e) => e.id),
+                    projectId: projectId!,
+                    mode,
+                  });
+                  setProjecting(false);
+                }}
+              >
+                {withLeft(
+                  t(`project.bulk.${mode}`, { count: projectable.length }),
+                  selected.length - projectable.length,
+                )}
+              </Button>
+            ))}
           </Group>
         </Stack>
       </Modal>

@@ -724,8 +724,8 @@
       "minusSubCategoryId": "Choisissez une sous-catégorie, différente de la première.",
       "amount": "Saisissez un montant positif, avec au plus les décimales de la devise."
     },
-    "plusProject": "Label en +",
-    "minusProject": "Label en −"
+    "plusProject": "Labels en +",
+    "minusProject": "Labels en −"
   },
   "project": {
     "one": "Label",
@@ -748,16 +748,15 @@
     "back": "← Tous les labels",
     "archive": "Archiver",
     "unarchive": "Restaurer",
-    "deleteConfirm": "{count, plural, =0 {Supprimer ce label ?} one {Supprimer ce label ? Son écriture reste dans le journal, sans label.} other {Supprimer ce label ? Ses # écritures restent dans le journal, sans label.}}",
+    "deleteConfirm": "{count, plural, =0 {Supprimer ce label ?} one {Supprimer ce label ? Son écriture reste dans le journal, sans lui.} other {Supprimer ce label ? Ses # écritures restent dans le journal, sans lui.}}",
     "byCategory": "Par catégorie",
     "byMonth": "Par mois",
     "month": "Mois",
     "entriesList": "Écritures",
     "bulk": {
-      "action": "Définir le label",
-      "none": "Aucun label",
-      "apply": "{count, plural, one {Définir # écriture} other {Définir # écritures}}",
-      "remove": "{count, plural, one {Retirer le label de # écriture} other {Retirer le label de # écritures}}"
+      "action": "Labels",
+      "add": "{count, plural, one {Ajouter à # écriture} other {Ajouter à # écritures}}",
+      "remove": "{count, plural, one {Retirer de # écriture} other {Retirer de # écritures}}"
     }
   },
   "split": {

@@ -5,11 +5,11 @@ import {
   projectUpdateSchema,
   toDecimalString,
 } from "@cash-scout/domain";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { withUser, type Db, type Tx } from "../db/client.js";
-import { journalEntry, project } from "../db/schema.js";
+import { journalEntry, journalEntryProject, project } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
 import { idOf, missing, requireRole, rowOf } from "./access.js";
 import { bookCurrencyOf } from "./journal.js";
@@ -63,7 +63,8 @@ export function projectRoutes(db: Db) {
               lastDate: sql<string | null>`max(${journalEntry.date})`,
             })
             .from(project)
-            .leftJoin(journalEntry, eq(journalEntry.projectId, project.id))
+            .leftJoin(journalEntryProject, eq(journalEntryProject.projectId, project.id))
+            .leftJoin(journalEntry, eq(journalEntry.id, journalEntryProject.entryId))
             .where(eq(project.bookId, bookId))
             .groupBy(project.id)
             .orderBy(project.name);
@@ -102,7 +103,8 @@ export function projectRoutes(db: Db) {
               total: sql<string>`sum(${journalEntry.bookAmount})`,
             })
             .from(journalEntry)
-            .where(and(eq(journalEntry.bookId, bookId), eq(journalEntry.projectId, id)))
+            .innerJoin(journalEntryProject, eq(journalEntryProject.entryId, journalEntry.id))
+            .where(and(eq(journalEntry.bookId, bookId), eq(journalEntryProject.projectId, id)))
             .groupBy(journalEntry.subCategoryId, month)
             .orderBy(month);
           return {
@@ -178,17 +180,34 @@ export function projectRoutes(db: Db) {
         return c.json(updated);
       })
 
-      // Deleting a project leaves its entries without one; archiving is the usual way.
+      // Deleting a project takes it off its entries; archiving is the usual way.
       .delete("/:id", async (c) => {
         const me = c.var.user.id;
         const bookId = idOf(c.req.param("bookId"));
         const id = idOf(c.req.param("id"), "Label");
         await withUser(db, me, async (tx) => {
           await requireRole(tx, bookId, me, "editor");
+          // Its entries change revision, as they lose the label.
           await tx
             .update(journalEntry)
-            .set({ projectId: null })
-            .where(and(eq(journalEntry.bookId, bookId), eq(journalEntry.projectId, id)));
+            .set({ updatedAt: new Date() })
+            .where(
+              and(
+                eq(journalEntry.bookId, bookId),
+                inArray(
+                  journalEntry.id,
+                  tx
+                    .select({ id: journalEntryProject.entryId })
+                    .from(journalEntryProject)
+                    .where(eq(journalEntryProject.projectId, id)),
+                ),
+              ),
+            );
+          await tx
+            .delete(journalEntryProject)
+            .where(
+              and(eq(journalEntryProject.bookId, bookId), eq(journalEntryProject.projectId, id)),
+            );
           const deleted = await tx
             .delete(project)
             .where(rowOf(project, bookId, id))
