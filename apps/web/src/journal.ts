@@ -51,6 +51,8 @@ export interface JournalFilters {
   subCategoryId?: string;
   /** Only the entries of this project. */
   projectId?: string;
+  /** Comma-separated: the entries with any of these labels. */
+  projectIds?: string;
   /** Comma-separated; "" shows nothing. */
   subCategoryIds?: string;
   /** Comma-separated months ("2026-11"); "" shows nothing. */

@@ -357,6 +357,27 @@ describe("projects", () => {
     expect((await b.journal()).entries[0]!.projectIds).toEqual([trip.id, car.id].sort());
   });
 
+  it("gives the grid by set of labels and budget month, and filters on any of several", async () => {
+    const b = await setup();
+    const trip = await b.project();
+    const car = await b.project({ name: "Location voiture" });
+    await b.entry({ projectIds: [trip.id, car.id], amount: "-200" });
+    await b.entry({ projectIds: [car.id], date: "2027-05-30", monthShifted: true, amount: "-30" });
+    await b.entry({ projectIds: [trip.id], subCategoryId: b.market.id, amount: "-7" });
+    await b.entry();
+
+    const grid = await json<{
+      cells: { projectIds: string[]; month: string; total: string }[];
+    }>(b.owner.request("GET", b.url("/projects/grid")));
+    expect(grid.cells.map((c) => [c.month, c.total, c.projectIds.length]).sort()).toEqual([
+      ["2027-04", "-200.00", 2],
+      ["2027-04", "-7.00", 1],
+      ["2027-06", "-30.00", 1],
+    ]);
+    expect((await b.journal(`?projectIds=${trip.id},${car.id}`)).total).toBe(3);
+    expect((await b.journal(`?projectIds=${car.id}`)).total).toBe(2);
+  });
+
   it("deleting a project leaves its entries without one", async () => {
     const b = await setup();
     const trip = await b.project();

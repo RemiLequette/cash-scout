@@ -13,6 +13,7 @@ import {
   Group,
   Loader,
   Modal,
+  SegmentedControl,
   Stack,
   Switch,
   Table,
@@ -20,6 +21,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
+import { useLocalStorage } from "@mantine/hooks";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,6 +35,7 @@ import {
 } from "../projects";
 import { useNameOf, useReference, type Reference } from "../reference";
 import { DataTable } from "../table";
+import { LabelGrid } from "./LabelGrid";
 
 /** A cost reads positive: what the entries add up to, reversed. */
 function costOf(amount: string, currency: string): string {
@@ -545,6 +548,7 @@ export function Projects({
   /** The project open, if any. */
   project?: string;
 }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const open = (id?: string) =>
     void navigate({
@@ -552,6 +556,11 @@ export function Projects({
       params: { bookId },
       search: id ? { view: "projects", project: id } : { view: "projects" },
     });
+  const [tab, setTab] = useLocalStorage<string>({
+    key: "cash-scout:labels-tab",
+    defaultValue: "grid",
+    getInitialValueInEffect: false,
+  });
   return project ? (
     <ProjectPage
       key={project}
@@ -562,6 +571,22 @@ export function Projects({
       onBack={() => open()}
     />
   ) : (
-    <ProjectList bookId={bookId} bookCurrency={bookCurrency} canEdit={canEdit} onOpen={open} />
+    <Stack>
+      <SegmentedControl
+        size="xs"
+        style={{ alignSelf: "flex-start" }}
+        value={tab}
+        onChange={setTab}
+        data={[
+          { value: "grid", label: t("project.tabs.grid") },
+          { value: "list", label: t("project.tabs.list") },
+        ]}
+      />
+      {tab === "list" ? (
+        <ProjectList bookId={bookId} bookCurrency={bookCurrency} canEdit={canEdit} onOpen={open} />
+      ) : (
+        <LabelGrid bookId={bookId} bookCurrency={bookCurrency} onOpen={open} />
+      )}
+    </Stack>
   );
 }

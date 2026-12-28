@@ -50,3 +50,67 @@ export const bulkProjectSchema = z.object({
   projectId: z.uuid(),
   action: z.enum(["add", "remove"]),
 });
+
+// ---------------------------------------------------------------------------
+// The grid of the labels
+// ---------------------------------------------------------------------------
+
+/** What the entries of one set of labels hold in a sub-category, for a month. */
+export interface LabelCell {
+  categoryId: string;
+  subCategoryId: string;
+  /** The columns of the grid the cell counts in: its period, the total, and so on. */
+  columns: readonly number[];
+  /** In minor units, signed like the entries. */
+  total: bigint;
+}
+
+export interface LabelBranch {
+  id: string;
+  /** A cost reads positive: what the entries add up to, reversed. */
+  amounts: bigint[];
+}
+
+export interface LabelTree {
+  amounts: bigint[];
+  categories: (LabelBranch & { subCategories: LabelBranch[] })[];
+}
+
+/**
+ * What a row of the grid adds up, by category then sub-category, the heaviest
+ * first by the column `rankBy`. Each cell given counts once, whatever the number
+ * of its labels: the caller chooses the cells of a label, or of several.
+ */
+export function labelTree(cells: readonly LabelCell[], width: number, rankBy: number): LabelTree {
+  const zeros = () => Array<bigint>(width).fill(0n);
+  const amounts = zeros();
+  const categories = new Map<string, { amounts: bigint[]; subCategories: Map<string, bigint[]> }>();
+  for (const cell of cells) {
+    const category = categories.get(cell.categoryId) ?? {
+      amounts: zeros(),
+      subCategories: new Map<string, bigint[]>(),
+    };
+    categories.set(cell.categoryId, category);
+    const sub = category.subCategories.get(cell.subCategoryId) ?? zeros();
+    category.subCategories.set(cell.subCategoryId, sub);
+    for (const column of cell.columns) {
+      for (const sums of [amounts, category.amounts, sub]) {
+        sums[column] = sums[column]! - cell.total;
+      }
+    }
+  }
+  const heaviest = (a: LabelBranch, b: LabelBranch) =>
+    a.amounts[rankBy]! > b.amounts[rankBy]! ? -1 : a.amounts[rankBy]! < b.amounts[rankBy]! ? 1 : 0;
+  return {
+    amounts,
+    categories: [...categories]
+      .map(([id, category]) => ({
+        id,
+        amounts: category.amounts,
+        subCategories: [...category.subCategories]
+          .map(([subId, sums]) => ({ id: subId, amounts: sums }))
+          .sort(heaviest),
+      }))
+      .sort(heaviest),
+  };
+}

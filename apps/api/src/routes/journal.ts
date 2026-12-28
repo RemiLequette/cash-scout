@@ -595,6 +595,19 @@ export function journalRoutes(db: Db) {
               ),
             );
           }
+          if (query.projectIds) {
+            filters.push(
+              query.projectIds.length > 0
+                ? inArray(
+                    journalEntry.id,
+                    tx
+                      .select({ id: journalEntryProject.entryId })
+                      .from(journalEntryProject)
+                      .where(inArray(journalEntryProject.projectId, query.projectIds)),
+                  )
+                : sql`false`,
+            );
+          }
           if (query.months) {
             filters.push(
               query.months.length > 0

@@ -728,6 +728,17 @@
     "minusProject": "Labels en −"
   },
   "project": {
+    "tabs": {
+      "grid": "Tableau",
+      "list": "Liste"
+    },
+    "grid": {
+      "years": "Années",
+      "months": "Mois",
+      "ticked": "Total des cochés",
+      "tick": "Ajouter {name} au total des cochés",
+      "empty": "Aucune écriture avec un label sur cette période."
+    },
     "one": "Label",
     "all": "Tous les labels",
     "title": "Labels",

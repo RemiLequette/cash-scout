@@ -728,6 +728,17 @@
     "minusProject": "Labels in −"
   },
   "project": {
+    "tabs": {
+      "grid": "Grid",
+      "list": "List"
+    },
+    "grid": {
+      "years": "Years",
+      "months": "Months",
+      "ticked": "Total of ticked",
+      "tick": "Add {name} to the total of ticked",
+      "empty": "No labelled entry in this period."
+    },
     "one": "Label",
     "all": "All labels",
     "title": "Labels",
