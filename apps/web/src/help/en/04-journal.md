@@ -79,7 +79,7 @@ Enter what you know is coming (rent, a bill) as a forecast. When the bank shows 
 
 ## Budget lines
 
-At the end of each month budgeted in a category's grid, a computed **Budget** line shows what is still expected, on the budget's account (see [Budget](06-budget.md)). It cannot be edited; reconciling it lets the rest go.
+At the end of each month budgeted in a category's grid, a computed **Budget** line shows what is still expected, on the budget's account (see [Budget](06-budget.md)). It cannot be edited; reconciling it lets the rest go. To see the entries only, turn **Budget lines** off in the filters.
 
 A message above the journal reports the past entries of the account shown that are not reconciled, Budget lines included.
 

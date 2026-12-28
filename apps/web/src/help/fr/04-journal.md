@@ -79,7 +79,7 @@ Saisissez ce que vous savez à venir (loyer, facture) en prévision. Quand la ba
 
 ## Lignes Budget
 
-À la fin de chaque mois budgété dans la grille d'une catégorie, une ligne **Budget** calculée montre ce qui reste attendu, sur le compte du budget (voir [Budget](06-budget.md)). Elle ne se modifie pas ; la rapprocher abandonne le reste.
+À la fin de chaque mois budgété dans la grille d'une catégorie, une ligne **Budget** calculée montre ce qui reste attendu, sur le compte du budget (voir [Budget](06-budget.md)). Elle ne se modifie pas ; la rapprocher abandonne le reste. Pour ne voir que les écritures, désactivez **Lignes de budget** dans les filtres.
 
 Un message au-dessus du journal signale les écritures passées non rapprochées du compte affiché, lignes Budget comprises.
 
