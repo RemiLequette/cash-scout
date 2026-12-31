@@ -9,6 +9,8 @@ The **Budget** page shows a year, category by category. Choose the year with the
 
 The budget of a month is the grid **plus** the planned amounts of its entries.
 
+An entry is **planned** when it is created from the budget, or by the schedule of a [loan](09-loans.md). An entry made in the journal, or coming from a statement with no planned line, is **unplanned**, even when dated in the future and not reconciled: it uses up the month's grid and does not appear among the planned entries.
+
 ## The grid
 
 Amounts read with the sign of the nature: spending is positive. Last year's budget and actuals are shown above, to help.

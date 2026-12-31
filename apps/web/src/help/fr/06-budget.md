@@ -9,6 +9,8 @@ La page **Budget** montre une année, catégorie par catégorie. Choisissez l'an
 
 Le budget d'un mois est la grille **plus** les montants prévus de ses écritures.
 
+Une écriture est **planifiée** quand elle est créée depuis le budget, ou par l'échéancier d'un [emprunt](09-loans.md). Une écriture saisie dans le journal, ou venant d'un relevé sans ligne prévue, est **non prévue**, même à une date future et non rapprochée : elle consomme la grille du mois et n'apparaît pas dans les écritures planifiées.
+
 ## La grille
 
 Les montants se lisent dans le sens de la nature : une dépense est positive. Le budget et le réel de l'année précédente sont affichés au-dessus, pour vous aider.
